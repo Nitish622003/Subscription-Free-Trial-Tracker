@@ -1,0 +1,114 @@
+package com.app.myapplication.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.app.myapplication.data.DetectedDraft
+import com.app.myapplication.domain.MoneyUtils
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@Composable
+fun DraftsScreen(vm: AppViewModel, onBack: () -> Unit) {
+    val drafts by vm.pendingDrafts.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Text("Detected subscriptions", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (drafts.isNotEmpty()) {
+                Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(drafts.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
+            }
+        }
+        if (drafts.isEmpty()) {
+            EmptyState("Nothing detected yet", "When a billing notification arrives, we will show a draft here for you to confirm.")
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                items(drafts, key = { it.id }) { draft -> DraftCard(draft, onAdd = { vm.confirmDraft(draft) }, onDismiss = { vm.dismissDraft(draft) }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftCard(draft: DetectedDraft, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(prettyPackage(draft.sourcePackage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(draft.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (draft.text.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(draft.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            val lines = mutableListOf<String>()
+            draft.parsedName?.let { lines.add("Name: $it") }
+            if (draft.parsedCostMinor != null) {
+                val cur = draft.parsedCurrencyCode ?: "USD"
+                lines.add("Amount: " + MoneyUtils.format(draft.parsedCostMinor, cur))
+            }
+            draft.parsedEpochDay?.let { lines.add("Date: " + LocalDate.ofEpochDay(it).format(DateFmt)) }
+            if (lines.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(createdLabel(draft.createdAtEpochMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            Row {
+                FilledTonalButton(onClick = onAdd, modifier = Modifier.weight(1f)) { Text("Add") }
+                Spacer(Modifier.size(8.dp))
+                TextButton(onClick = onDismiss) { Text("Dismiss", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+}
+
+private fun prettyPackage(pkg: String): String =
+    pkg.removePrefix("com.android.").removePrefix("com.google.android.").removePrefix("com.")
+
+private fun createdLabel(ms: Long): String {
+    val date = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> date.format(DateFmt)
+    }
+}

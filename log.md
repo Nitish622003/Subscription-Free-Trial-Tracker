@@ -1,0 +1,161 @@
+# Build Log — Subscription & Free-Trial Tracker ("Renewals")
+
+> Working title / app name: **Renewals** (Play Store name check still TODO before upload).
+> Rule: **every task gets an entry here before the next task starts.**
+> Newest entries at the bottom. Format: date → task → what was done → files → verification.
+
+---
+
+## 2026-07-26 — Project kickoff & idea selection
+
+- **Task:** Brainstorm a global Play Store app solving an obvious real-life problem.
+- **What was done:** Reviewed the blank Compose template project (`minSdk 24`, `targetSdk 37`, Material 3). Brainstormed and scored 6 ideas (renewal tracker, expiry tracker, screenshot organizer, medicine label reader, fridge-recipe helper, price-per-unit comparator) on audience, pain, build effort, ASO, policy risk, monetization.
+- **Decision:** User approved the recommendation — **Subscription & Free-Trial Tracker** (subscription-first landing, "renewals vault" features inside the same engine). Full scoring in `idea-implementation-architecture.md`.
+- **Files:** `implementation_plan.artifact.md` (planning artifact).
+- **Verification:** N/A (planning).
+
+## 2026-07-26 — Documentation system created
+
+- **Task:** Task 1 — create the three living docs.
+- **What was done:** Created `log.md` (this file), `context.md` (all context/decisions/constraints), and `idea-implementation-architecture.md` (idea + implementation + architecture planning) in the project root `D:/APP_BRAIN_STORM/`. The architecture doc was initially truncated by a file-writing glitch (see entry below) and completed in the same step.
+- **Files created:** `log.md`, `context.md`, `idea-implementation-architecture.md`.
+- **Verification:** Files present in project root; architecture doc completed with data model, notification design, package structure, risks.
+
+## 2026-07-26 — App foundation (dependencies & config)
+
+- **Task:** Task 2 — dependencies, desugaring, theme/navigation shell.
+- **Versions resolved via version_lookup (latest stable at the time):** Room 2.8.5, Navigation Compose 2.10.2, DataStore 1.3.0, WorkManager 2.12.0, lifecycle-viewmodel-compose 2.11.1, coroutines 1.11.0, desugar_jdk_libs 2.1.5, material-icons-core 1.7.8 (added during UI pass).
+- **KSP gotcha:** KSP `2.2.10-2.0.4` does not exist → Gradle sync failed. Correct latest stable: **KSP 2.3.15** (per version_lookup). Fixed in `gradle/libs.versions.toml`; sync then succeeded.
+- **Desugaring:** `java.time.LocalDate` requires API 26+ but minSdk is 24 → enabled `isCoreLibraryDesugaringEnabled = true` + `coreLibraryDesugaring(libs.desugar.jdk.libs)` so date logic works on Android 7+.
+- **Files:** `gradle/libs.versions.toml`, `app/build.gradle.kts`.
+- **Verification:** `gradle_sync` success.
+
+## 2026-07-26 — Domain layer (pure, unit-tested)
+
+- **Task:** Task 3/4 (domain part) — recurrence enums, date math, money handling, spend aggregation.
+- **`domain/Recurrence.kt`** — `Recurrence` (WEEKLY/MONTHLY/YEARLY/CUSTOM_DAYS/ONE_TIME) and `RenewalCategory` (SUBSCRIPTION/TRIAL/WARRANTY/INSURANCE/OTHER) enums with labels.
+- **`domain/DateUtils.kt`** — `daysUntil`, `advance` (one period; month-end clamping via `plusMonths`), `rollForward` (bounded loop, ONE_TIME unchanged), `reminderDate` (lead days, clamped to today), `relativeLabel`.
+- **`domain/MoneyUtils.kt`** — money as integer minor units; `parseToMinor` (accepts "." or "," decimals, max 2dp, rejects negatives/garbage), `minorToText`, `format` via `NumberFormat`, `defaultCurrencyCode`.
+- **`domain/SpendCalculator.kt`** — `monthlyEquivalent`/`yearlyEquivalent` per recurrence, `totals()` grouped per currency (monthly/yearly/next-30-days/active count), `byCategory()`. NOTE: first write of this file was truncated mid-line by a tooling glitch (`fun totals(items: List` …); detected via compile errors and rewritten completely.
+- **Verification:** covered by `DomainTest` (see Tests entry below).
+
+## 2026-07-26 — Data layer (Room, DataStore, templates, backup)
+
+- **`data/RenewalItem.kt`** — Room entity; dates as epochDay `Long`; `costMinor: Long` + `currencyCode`; category/recurrence enums; `startDate`/`nextRenewalDate` computed `LocalDate` getters.
+- **`data/RenewalDao.kt`** — `Flow` observe-all/by-id + suspend CRUD.
+- **`data/AppDatabase.kt`** — Room DB v1, enum `TypeConverters`, `fallbackToDestructiveMigration` (pre-release).
+- **`data/RenewalRepository.kt`** — add/update/delete; `markPaid` (roll-forward via DateUtils then advance); `setActive` reactivation roll-forward; import/export; `rescheduleAll()`; schedules/cancels WorkManager per item.
+- **`data/SettingsRepository.kt`** — DataStore Preferences: `currencyCode` (default from locale), `defaultLeadDays = 2`, `onboardingDone`.
+- **`data/Templates.kt`** — 61 popular-service templates (incl. trial templates with `trialDays`) + `CURRENCIES` list. No trademarked logo assets shipped.
+- **`data/Backup.kt`** — pure-Kotlin JSON export/import (v1, version field) — deliberately avoids `org.json` so it is JVM-unit-testable; tolerant parser.
+- **Verification:** `BackupTest` JSON round-trip (see Tests entry).
+
+## 2026-07-26 — Notifications (WorkManager)
+
+- **`notifications/ReminderScheduler.kt`** — one unique one-time work per item (`reminder_<id>`), scheduled for (renewal date − lead days) at 09:00 local; cancel by name.
+- **`notifications/ReminderWorker.kt`** — posts the reminder notification (channel ensured on app start via `ReminderWorker.ensureChannel` in `MainActivity`), opens the item detail via `item_id` deep link; "Mark paid" action broadcast.
+- **`notifications/ActionReceivers.kt`** — `MarkPaidReceiver` (contract: copy item, `markPaid`, toast) and `BootReceiver` (`BOOT_COMPLETED` → `rescheduleAll()`).
+- **`premium/PremiumManager.kt`** — `PremiumManager` interface + `FreePremiumManager` (free limit = 10 active items; paywall/Billing is a v1.1 stub).
+- **Manifest:** `POST_NOTIFICATIONS` + `RECEIVE_BOOT_COMPLETED`; receivers declared; WorkManager default initializer kept.
+- **Verification:** compiles; scheduling math unit-tested via `DateUtils.reminderDate` clamp test. On-device notification tap-through not yet exercised (see Verification limits).
+
+## 2026-07-26 — UI layer (ViewModel + screens, first pass)
+
+- **`ui/AppViewModel.kt`** — `AndroidViewModel`; `items`/`totals` as `StateFlow` (WhileSubscribed 5s); save/update/delete/markPaid/toggleActive; JSON import/export; `canAdd()` free-limit check; reschedules all reminders on init. Screens collect flows — no DB access from UI.
+- **Screens (first pass, functional):** `HomeScreen` (spend summary, next-up line, upcoming list, permission banner), `AddEditScreen` (template picker + form), `DetailScreen`, `SettingsScreen` (currency, default lead, notifications, SAF backup export/import), `OnboardingScreen` (3 pages). `ui/AppNav.kt` — type-safe routes (`HomeRoute`, `SettingsRoute`, `AddRoute`, `OnboardingRoute`, `DetailRoute(id)`, `EditRoute(id)`), bottom bar + FAB, deep-link handling.
+- **BUG FOUND LATER (see Runtime-crash fix entry):** type-safe navigation routes need the kotlinx-serialization plugin, which was missing — crashed at runtime on first launch. Caught only by actually running the app.
+
+## 2026-07-26 — UI redesign pass (user: "UI MUST BE TOP PRIORITY, no AI slop")
+
+- **Design system implemented** (no gradients, no purple, no dynamic color, no emoji):
+  - **Light:** warm paper `#FAF8F4`, white surfaces, ink `#1C2420`, deep green primary `#17614A`, muted brass tertiary `#9A6A1B`, warm outlines; **Dark:** `#121613` bg / `#6FBF9B` primary.
+  - `ui/theme/Color.kt` (full light/dark schemes), `Theme.kt` (static schemes, `dynamicColor=false`, shapes 6/10/14/18/24dp), `Type.kt` (refined scale, display 34sp → labelSmall 11sp, tight headline tracking).
+  - **Dependency added:** `androidx.compose.material:material-icons-core:1.7.8` — real icons (Add, Home, Settings, ArrowBack, Search, Notifications, Check, DateRange) replacing text glyphs ("H"/"S"/"+").
+- **Components:** flat bordered `RenewalCard` (0 elevation, 1dp outlineVariant border, 46dp category monogram tile, urgency pill — errorContainer ≤2d / tertiaryContainer ≤7d / neutral otherwise, compact tonal "Mark paid" pill, paused styling); `SectionHeader`; redesigned `EmptyState`. Previews: `RenewalCardPreviewLight/Dark`.
+- **Home:** editorial spend block (big onSurface amount, per-currency divider rows, one-line "Next" strip), soft permission banner, "Upcoming" + count, 96dp FAB clearance.
+- **Detail:** back icon, category pill, single grouped bordered info card, Active switch, delete via `AlertDialog`.
+- **Add/Edit:** section headers, searchable template grid (selected = primary border/tint), FlowRow filter chips, read-only formatted date field opening the M3 date picker (manual `YYYY-MM-DD` typing removed), 52dp save button.
+- **Settings:** grouped Defaults / Notifications / Backup sections; onboarding: eyebrow + per-page sample card + animated pill dots.
+- **AppNav:** flat NavigationBar with top divider + real icons + primaryContainer indicator; rounded-square primary FAB.
+- **Verification:** `:app:assembleDebug` + `:app:testDebugUnitTest` green. Compose preview renderer timed out in this environment (tooling), so visual verification was done on the emulator instead (see below).
+
+## 2026-07-26 — 🐛 Runtime crash fix: missing serialization plugin (CRITICAL)
+
+- **Symptom:** App deployed successfully but crashed instantly on launch; launcher stayed in focus.
+- **Root cause (from logcat):** `kotlinx.serialization.SerializationException: Serializer for class 'HomeRoute' is not found` at `AppNav.kt` — type-safe Navigation Compose routes require the kotlinx-serialization compiler plugin.
+- **Fix:** added `org.jetbrains.kotlin.plugin.serialization` (catalog alias `kotlin-serialization`, version = project Kotlin 2.2.10) + applied it in `app/build.gradle.kts`; added `kotlinx-serialization-json` runtime to dependencies.
+- **Version pitfall:** first tried serialization **1.13.0** (latest) → its stdlib 2.4.10 broke the Kotlin 2.2.10 compiler (`Class 'kotlin.Unit' was compiled with an incompatible version`). Pinned to **1.9.0** (matches Kotlin 2.2.x) → build green. Rule recorded: serializer version must match the Kotlin compiler line.
+- **Verification:** rebuild + 6/6 unit tests pass; redeployed; app now launches and renders (screenshots below). This bug is exactly why "it compiles" ≠ "it works" — always run it.
+
+## 2026-07-26 — On-device verification (emulator-5554, Medium Phone API 37)
+
+- **Onboarding screenshot:** warm paper background, green eyebrow "RENEWAL TRACKER", headline, sample bordered card ("M / Music Stream / Subscription · Monthly / $11.99 / 'In 2 days' brass pill / 28 Jul 2026"), paged dots, green "Get started" button. Design renders as intended — clean, flat, no template-purple.
+- **Home screenshot (empty state):** "Renewals" headline + subtitle, "MONTHLY SPEND" section header, permission banner (deep-red container), centered empty state (bell icon in circle, "No reminders yet", primary CTA), bottom bar (Home selected with green indicator, Settings) + green FAB; edge-to-edge insets respected (status bar clock clear, nav bar clear).
+- **Onboarding flow:** tapped "Get started" → `onboardingDone` persisted → next launch goes straight to Home. ✔
+- **Fix applied from screenshot:** banner buttons ("Allow" + "Settings") overflowed off the right edge on first render (wrap-content Row in a Column measured before permissions state settled) → added `maxLines = 1` + spacer; needs one visual re-check on next run.
+- **App name:** `strings.xml` `app_name` changed "My Application" → "Renewals" (launcher label).
+- **Verification limits (honest):** Add-flow tap-through and an actual reminder notification firing were NOT exercised on device this session (automation taps on the emulator proved unreliable — taps occasionally hit gesture areas / app backgrounded). Code paths are unit-tested where pure (dates, money, spend, backup JSON, reminder clamp); manual QA checklist remains in `context.md` §10.
+
+## 2026-07-26 — Tests
+
+- `app/src/test/.../DomainTest.kt` + `BackupTest.kt` (+ template `ExampleUnitTest`):
+  - DateUtils: advance (weekly/monthly/yearly month-end clamp/custom-days/ONE_TIME null), rollForward (multi-period catch-up, ONE_TIME unchanged), reminderDate clamps past → today.
+  - MoneyUtils: parse valid/invalid/negative, minor↔decimal round-trip.
+  - SpendCalculator: monthly-equivalent rules, per-currency totals (paused excluded), next-30-days window.
+  - Backup: JSON export→import round-trip.
+- **Result:** `app:testDebugUnitTest` — **6 passed, 0 failed**. Final: `app:testDebugUnitTest app:assembleDebug app:assembleRelease` all green.
+
+## 2026-07-26 — Release readiness & handoff
+
+- **Release build:** `assembleRelease` green (optimization/R8 config from template: packageScope androidx/kotlin/kotlinx). ⚠️ Release is **unsigned** (template has no signing config) — before Play upload: create upload keystore, add signing config, change `applicationId` from `com.app.myapplication` to the production id, and bump `versionCode` per upload.
+- **Not yet done (by design — need user/Play Console):** final Play Store name & trademark/uniqueness check, app icon (still template launcher icon), feature graphic + screenshots for listing, hosted privacy policy URL, Play Console app creation, Data Safety form ("no data collected"), content rating, recruitment of **12+ closed-test testers for 14 days** (new personal-account requirement) — start Week 3, ideally NOW in parallel.
+- **Architecture decisions on record:** single-module MVVM; Room offline-first; WorkManager one-time reminders at 09:00; money = integer minor units; per-currency totals (no FX in v1); backup via SAF JSON; premium isolated behind `PremiumManager` (free limit 10 active items; Billing = v1.1).
+- **Next recommended steps:** 1) manual QA pass (add item → reminder fires → reboot survives → airplane-mode) using `context.md` §10 checklist; 2) visual re-check of the Home banner buttons; 3) recruit closed testers; 4) Play listing assets + privacy policy; 5) signing + production applicationId; 6) apply for production after 14-day closed test.
+
+---
+
+# v1.1 — Auth, Auto-Import, Validation/Security, Features (D1–D6 applied serially)
+
+## 2026-07-27 — v1.1 decisions locked (D1–D6)
+
+- **User questions answered honestly first:** v1.0 had no sign-in by design (offline MVP); manual entry was the only input (bank-sync infeasible: sandbox + Plaid cost/US-only); agreed validation/security/UI/features were needed.
+- **D1 Guest-first** (account prompt from Settings, app usable signed-out) · **D2 Auth-only** (items stay local; Firestore sync → v1.2) · **D3 Opt-in notification listener, draft-only, on-device** · **D4 Full validation+hardening pack** · **D5 Feature/UI bundle** (search/filter, snooze, stats, drafts inbox, receipt scan) · **D6 Firebase via interface+stub now**, user creates project + drops `google-services.json` (CLI cold-download timed out in this env; user owns the account anyway).
+- **Plan artifact:** `implementation_plan.artifact.md` rewritten for v1.1 (supersedes v1.0 plan).
+
+## 2026-07-27 — v1.1 backend layer (agent 1)
+
+- **Deps:** ML Kit text-recognition 16.0.1; Firebase BoM pinned **34.19.0** (35.3.0/auth 25.0.0 metadata is Kotlin 2.4 → incompatible with project Kotlin 2.2.10 — same lesson as serialization 1.9.0). No google-services plugin yet.
+- **`domain/Validation.kt`** — pure validators (name/cost/currency/email/password/lead/custom-days) + clean* helpers; constants MAX_COST_MINOR etc.
+- **Room v2:** `RenewalItem.clientId/updatedAtEpochMs` (defaulted), `price_history` table + real `MIGRATION_1_2` (backfills baseline), repository stamps identity + records price on cost change. Backup format v2 (v1 still imports).
+- **`domain/OcrParser`** + `ocr/MlKitTextRecognizer` (bundled Latin, caller-supplied Bitmap, no permissions) · `domain/PriceChange` · `sync/` models + pure last-write-wins merge + `NoOpSyncEngine` (v1.2-ready, dormant) · `auth/FirebaseAuthManager` (email/password, friendly errors, Validation-gated).
+- **Settings:** `syncEnabled` (default false), `signedInEmail`.
+- **Verification:** 11/11 unit tests (6 v1.0 + 5 new), debug green.
+
+## 2026-07-27 — v1.1 UI + ingest layer (agent 2, IDE crashed mid-task, finished manually)
+
+- **`auth/AuthRepository`** — interface + `FirebaseAuthRepository` (lazy manager; `isFirebaseConfigured` via `FirebaseApp.initializeApp` probe) + `StubAuthRepository` (own `stub_auth` DataStore, salted SHA-256, never plaintext, reset simulated with honest demo messaging, Google → failure until Firebase) + `AuthFactory`. GoogleAuthProvider credential + `sendPasswordResetEmail` added to `FirebaseAuthManager`.
+- **Auth UI (`ui/AuthScreens.kt`)** — SignIn/SignUp/ForgotPassword in existing design system: demo-mode banner (stub), inline Validation errors after submit, password show/hide text toggle, strength hint, busy spinners, reset AlertDialog wording differs stub vs Firebase. No Google button (needs server client-id post-Firebase; TODO logged).
+- **Detection:** `ingest/BillingNotificationListener` (service in manifest, `BIND_NOTIFICATION_LISTENER_SERVICE`; allowlist prefixes + strong-phrase gate; extras BIG_TEXT/TEXT; truncate 200/500; 10-min dedupe via DAO) → pure `domain/NotificationParser` (keyword gate, template-name match, amount/currency/date extraction) → `detected_drafts` (Room **v3** real `MIGRATION_2_3`) → `ui/DraftsScreen` confirm/dismiss (confirm builds item through Validation + free-limit check in VM).
+- **Snooze:** `ReminderScheduler.buildData/scheduleWithDelay` extracted; `SnoozeReceiver` (manifest) + notification "Snooze 1 day" action; Detail Snooze 1d/3d buttons (semantics: shifts recorded next date — stated in UI copy).
+- **Backup hardening (D4):** 5 MB cap, per-row Validation (invalid name/cost/date skipped), currency coerced to USD when invalid, lead clamped 0–30, notes cleaned, 5000-item cap. Signature unchanged (`List<RenewalItem>`).
+- **Home:** search field, All/Active/Paused chips, filtered list + "No matching items.", detected-entry card (count → Drafts), `StatsSection` (by-category bars, next-30-days).
+- **Settings:** Account card (Not signed in → Sign in / email + demo badge + Sign out), Subscription detection card (system-settings deep link, Check again, review-drafts button), privacy copy corrected (no longer claims "no account").
+- **Detail:** price-change row from `price_history` (Was $X, now $Y (+%)) via `loadPriceSummary`.
+- **AddEdit:** per-field inline errors (name/cost/custom) via Validation on save, input caps (name 60, cost charset+len 12, custom digits, notes 500 + counter), cleaned values stored; **Scan receipt** (GetContent, no permissions) → ML Kit → prefill name/cost/currency/date for review. `PhotoCamera` icon NOT in material-icons-core → text-only button.
+- **Nav:** SignIn/SignUp/Forgot/Drafts routes; bottom bar hidden on those + Add/Edit/Onboarding; guest-first start destination unchanged.
+- **Files:** auth/AuthRepository.kt, ingest/BillingNotificationListener.kt, ingest/NotificationAccess.kt, domain/NotificationParser.kt, data/DetectedDraft(.kt/Dao), ui/AuthScreens.kt, ui/DraftsScreen.kt, ui/StatsSheet.kt; modified AppNav/Home/Settings/Detail/AddEdit/AppViewModel/ReminderScheduler/ActionReceivers/ReminderWorker/AppDatabase/SettingsRepository/RenewalRepository/Backup/AndroidManifest.
+
+## 2026-07-27 — 🐛 Bugs caught & fixed during v1.1 verification
+
+- **`StatsSheet.kt` truncation:** agent write was truncated/corrupted mid-string (the known tooling pitfall) → compile errors → file rewritten cleanly.
+- **`NotificationParser` amount regex typo:** `\\s` (literal backslash-s) instead of `\s` → amounts never matched → new `V12Test` failed (`expected 1199 but was null`) → fixed; test now guards it.
+- **Backup date window vs v1 fixture:** new 2000..+3650 window rejected legacy test payload (epochDay 1/2) → relaxed to absurd-only rejection (negative or >year 9999); hostile-row test still passes.
+- **AddEdit OCR lambda:** `rememberCoroutineScope()` inside launcher callback (non-composable context) + missing launches import + duplicate `showTemplates` → hoisted scope/context to composable body, single state declaration.
+- **IDE crash + laptop restart mid-task:** agent session died; all files were already on disk; work resumed by auditing landed files (list_files + reads) and completing only the missing wiring. `adb` hung after restart (no devices; deploy timed out) — on-device verification deferred to user manual QA (§10).
+
+## 2026-07-27 — Tests & build (v1.1 final)
+
+- **New `V12Test` (4 tests):** NotificationParser gate/fields (Play-style $11.99, EUR thousands `1.234,56`, random-chat rejection, keyword-no-amount draft), Validation edges (email forms, confirm mismatch, `1e5`/overflow cost, control-char name), Backup hostile import (negative cost skipped, bad currency→USD, lead clamped), oversized backup rejected.
+- **Result:** `:app:testDebugUnitTest` **15 passed, 0 failed** · `:app:assembleDebug` green · `:app:assembleRelease` green (unsigned).
+- **Not verified on device (honest):** no emulator after restart. §10 checklist in `context.md` now covers auth stub flow, detection grant→draft→confirm, receipt scan, snooze, search/filter, stats. Run it before closed testing; screenshot pass on auth/drafts screens still owed.
+- **Firebase remaining (D6-A):** user creates project, enables Email/Password, registers app, drops `app/google-services.json`; then: add google-services plugin, `AuthFactory` auto-switches, add Google Sign-In (Credential Manager + web client id), enable password-reset emails (works automatically), update Data Safety/privacy text (email collected).

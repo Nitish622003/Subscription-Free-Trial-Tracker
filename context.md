@@ -1,0 +1,139 @@
+# Context — Subscription & Free-Trial Tracker
+
+> Single source of truth for *all* context. Update this file whenever anything here changes.
+> Last updated: 2026-07-26.
+
+## 1. What we're building
+
+- **Product:** A global Android app that stops users getting surprise-charged when free trials end or subscriptions renew.
+- **One-liner:** "Never get charged again for a trial you forgot about."
+- **Angle:** Subscription-first (sharper Play Store ASO), with a general "renewals vault" inside the same engine (warranties, insurance, licence/domain renewals).
+- **Working title:** Renewal Tracker — **final app name TBD** (must be checked for Play Store uniqueness/trademark before launch).
+
+## 2. Who it's for
+
+- Every smartphone user, every country (global audience). English-first UI.
+- Anyone with 3+ subscriptions/trials: streaming, music, AI tools (ChatGPT etc.), gyms, apps.
+- Pain = direct money loss → willingness to pay for prevention.
+
+## 3. Locked decisions (user-confirmed 2026-07-26)
+
+| Decision | Choice | Rationale |
+|---|---|---|
+| Niche | Subscription-first, vault features inside | Sharper ASO keywords; same data model serves both |
+| Monetization | Freemium premium subscription, **no ads in v1** | Ads need SDK + heavier Data Safety; hurt trust in a finance-adjacent app |
+| Backend | **v1.1: Firebase Auth (identity only) + local-first data.** Items stay on-device; cloud sync deferred to v1.2. (Supersedes the v1.0 fully-offline/no-accounts decision below.) | User chose Firebase Auth + Both auto-import (D1–D6, serial) |
+| Sync | Deferred to v1.2 (Firestore) | Auth-only in v1.1; merge rules modelled in `sync/` but `NoOpSyncEngine` default |
+| Auth UX | **Guest-first** — app usable signed-out; sign-in prompted from Settings | D1-A: no install friction |
+| Auto-import | **Notification Listener (opt-in, draft-only) + Receipt OCR (ML Kit)**; manual entry stays | D3-A/D5: nothing auto-saves; user confirms drafts |
+| Language | English v1; es/pt-BR/de/hi later if traction | Global but staged |
+
+## 4. Hard constraints
+
+- **Solo developer**, ~3–4 weeks of part-time evenings.
+- **Offline-first data**: items work with no network. Auth needs network (Firebase); guest mode fully offline.
+- **No bank sync** (Plaid etc.): expensive, mostly US-only, heavy compliance. Manual entry + templates + on-device detection instead. Android cannot read subscriptions inside other apps (sandbox) — detection works only via notifications the user opted to share.
+- **Permissions:** `POST_NOTIFICATIONS`; Notification Listener is a **Settings grant** (not runtime) — opt-in only, allowlist-gated, draft-only. No broad storage/camera permissions (photo picker + GetContent need none).
+- Money stored as **integer minor units** (paise/cents) + ISO currency code — never floats.
+
+## 5. Tech stack (current project state)
+
+- Jetpack Compose + Material 3 (template already in repo: `app/src/main/java/com/app/myapplication/MainActivity.kt`)
+- `minSdk 24`, `targetSdk/compileSdk 37`, Kotlin, Java 11 source compat
+- To add: Room (persistence), Navigation Compose, DataStore (settings), WorkManager (reminders), Lifecycle ViewModel
+- Architecture: single-module, MVVM (see `idea-implementation-architecture.md`)
+
+## 6. Play Store facts to remember
+
+- **New personal developer accounts:** must run **closed testing with 12+ testers for 14 days** before production access → recruit testers during Week 3 of the build, start the clock early.
+- Data Safety form: **v1.1 change — account email is collected (Firebase Auth).** Declare: personal info (email) collected for account functionality, data encrypted in transit, not sold/shared. Local items/drafts are NOT uploaded (auth-only). Still needs a hosted privacy policy URL (e.g. GitHub Pages). Notification-access usage must be declared honestly.
+- Content rating questionnaire; target audience 18+ is fine; declare "no ads".
+- ASO keywords to target: *subscription tracker, free trial reminder, renewal reminder, money saver*.
+
+## 7. Repository layout
+
+- `D:/APP_BRAIN_STORM/app/` — the Android app module
+- `D:/APP_BRAIN_STORM/log.md` — chronological build log (every task)
+- `D:/APP_BRAIN_STORM/context.md` — this file
+- `D:/APP_BRAIN_STORM/idea-implementation-architecture.md` — idea + implementation + architecture planning
+
+## 8. Open items / TODOs
+
+- [ ] Final app name + package id change (`com.app.myapplication` → production id) before release build
+- [ ] Free-tier item limit (tune after ASO/competitor check)
+- [ ] Final popular-template list (50+ services, icons via template keys — no trademarked logo assets shipped)
+- [ ] Privacy policy hosting URL
+- [ ] Recruit 12+ closed-test testers (Week 3)
+- [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
+
+## 8b. Build status (updated 2026-07-27 — v1.1 code complete, on-device QA pending)
+
+### v1.1 additions (D1–D6)
+- ✅ **Auth (D1 guest-first, D2 auth-only, D6 interface/stub):** `auth/AuthRepository.kt` — `FirebaseAuthRepository` (lazy Firebase init, BoM 34.19.0 pinned for Kotlin 2.2.10 — 35.3.0/1.13.0-era artifacts pull stdlib 2.4.x and break the compiler) + `StubAuthRepository` (salted SHA-256, own DataStore, clearly labelled demo, Google button omitted until Firebase exists) behind `AuthFactory`. Screens: SignIn/SignUp/ForgotPassword (`ui/AuthScreens.kt`) with inline validation, password visibility toggle, strength hint, busy states.
+- ✅ **Auto-import (D3 draft-only):** `ingest/BillingNotificationListener` (manifest service, allowlist `com.android.vending`/`com.google.android.play`/`com.android.mms` + strong-phrase gate, 10-min dedupe, truncated storage) → `domain/NotificationParser` → `detected_drafts` table (Room v3 real migration) → Drafts inbox (`ui/DraftsScreen.kt`) confirm/dismiss. Confirm respects free limit + Validation.
+- ✅ **Receipt OCR:** ML Kit text-recognition 16.0.1 (`ocr/MlKitTextRecognizer` over caller Bitmap) + pure `domain/OcrParser`; Add screen "Scan receipt" via GetContent (no permissions), prefills form for review.
+- ✅ **Validation/security (D4):** `domain/Validation.kt` (name/cost/currency/email/password/lead/custom-days) used by forms, auth, draft-confirm, and hardened `Backup.importJson` (5 MB cap, hostile rows skipped, currency coerced to USD, lead clamped, absurd dates rejected, 5000-item cap). Generic auth errors (no user enumeration beyond stub demo honesty).
+- ✅ **Features (D5):** Home search + All/Active/Paused chips + detected-entry card; `StatsSection` (by-category bars + next-30-days); Detail price-change row (price_history, Room v2 migration + `PriceChange`) and Snooze 1d/3d (Detail buttons + notification action via `SnoozeReceiver`, shifts recorded date — noted in UI copy).
+- ✅ **Build/tests:** `:app:testDebugUnitTest` **15/15 passed** (v1.0 6 + V11Backend 5 + V12 4) · `assembleDebug` green · `assembleRelease` green (unsigned).
+- ⚠️ **NOT verified on device this session:** emulator/adb unavailable after laptop restart (adb server hung, no devices; deploy timed out). All v1.1 screens need the §10 manual pass. Compose preview renderer also unreliable in this env.
+- 🐛 **Bugs caught by tests:** NotificationParser amount regex had `\\s` typo (never matched) — fixed; Backup v1-fixture epochDay 1/2 initially rejected by new date window — relaxed to absurd-only rejection.
+- 🎨 Design system unchanged (warm paper/ink-green); auth/drafts/stats reuse it. `PhotoCamera` icon is NOT in material-icons-core — scan button is text-only.
+- **Firebase swap (D6-A, user-owned):** create project → enable Email/Password (+Google later) → register `com.app.myapplication` → drop `app/google-services.json` → tell agent; `AuthFactory` auto-selects Firebase, no UI changes. Google Sign-In UI + Credential Manager is the remaining auth TODO after that.
+
+### v1.0 (shipped earlier, still valid)
+
+- ✅ **App implemented and running:** onboarding → home (spend summary, upcoming list, empty state) → add/edit (61 templates + custom, date picker, reminder slider) → detail (mark paid / pause / delete) → settings (currency, default lead, notifications, JSON backup export/import). DataStore settings, Room offline DB, WorkManager reminders (09:00, lead days), boot reschedule, notification "Mark paid" action, deep link from notification to detail.
+- ✅ **Build:** `:app:testDebugUnitTest` 6/6 passed · `:app:assembleDebug` green · `:app:assembleRelease` green (unsigned — see §10).
+- ✅ **Verified on emulator (Medium Phone API 37):** onboarding renders with new design; "Get started" persists `onboardingDone` → Home on next launch; Home empty state + banner + nav bar + FAB render with correct edge-to-edge insets.
+- 🐛 **Crash found & fixed:** type-safe Nav routes crashed at launch (`Serializer for class 'HomeRoute' is not found`) — added kotlin-serialization plugin + `kotlinx-serialization-json` **1.9.0** (1.13.0 pulls stdlib 2.4.10, incompatible with Kotlin 2.2.10 compiler). Lesson: serialization version must match the Kotlin compiler line; always run the app, not just compile it.
+- ⚠️ **Not yet exercised on device:** add-item tap-through, real reminder notification firing, reboot reschedule. Emulator tap automation was unreliable this session; do the manual QA in §10 before closed testing.
+- 🎨 **Design system (user: UI is TOP PRIORITY):** warm paper `#FAF8F4` + ink `#1C2420` + deep green `#17614A`, flat bordered cards, category monogram tiles, urgency pills, real Material icons. No gradients/purple/dynamic color/emoji. Dark scheme included. Details in `idea-implementation-architecture.md` Part 3.
+- **App name in app:** "Renewals" (`strings.xml`). Final Play Store name still needs uniqueness/trademark check.
+- **Free tier:** 10 active items (`FreePremiumManager.FREE_ITEM_LIMIT`); Play Billing not yet integrated (v1.1 stub behind `PremiumManager`).
+
+## 9. Ideas explicitly NOT chosen (and why)
+
+| Idea | Why not now |
+|---|---|
+| Food/medicine expiry scanner | High entry friction (scan everything) → churn; possible v2 category |
+| Screenshot organizer | Photo/media permission policy risk on Play |
+| Medicine label reader | Health-adjacent scrutiny, weaker monetization |
+| Fridge-photo recipe AI | Per-user API cost, accuracy complaints, brutal competition |
+| Unit-price shelf scanner | Unreliable OCR in-store, situational use, weak retention |
+
+## 10. Pre-launch checklist (do in this order)
+
+### Manual QA (on a real device or emulator — 30 min)
+- [ ] Fresh install → onboarding → Home; add item via template AND via custom entry
+- [ ] Add a trial ending in 2 days, lead = 2 → reminder notification fires (check notification shade + tap opens detail)
+- [ ] Notification "Mark paid" + "Snooze" actions work; Detail Snooze 1d/3d moves date; "Mark paid" rolls forward
+- [ ] Kill app + reboot emulator/phone → reminder still scheduled (BootReceiver)
+- [ ] Airplane mode: guest flow works offline (auth will fail gracefully offline)
+- [ ] Deny notification permission → in-app banner shows, buttons fit on screen (re-check Home banner after the `maxLines` fix)
+- [ ] Settings: change currency + default lead; export backup JSON → import it back (incl. a deliberately corrupt/negative-cost file → row skipped)
+- [ ] Dark mode: toggle system theme, check all screens
+- [ ] Free limit: add 10 active items → 11th blocked with upgrade message
+- [ ] **Auth (stub):** Settings → Sign in → create account demo@x.com → sign out → wrong password error → correct sign-in → Forgot password dialog (demo wording)
+- [ ] **Detection:** Settings → Allow detection → grant in system settings → trigger a Play/billing-style notification (or a banking app charge notif) → Home shows "detected" card → Drafts → Add creates item; Dismiss removes it; duplicate notification within 10 min does not duplicate
+- [ ] **Receipt scan:** Add → Scan receipt → pick a clear receipt/subscription-email screenshot → fields prefill (name/amount/date) → review → save
+- [ ] **Home:** search filters items; Active/Paused chips filter; Stats by-category bars render; empty-search shows "No matching items."
+
+### Play Console (needs your Google account — cannot be automated)
+- [ ] Final app name check (uniqueness vs Play listings) + production `applicationId` in `app/build.gradle.kts` (currently `com.app.myapplication`)
+- [ ] Create upload keystore → add signing config (keep keystore safe + backed up; `assembleRelease` is currently UNSIGNED)
+- [ ] App icon (512×512) + feature graphic (1024×500) + phone screenshots (use the verified emulator screens: onboarding, home with items, add flow)
+- [ ] Hosted privacy policy URL (GitHub Pages is fine) — text: account email via Firebase Auth; local items stored on-device; notification-access used only to draft subscriptions on-device; no ads, no sale of data
+- [ ] Play Console app creation: Data Safety = email collected (account), encrypted in transit, not shared/sold; content rating questionnaire; target audience; ads declaration = None; category = Productivity/Finance
+- [ ] **Recruit 12+ closed testers NOW** and start the 14-day closed-test clock (new personal developer accounts) — this is the long pole; do it in parallel with QA
+- [ ] Upload closed-test build → run 14 days → apply for production access → staged rollout
+
+### Known tech notes for future sessions
+- kotlinx-serialization **1.9.0** is pinned on purpose (1.13.0 breaks Kotlin 2.2.10). Do not "upgrade" it casually.
+- KSP 2.3.15 (not 2.2.10-2.0.4 — that version doesn't exist).
+- Core-library desugaring is ON — `java.time` is safe on API 24+.
+- Compose preview renderer timed out in this environment; verify UI via emulator screenshots instead.
+- File-write tooling occasionally truncates very large files mid-line — always read back head+tail after writing big files, and compile.
+- Firebase BoM pinned **34.19.0** (auth 24.2.0): BoM 35.3.0/auth 25.0.0 metadata needs Kotlin 2.4 — incompatible with project Kotlin 2.2.10. Bump Kotlin + BoM together.
+- `material-icons-core` has no `PhotoCamera` (and no `Close` in some versions) — check before using new icons; prefer text buttons.
+- After laptop restart, `adb` can hang (server needs kill/restart) and the emulator may not be running — start emulator from Device Manager, then `adb kill-server && adb start-server` if `adb devices` hangs.
+- `internal val ...EndMarker` guard lines remain in several agent-written files (harmless; remove opportunistically, not worth churn).

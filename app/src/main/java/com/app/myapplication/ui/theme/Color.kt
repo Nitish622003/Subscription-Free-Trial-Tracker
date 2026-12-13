@@ -1,0 +1,35 @@
+package com.app.myapplication.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Warm-paper editorial palette — flat, no purple, no dynamic color.
+internal val Paper = Color(0xFFFAF8F4)
+internal val SurfaceLight = Color(0xFFFFFFFF)
+internal val SurfaceVariantLight = Color(0xFFF0ECE4)
+internal val Ink = Color(0xFF1C2420)
+internal val InkVariant = Color(0xFF5F6B63)
+internal val DeepGreen = Color(0xFF17614A)
+internal val PrimaryContainerLight = Color(0xFFDDEEE5)
+internal val OnPrimaryContainerLight = Color(0xFF123F31)
+internal val Brass = Color(0xFF9A6A1B)
+internal val OutlineLight = Color(0xFFD8D2C6)
+internal val OutlineVariantLight = Color(0xFFE6E1D6)
+internal val ErrorLight = Color(0xFFB3271E)
+internal val ErrorContainerLight = Color(0xFFF9E8E5)
+internal val OnErrorContainerLight = Color(0xFF7A1A14)
+
+internal val BackgroundDark = Color(0xFF121613)
+internal val SurfaceDark = Color(0xFF1C211E)
+internal val SurfaceVariantDark = Color(0xFF262D29)
+internal val OnSurfaceDark = Color(0xFFE8EDE9)
+internal val OnSurfaceVariantDark = Color(0xFFA7B3AA)
+internal val PrimaryDark = Color(0xFF6FBF9B)
+internal val OnPrimaryDark = Color(0xFF0C2E22)
+internal val PrimaryContainerDark = Color(0xFF1E4A38)
+internal val OnPrimaryContainerDark = Color(0xFFBFE7D2)
+internal val BrassDark = Color(0xFFD3A85C)
+internal val OutlineDark = Color(0xFF3C4540)
+internal val OutlineVariantDark = Color(0xFF2E3631)
+internal val ErrorDark = Color(0xFFF0A49C)
+internal val ErrorContainerDark = Color(0xFF4A2420)
+internal val OnErrorContainerDark = Color(0xFFF6CFC9)

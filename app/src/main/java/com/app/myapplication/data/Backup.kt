@@ -1,0 +1,99 @@
+package com.app.myapplication.data
+
+import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.domain.Validation
+import java.time.LocalDate
+
+object Backup {
+    const val VERSION = 2
+
+    private fun esc(s: String): String = buildString {
+        for (c in s) when (c) {
+            '"' -> append("\\\""); '\\' -> append("\\\\")
+            '\n' -> append("\\n"); '\r' -> append("\\r"); '\t' -> append("\\t")
+            else -> if (c.code < 0x20) append(String.format("\\u%04x", c.code)) else append(c)
+        }
+    }
+
+    fun exportJson(items: List<RenewalItem>): String = buildString {
+        append("{\"version\":").append(VERSION).append(",\"items\":[")
+        items.forEachIndexed { idx, it ->
+            if (idx > 0) append(",")
+            append("{")
+            append("\"name\":\"").append(esc(it.name)).append("\",")
+            append("\"category\":\"").append(it.category.name).append("\",")
+            append("\"costMinor\":").append(it.costMinor).append(",")
+            append("\"currencyCode\":\"").append(esc(it.currencyCode)).append("\",")
+            append("\"startEpochDay\":").append(it.startEpochDay).append(",")
+            append("\"nextRenewalEpochDay\":").append(it.nextRenewalEpochDay).append(",")
+            append("\"recurrence\":\"").append(it.recurrence.name).append("\"")
+            if (it.customDays != null) append(",\"customDays\":").append(it.customDays)
+            append(",\"reminderLeadDays\":").append(it.reminderLeadDays).append(",\"isActive\":").append(it.isActive)
+            if (it.notes != null) append(",\"notes\":\"").append(esc(it.notes)).append("\"")
+            if (it.templateKey != null) append(",\"templateKey\":\"").append(esc(it.templateKey)).append("\"")
+            // v2 additions (optional on import, so v1 backups still load)
+            if (it.clientId.isNotEmpty()) append(",\"clientId\":\"").append(esc(it.clientId)).append("\"")
+            if (it.updatedAtEpochMs != 0L) append(",\"updatedAtEpochMs\":").append(it.updatedAtEpochMs)
+            append("}")
+        }
+        append("]}")
+    }
+
+    fun importJson(text: String): List<RenewalItem> {
+        if (text.isBlank()) error("Invalid backup: empty file")
+        if (text.length > 5_000_000) error("Backup file is too large")
+        val ver = Regex("\"version\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        require(ver <= VERSION) { "Unsupported backup version $ver" }
+        val itemsArr = Regex("\"items\"\\s*:\\s*\\[(.*)\\]\\s*\\}", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1) ?: error("Invalid backup: missing items")
+        val out = mutableListOf<RenewalItem>()
+        var i = 0
+        while (i < itemsArr.length) {
+            if (itemsArr[i] == '{') {
+                var depth = 0; var j = i; var inStr = false; var escNext = false
+                while (j < itemsArr.length) {
+                    val c = itemsArr[j]
+                    if (escNext) escNext = false else if (c == '\\' && inStr) escNext = true else if (c == '"') inStr = !inStr else if (!inStr && c == '{') depth++ else if (!inStr && c == '}') { depth--; if (depth == 0) break }
+                    j++
+                }
+                val obj = itemsArr.substring(i, j + 1)
+                fun str(key: String): String? = Regex("\"" + key + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(obj)?.groupValues?.get(1)?.let { unesc(it) }
+                fun num(key: String): Long? = Regex("\"" + key + "\"\\s*:\\s*(-?\\d+)").find(obj)?.groupValues?.get(1)?.toLongOrNull()
+                fun bool(key: String, def: Boolean): Boolean = Regex("\"" + key + "\"\\s*:\\s*(true|false)").find(obj)?.groupValues?.get(1)?.let { it == "true" } ?: def
+                val rawName = str("name") ?: error("Invalid item: missing name")
+                val name = Validation.cleanName(rawName)
+                if (Validation.validateName(name) != null) { i = j + 1; continue }
+                val nextRaw = num("nextRenewalEpochDay")
+                val startRaw = num("startEpochDay")
+                val costRaw = num("costMinor") ?: 0L
+                if (nextRaw == null || costRaw !in 0..Validation.MAX_COST_MINOR) { i = j + 1; continue }
+                // Reject only truly absurd dates (negative, or >~year 9999). Legacy v1 fixtures with
+                // tiny epochDays still import. The upper bound stops hostile overflow into far future.
+                val maxAbsurd = LocalDate.of(9999, 12, 31).toEpochDay()
+                val startForCheck = startRaw ?: nextRaw
+                if (nextRaw < 0 || nextRaw > maxAbsurd || startForCheck > maxAbsurd) { i = j + 1; continue }
+                val start = startForCheck
+                val curRaw = Validation.cleanCurrencyCode(str("currencyCode") ?: "USD")
+                val cur = if (Validation.validateCurrencyCode(curRaw) == null) curRaw else "USD"
+                val customRaw = num("customDays")?.toInt()
+                val custom = if (Validation.validateCustomDays(customRaw) == null) customRaw else null
+                val lead = ((num("reminderLeadDays") ?: 2L).toInt()).coerceIn(0, 30)
+                val notes = Validation.cleanNotes(str("notes"))
+                val tpl = str("templateKey")?.takeIf { it.isNotBlank() && it.length <= Validation.MAX_NAME_LEN }
+                out.add(RenewalItem(name = name, category = runCatching { RenewalCategory.valueOf(str("category") ?: "OTHER") }.getOrElse { RenewalCategory.OTHER }, costMinor = costRaw, currencyCode = cur, startEpochDay = start, nextRenewalEpochDay = nextRaw, recurrence = runCatching { Recurrence.valueOf(str("recurrence") ?: "ONE_TIME") }.getOrElse { Recurrence.ONE_TIME }, customDays = custom, reminderLeadDays = lead, isActive = bool("isActive", true), notes = notes, templateKey = tpl, clientId = (str("clientId") ?: "").take(128), updatedAtEpochMs = num("updatedAtEpochMs") ?: 0L))
+                i = j + 1
+            } else i++
+        }
+        return out.take(5000)
+    }
+
+    private fun unesc(s: String): String = buildString {
+        var k = 0
+        while (k < s.length) {
+            if (s[k] == '\\' && k + 1 < s.length) {
+                when (s[k + 1]) { 'n' -> append('\n'); 'r' -> append('\r'); 't' -> append('\t'); 'u' -> { if (k + 5 < s.length) { append(s.substring(k + 2, k + 6).toIntOrNull(16)?.toChar() ?: '?'); k += 4 } }; else -> append(s[k + 1]) }
+                k += 2
+            } else { append(s[k]); k++ }
+        }
+    }
+}

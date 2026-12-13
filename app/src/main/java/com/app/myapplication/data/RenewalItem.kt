@@ -1,0 +1,32 @@
+package com.app.myapplication.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.RenewalCategory
+import java.time.LocalDate
+
+@Entity(tableName = "renewal_items")
+data class RenewalItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val category: RenewalCategory,
+    val costMinor: Long,
+    val currencyCode: String,
+    val startEpochDay: Long,
+    val nextRenewalEpochDay: Long,
+    val recurrence: Recurrence,
+    val customDays: Int? = null,
+    val reminderLeadDays: Int = 2,
+    val isActive: Boolean = true,
+    val notes: String? = null,
+    val templateKey: String? = null,
+    // v1.1: stable identity for sync + optimistic-concurrency timestamp. Defaulted so
+    // all existing call sites / backup v1 imports keep compiling unchanged.
+    val clientId: String = "",
+    val updatedAtEpochMs: Long = 0L
+) {
+    val startDate: LocalDate get() = LocalDate.ofEpochDay(startEpochDay)
+    val nextRenewalDate: LocalDate get() = LocalDate.ofEpochDay(nextRenewalEpochDay)
+}
+

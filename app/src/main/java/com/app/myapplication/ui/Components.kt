@@ -1,0 +1,221 @@
+package com.app.myapplication.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.app.myapplication.data.RenewalItem
+import com.app.myapplication.domain.DateUtils
+import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.ui.theme.MyApplicationTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+val DateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+internal fun categoryColors(scheme: ColorScheme, category: RenewalCategory): Pair<Color, Color> = when (category) {
+    RenewalCategory.SUBSCRIPTION, RenewalCategory.INSURANCE -> scheme.primaryContainer to scheme.onPrimaryContainer
+    RenewalCategory.TRIAL -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+    RenewalCategory.WARRANTY -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    RenewalCategory.OTHER -> scheme.surfaceVariant to scheme.onSurfaceVariant
+}
+
+@Composable
+fun CategoryPill(category: RenewalCategory, modifier: Modifier = Modifier) {
+    val (bg, fg) = categoryColors(MaterialTheme.colorScheme, category)
+    Surface(modifier = modifier, shape = RoundedCornerShape(999.dp), color = bg) {
+        Text(
+            category.label.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
+            color = fg,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
+    val days = DateUtils.daysUntil(item.nextRenewalDate)
+    val (tileBg, tileFg) = categoryColors(scheme, item.category)
+    val container = if (!item.isActive) scheme.surfaceVariant else scheme.surface
+    val nameColor = if (!item.isActive) scheme.onSurfaceVariant else scheme.onSurface
+    val pillBg: Color
+    val pillFg: Color
+    val pillText: String
+    if (!item.isActive) {
+        pillBg = scheme.surface; pillFg = scheme.onSurfaceVariant; pillText = "Paused"
+    } else if (days <= 2) {
+        pillBg = scheme.errorContainer; pillFg = scheme.onErrorContainer; pillText = DateUtils.relativeLabel(days)
+    } else if (days <= 7) {
+        pillBg = scheme.tertiaryContainer; pillFg = scheme.onTertiaryContainer; pillText = DateUtils.relativeLabel(days)
+    } else {
+        pillBg = scheme.surfaceVariant; pillFg = scheme.onSurfaceVariant; pillText = DateUtils.relativeLabel(days)
+    }
+    val meta = buildString {
+        append(item.recurrence.label)
+        if (item.costMinor > 0) append(" · ").append(item.currencyCode)
+        if (!item.isActive) append(" · Paused")
+    }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = container)
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.size(46.dp).background(tileBg, RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (!item.isActive) scheme.onSurfaceVariant else tileFg,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(2.dp))
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.size(12.dp))
+                if (item.costMinor > 0) {
+                    Text(MoneyUtils.format(item.costMinor, item.currencyCode), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = nameColor)
+                } else {
+                    Text("Free", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
+                    Text(pillText, style = MaterialTheme.typography.labelMedium, color = pillFg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(item.nextRenewalDate.format(DateFmt), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (onMarkPaid != null && item.isActive) {
+                    Spacer(Modifier.size(10.dp))
+                    FilledTonalButton(
+                        onClick = onMarkPaid,
+                        modifier = Modifier.height(34.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Text(if (item.category == RenewalCategory.TRIAL) "Mark ended" else "Mark paid", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(Locale.getDefault()),
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun EmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(72.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(999.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onAction,
+                modifier = Modifier.height(48.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text(actionLabel, style = MaterialTheme.typography.labelLarge) }
+        }
+    }
+}
+
+private fun previewItem(name: String, category: RenewalCategory, recurrence: Recurrence, costMinor: Long, daysFromNow: Long, active: Boolean = true) = RenewalItem(
+    id = 1,
+    name = name,
+    category = category,
+    costMinor = costMinor,
+    currencyCode = "USD",
+    startEpochDay = LocalDate.now().minusMonths(2).toEpochDay(),
+    nextRenewalEpochDay = LocalDate.now().plusDays(daysFromNow).toEpochDay(),
+    recurrence = recurrence,
+    reminderLeadDays = 2,
+    isActive = active
+)
+
+@Preview(name = "RenewalCard light", showBackground = true)
+@Composable
+private fun RenewalCardPreviewLight() {
+    MyApplicationTheme {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RenewalCard(previewItem("Music Stream", RenewalCategory.SUBSCRIPTION, Recurrence.MONTHLY, 1199, 2), onClick = {}, onMarkPaid = {})
+            RenewalCard(previewItem("Design Trial", RenewalCategory.TRIAL, Recurrence.ONE_TIME, 0, 5), onClick = {}, onMarkPaid = {})
+            RenewalCard(previewItem("Gym Membership", RenewalCategory.SUBSCRIPTION, Recurrence.MONTHLY, 4000, 19, active = false), onClick = {})
+        }
+    }
+}
+
+@Preview(name = "RenewalCard dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RenewalCardPreviewDark() {
+    MyApplicationTheme(darkTheme = true) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RenewalCard(previewItem("Music Stream", RenewalCategory.SUBSCRIPTION, Recurrence.MONTHLY, 1199, 2), onClick = {}, onMarkPaid = {})
+            RenewalCard(previewItem("Design Trial", RenewalCategory.TRIAL, Recurrence.ONE_TIME, 0, 5), onClick = {}, onMarkPaid = {})
+            RenewalCard(previewItem("Home Insurance", RenewalCategory.INSURANCE, Recurrence.YEARLY, 30000, 42), onClick = {}, onMarkPaid = {})
+        }
+    }
+}

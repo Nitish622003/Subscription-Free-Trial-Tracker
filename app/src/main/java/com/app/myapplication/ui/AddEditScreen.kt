@@ -1,0 +1,295 @@
+package com.app.myapplication.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.app.myapplication.data.CURRENCIES
+import com.app.myapplication.data.RenewalItem
+import com.app.myapplication.data.TEMPLATES
+import com.app.myapplication.data.Template
+import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.RenewalCategory
+import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, onBack: () -> Unit) {
+    val defaultCurrency by vm.settings.currencyCode.collectAsState(initial = MoneyUtils.defaultCurrencyCode())
+    val defaultLead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var category by remember { mutableStateOf(existing?.category ?: RenewalCategory.SUBSCRIPTION) }
+    var recurrence by remember { mutableStateOf(existing?.recurrence ?: Recurrence.MONTHLY) }
+    var costText by remember { mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "") }
+    var currency by remember(existing?.currencyCode, defaultCurrency) { mutableStateOf(existing?.currencyCode ?: defaultCurrency) }
+    var pickedDate by remember { mutableStateOf(existing?.nextRenewalDate ?: LocalDate.now().plusDays(7)) }
+    var dateText by remember { mutableStateOf(pickedDate.toString()) }
+    var lead by remember(existing?.reminderLeadDays, defaultLead) { mutableStateOf((existing?.reminderLeadDays ?: defaultLead).toFloat()) }
+    var customDaysText by remember { mutableStateOf(existing?.customDays?.toString() ?: "30") }
+    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var templateKey by remember { mutableStateOf(existing?.templateKey) }
+    var error by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var costError by remember { mutableStateOf<String?>(null) }
+    var customError by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var showTemplates by remember { mutableStateOf(existing == null) }
+    val ocrScope = androidx.compose.runtime.rememberCoroutineScope()
+    val localContext = androidx.compose.ui.platform.LocalContext.current
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: android.net.Uri? ->
+        if (uri != null) {
+            scanning = true
+            ocrScope.launch {
+                val result: Result<com.app.myapplication.domain.OcrResult> = runCatching {
+                    val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        localContext.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    } ?: error("Could not read image")
+                    com.app.myapplication.ocr.MlKitTextRecognizer().recognize(bmp)
+                }
+                scanning = false
+                result.fold(
+                    onSuccess = { ocr ->
+                        ocr.name?.let { if (it.isNotBlank()) name = it.take(com.app.myapplication.domain.Validation.MAX_NAME_LEN) }
+                        ocr.costMinor?.let { costText = MoneyUtils.minorToText(it) }
+                        ocr.currencyCode?.let { if (it.isNotBlank()) currency = it }
+                        ocr.dateEpochDay?.let { pickedDate = LocalDate.ofEpochDay(it); dateText = pickedDate.toString() }
+                        showTemplates = false
+                        error = "Receipt scanned — please review before saving."
+                    },
+                    onFailure = { error = "Couldn't read that receipt. Try a clearer image." }
+                )
+            }
+        }
+    }
+    var query by remember { mutableStateOf("") }
+    val showPicker = remember { mutableStateOf(false) }
+    fun applyTemplate(t: Template) {
+        name = t.name; category = t.category; recurrence = t.recurrence; templateKey = t.key
+        if (t.typicalCostMinor != null) costText = MoneyUtils.minorToText(t.typicalCostMinor)
+        if (t.trialDays != null) { pickedDate = LocalDate.now().plusDays(t.trialDays.toLong()); dateText = pickedDate.toString() }
+        if (t.category == RenewalCategory.TRIAL) recurrence = Recurrence.ONE_TIME
+    }
+    val fieldShape = RoundedCornerShape(14.dp)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Text(if (existing == null) "Add item" else "Edit item", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        }
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            if (!vm.canAdd() && existing == null) {
+                item {
+                    Surface(Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                        Text("Free plan limit reached. Pause or delete an item, or upgrade to Premium for unlimited items.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                }
+            }
+            if (showTemplates) {
+                item {
+                    if (existing == null) {
+                        SectionHeader("Quick add")
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { photoPicker.launch("image/*") },
+                            enabled = !scanning,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text(if (scanning) "Scanning receipt..." else "Scan receipt") }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    SectionHeader("Service")
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        query, { query = it },
+                        placeholder = { Text("Search services") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, shape = fieldShape,
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = MaterialTheme.colorScheme.outline)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                val filtered = TEMPLATES.filter { query.isBlank() || it.name.contains(query, true) || it.key.contains(query, true) }
+                items(filtered.chunked(2)) { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { t ->
+                            val selected = templateKey == t.key && name == t.name
+                            Card(
+                                onClick = { applyTemplate(t); showTemplates = false },
+                                modifier = Modifier.weight(1f).border(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                                shape = RoundedCornerShape(14.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(t.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("${t.category.label} · ${t.recurrence.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                item { TextButton(onClick = { showTemplates = false }) { Text("Custom entry") }; Spacer(Modifier.height(8.dp)) }
+            }
+            item {
+                SectionHeader("Service")
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(name, { name = it.take(com.app.myapplication.domain.Validation.MAX_NAME_LEN); nameError = null }, label = { Text("Name") }, placeholder = { Text("e.g. Music Stream") }, isError = nameError != null, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = fieldShape, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+                if (nameError != null) { Spacer(Modifier.height(4.dp)); Text(nameError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                Spacer(Modifier.height(22.dp))
+                SectionHeader("Category")
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RenewalCategory.entries.forEach { c ->
+                        FilterChip(selected = category == c, onClick = { category = c; if (c == RenewalCategory.TRIAL) recurrence = Recurrence.ONE_TIME }, label = { Text(c.label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                SectionHeader("Billing")
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Recurrence.entries.forEach { r ->
+                        FilterChip(selected = recurrence == r, onClick = { recurrence = r }, label = { Text(r.label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                    }
+                }
+                if (recurrence == Recurrence.CUSTOM_DAYS) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(customDaysText, { customDaysText = it.filter { ch -> ch.isDigit() }.take(4); customError = null }, label = { Text("Every N days") }, isError = customError != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = fieldShape, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+                    if (customError != null) { Spacer(Modifier.height(4.dp)); Text(customError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    OutlinedTextField(costText, { v -> costText = v.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12); costError = null }, label = { Text("Cost") }, placeholder = { Text("0.00") }, isError = costError != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), singleLine = true, shape = fieldShape, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+                    CurrencyDropdown(currency, Modifier.weight(0.85f)) { currency = it }
+                }
+                Text("0 for a free trial.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                if (costError != null) { Spacer(Modifier.height(4.dp)); Text(costError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                Spacer(Modifier.height(22.dp))
+                SectionHeader("Date")
+                Spacer(Modifier.height(10.dp))
+                Text(if (category == RenewalCategory.TRIAL) "Trial end date" else "Next renewal date", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = pickedDate.format(DateFmt), onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { Icon(Icons.Filled.DateRange, contentDescription = "Pick date", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    modifier = Modifier.fillMaxWidth().clickable { showPicker.value = true },
+                    singleLine = true, shape = fieldShape,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = MaterialTheme.colorScheme.outline, disabledBorderColor = MaterialTheme.colorScheme.outline, disabledTextColor = MaterialTheme.colorScheme.onSurface, disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                Spacer(Modifier.height(22.dp))
+                SectionHeader("Reminder")
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Text("Remind me ", style = MaterialTheme.typography.bodyMedium)
+                    Text("${lead.roundToInt()} days", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(" before", style = MaterialTheme.typography.bodyMedium)
+                }
+                Slider(value = lead, onValueChange = { lead = it }, valueRange = 0f..30f, steps = 29, colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary))
+                Spacer(Modifier.height(10.dp))
+                SectionHeader("Notes")
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(notes, { notes = it.take(com.app.myapplication.domain.Validation.MAX_NOTES_LEN) }, placeholder = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, shape = fieldShape, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+                Text("${notes.length}/${com.app.myapplication.domain.Validation.MAX_NOTES_LEN}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                if (error.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = {
+                    val v = com.app.myapplication.domain.Validation
+                    nameError = v.validateName(name)
+                    costError = v.validateCostText(costText)
+                    val customParsed = if (recurrence == Recurrence.CUSTOM_DAYS) customDaysText.toIntOrNull() ?: 30 else null
+                    customError = if (recurrence == Recurrence.CUSTOM_DAYS) v.validateCustomDays(customParsed) else null
+                    val currencyErr = v.validateCurrencyCode(currency)
+                    val cost = MoneyUtils.parseToMinor(costText.ifBlank { "0" })
+                    val date = pickedDate
+                    when {
+                        nameError != null || costError != null || customError != null || currencyErr != null -> error = (nameError ?: costError ?: customError ?: currencyErr) ?: "Check the highlighted fields."
+                        cost == null -> { costError = "Enter a valid cost, e.g. 12.99"; error = "Enter a valid cost, e.g. 12.99" }
+                        else -> {
+                            val item = RenewalItem(id = existing?.id ?: 0, name = v.cleanName(name), category = category, costMinor = cost, currencyCode = v.cleanCurrencyCode(currency), startEpochDay = existing?.startEpochDay ?: LocalDate.now().toEpochDay(), nextRenewalEpochDay = date.toEpochDay(), recurrence = recurrence, customDays = customParsed, reminderLeadDays = lead.roundToInt().coerceIn(0, 30), isActive = existing?.isActive ?: true, notes = v.cleanNotes(notes), templateKey = templateKey)
+                            if (existing == null) { if (!vm.canAdd()) { error = "Free limit reached."; return@Button }; vm.save(item) } else vm.update(item)
+                            onDone()
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text(if (existing == null) "Save reminder" else "Save changes", style = MaterialTheme.typography.labelLarge) }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+    if (showPicker.value) {
+        DatePickerDialog(initial = pickedDate, onDismiss = { showPicker.value = false }, onPick = { pickedDate = it; dateText = it.toString(); showPicker.value = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CurrencyDropdown(value: String, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(value, {}, readOnly = true, label = { Text("Currency") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = modifier.menuAnchor(), singleLine = true, shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            CURRENCIES.forEach { code -> DropdownMenuItem(text = { Text(code) }, onClick = { onPick(code); expanded = false }) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DatePickerDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
+    androidx.compose.material3.DatePickerDialog(onDismissRequest = onDismiss, confirmButton = {
+        TextButton(onClick = { val ms = state.selectedDateMillis; if (ms != null) onPick(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()) else onDismiss() }) { Text("OK") }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) { androidx.compose.material3.DatePicker(state = state) }
+}

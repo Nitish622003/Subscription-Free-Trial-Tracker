@@ -1,0 +1,41 @@
+# Gradle / build outputs
+.gradle/
+**/build/
+build/
+.kotin/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin daemon / IDE caches
+.kotlin/
+
+# Keystores & secrets — NEVER commit
+*.jks
+*.keystore
+key.properties
+*.p12
+*.pem
+
+# Firebase config (contains API keys for your project; add via CI/secrets if needed)
+# NOTE: google-services.json is per-developer config. Uncomment the next line
+# for public repos once Firebase is wired up.
+# google-services.json
+
+# JVM crash logs (auto-generated, huge, useless in git)
+hs_err_pid*.log
+replay_pid*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Misc
+*.apk
+*.aab

@@ -1,0 +1,209 @@
+package com.app.myapplication.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import com.app.myapplication.auth.AuthResult
+import com.app.myapplication.domain.Validation
+
+private val authFieldShape = RoundedCornerShape(14.dp)
+
+@Composable
+private fun DemoBanner(vm: AppViewModel) {
+    if (vm.isStubAuth) {
+        Surface(Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+            Text(
+                "Demo mode \u2014 accounts are stored only on this device until Firebase is connected.",
+                Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun FieldError(text: String?) {
+    if (text != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun AuthPasswordField(label: String, value: String, onChange: (String) -> Unit, error: String?) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = true, shape = authFieldShape,
+        isError = error != null,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary)
+    )
+    FieldError(error)
+}
+
+@Composable
+fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, onDone: () -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var serverError by remember { mutableStateOf<String?>(null) }
+    val emailErr = if (submitted) Validation.validateEmail(email) else null
+    val passErr = if (submitted) Validation.validatePassword(password) else null
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        DemoBanner(vm)
+        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("Sign in to sync your reminders across devices.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        FieldError(emailErr)
+        Spacer(Modifier.height(16.dp))
+        AuthPasswordField("Password", password, { password = it; serverError = null }, passErr)
+        if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onForgot, modifier = Modifier.fillMaxWidth()) { Text("Forgot password?") }
+        Spacer(Modifier.height(12.dp))
+        Button(enabled = !busy, onClick = {
+            submitted = true; serverError = null
+            if (Validation.validateEmail(email) == null && Validation.validatePassword(password) == null) {
+                busy = true
+                vm.signIn(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
+            }
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Sign in")
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) { Text("No account? Create one") }
+    }
+}
+
+@Composable
+fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var serverError by remember { mutableStateOf<String?>(null) }
+    val emailErr = if (submitted) Validation.validateEmail(email) else null
+    val passErr = if (submitted) Validation.validatePassword(password) else null
+    val confirmErr = if (submitted) Validation.validatePasswordConfirmation(password, confirm) else null
+    val strength = when { password.isEmpty() -> null; password.length < 10 -> "Weak"; password.length < 14 -> "Fair"; else -> "Good" }
+    val strengthColor = when (strength) { "Weak" -> MaterialTheme.colorScheme.error; "Fair" -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.primary }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBackToSignIn) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        }
+        DemoBanner(vm)
+        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("Create account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("Your data stays on this device until sync is enabled.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        FieldError(emailErr)
+        Spacer(Modifier.height(16.dp))
+        AuthPasswordField("Password", password, { password = it; serverError = null }, passErr)
+        if (strength != null) { Spacer(Modifier.height(4.dp)); Text("Strength: $strength", style = MaterialTheme.typography.bodySmall, color = strengthColor) }
+        Spacer(Modifier.height(16.dp))
+        AuthPasswordField("Confirm password", confirm, { confirm = it; serverError = null }, confirmErr)
+        if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(20.dp))
+        Button(enabled = !busy, onClick = {
+            submitted = true; serverError = null
+            if (Validation.validateEmail(email) == null && Validation.validatePassword(password) == null && Validation.validatePasswordConfirmation(password, confirm) == null) {
+                busy = true
+                vm.signUp(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
+            }
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Create account")
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onBackToSignIn, modifier = Modifier.fillMaxWidth()) { Text("Already have an account? Sign in") }
+    }
+}
+
+@Composable
+fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var serverError by remember { mutableStateOf<String?>(null) }
+    var showDialog by remember { mutableStateOf(false) }
+    var sentTo by remember { mutableStateOf("") }
+    val emailErr = if (submitted) Validation.validateEmail(email) else null
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        }
+        DemoBanner(vm)
+        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("Reset password", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("We will send you a link to reset your password.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        FieldError(emailErr)
+        if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(20.dp))
+        Button(enabled = !busy, onClick = {
+            submitted = true; serverError = null
+            if (Validation.validateEmail(email) == null) {
+                busy = true
+                vm.sendPasswordReset(email) { r -> busy = false; when (r) { is AuthResult.Success -> { sentTo = r.user.email ?: email; showDialog = true }; is AuthResult.Failure -> serverError = r.message } }
+            }
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Send reset link")
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Check your inbox") },
+            text = { Text(if (vm.isStubAuth) "Demo mode: in the real app, a reset email would be sent to $sentTo." else "Check your inbox for a reset link sent to $sentTo.") },
+            confirmButton = { TextButton(onClick = { showDialog = false; onBack() }) { Text("OK") } }
+        )
+    }
+}

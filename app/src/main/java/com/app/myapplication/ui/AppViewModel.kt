@@ -1,0 +1,124 @@
+package com.app.myapplication.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.app.myapplication.auth.AuthFactory
+import com.app.myapplication.auth.AuthRepository
+import com.app.myapplication.auth.AuthResult
+import com.app.myapplication.auth.AuthUser
+import com.app.myapplication.data.Backup
+import com.app.myapplication.data.DetectedDraft
+import com.app.myapplication.data.RenewalItem
+import com.app.myapplication.data.RenewalRepository
+import com.app.myapplication.data.SettingsRepository
+import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.PriceChange
+import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.domain.SpendCalculator
+import com.app.myapplication.domain.Validation
+import com.app.myapplication.premium.FreePremiumManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val repo = RenewalRepository(app)
+    val settings = SettingsRepository(app)
+    val premium = FreePremiumManager()
+    val auth: AuthRepository = AuthFactory.create(app)
+
+    val authUser: StateFlow<AuthUser?> =
+        auth.authState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), auth.currentUser)
+    val isStubAuth: Boolean get() = auth.isStub
+
+    val items: StateFlow<List<RenewalItem>> = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val totals = items.combine(MutableStateFlow(Unit)) { list, _ -> SpendCalculator.totals(list) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val pendingDrafts: StateFlow<List<DetectedDraft>> =
+        repo.observePendingDrafts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val pendingDraftCount: StateFlow<Int> =
+        repo.observePendingDraftCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val message = MutableStateFlow<String?>(null)
+    fun clearMessage() { message.value = null }
+
+    fun save(item: RenewalItem) { viewModelScope.launch { repo.add(item); message.value = "Added ${item.name}" } }
+    fun update(item: RenewalItem) { viewModelScope.launch { repo.update(item); message.value = "Saved" } }
+    fun delete(item: RenewalItem) { viewModelScope.launch { repo.delete(item); message.value = "Deleted ${item.name}" } }
+    fun markPaid(item: RenewalItem) { viewModelScope.launch { repo.markPaid(item) } }
+    fun toggleActive(item: RenewalItem) { viewModelScope.launch { repo.setActive(item, !item.isActive) } }
+    fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
+    fun importFromJson(text: String) { viewModelScope.launch { runCatching { Backup.importJson(text) to Unit }.onSuccess { (imported, _) -> repo.importAll(imported); message.value = "Import complete (${imported.size} items)" }.onFailure { message.value = "Import failed: ${it.message}" } } }
+    suspend fun exportJson(): String = Backup.exportJson(repo.exportAll())
+    fun canAdd(): Boolean = premium.canAdd(items.value.count { it.isActive })
+
+    fun signIn(email: String, password: String, onResult: (AuthResult) -> Unit) {
+        viewModelScope.launch {
+            val r = auth.signIn(email, password)
+            if (r is AuthResult.Success) settings.setSignedInEmail(r.user.email)
+            onResult(r)
+        }
+    }
+
+    fun signUp(email: String, password: String, onResult: (AuthResult) -> Unit) {
+        viewModelScope.launch {
+            val r = auth.signUp(email, password)
+            if (r is AuthResult.Success) settings.setSignedInEmail(r.user.email)
+            onResult(r)
+        }
+    }
+
+    fun sendPasswordReset(email: String, onResult: (AuthResult) -> Unit) {
+        viewModelScope.launch { onResult(auth.sendPasswordReset(email)) }
+    }
+
+    fun signOut() {
+        viewModelScope.launch { auth.signOut(); settings.setSignedInEmail(null) }
+    }
+
+    fun confirmDraft(draft: DetectedDraft) {
+        viewModelScope.launch {
+            if (!canAdd()) { message.value = "Free limit reached"; return@launch }
+            val lead = settings.defaultLeadDays.first()
+            val rawName = draft.parsedName?.trim().takeIf { !it.isNullOrBlank() } ?: "Subscription"
+            val name = Validation.cleanName(rawName).take(Validation.MAX_NAME_LEN).ifBlank { "Subscription" }
+            val cost = (draft.parsedCostMinor ?: 0L).coerceIn(0L, Validation.MAX_COST_MINOR)
+            val curRaw = draft.parsedCurrencyCode?.let { Validation.cleanCurrencyCode(it) }
+            val currency = if (curRaw != null && Validation.validateCurrencyCode(curRaw) == null) curRaw else MoneyUtils.defaultCurrencyCode()
+            val epoch = draft.parsedEpochDay?.takeIf { it in LocalDate.of(2000, 1, 1).toEpochDay()..LocalDate.now().plusDays(3650).toEpochDay() }
+                ?: LocalDate.now().plusDays(30).toEpochDay()
+            val combined = (draft.title + " " + draft.text).lowercase()
+            val isTrial = "trial" in combined || "free trial" in combined
+            val item = RenewalItem(
+                name = name,
+                category = if (isTrial) RenewalCategory.TRIAL else RenewalCategory.SUBSCRIPTION,
+                costMinor = cost,
+                currencyCode = currency,
+                startEpochDay = LocalDate.now().toEpochDay(),
+                nextRenewalEpochDay = epoch,
+                recurrence = if (isTrial) Recurrence.ONE_TIME else Recurrence.MONTHLY,
+                reminderLeadDays = lead.coerceIn(0, 30),
+                isActive = true,
+                notes = Validation.cleanNotes(draft.text.take(Validation.MAX_NOTES_LEN))
+            )
+            repo.add(item)
+            repo.setDraftStatus(draft.id, "confirmed")
+            message.value = "Added $name"
+        }
+    }
+
+    fun dismissDraft(draft: DetectedDraft) {
+        viewModelScope.launch { repo.setDraftStatus(draft.id, "dismissed") }
+    }
+
+    suspend fun loadPriceSummary(itemId: Long): PriceChange.Summary =
+        PriceChange.summarize(itemId, repo.priceHistoryFor(itemId))
+
+    init { viewModelScope.launch { repo.rescheduleAll() } }
+}
