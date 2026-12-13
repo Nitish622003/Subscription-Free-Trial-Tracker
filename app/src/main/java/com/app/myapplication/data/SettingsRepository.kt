@@ -23,11 +23,22 @@ class SettingsRepository(private val context: Context) {
     val syncEnabled: Flow<Boolean> = store.data.map { it[KEY_SYNC_ENABLED] ?: false }
     val signedInEmail: Flow<String?> = store.data.map { it[KEY_SIGNED_IN_EMAIL] }
     val notificationAccessEnabled: Flow<Boolean> = store.data.map { it[KEY_NOTIFICATION_ACCESS] ?: false }
+    // v1.2 foundation: app lock. PIN stored as salted SHA-256 (never plaintext); empty = no PIN.
+    val appLockEnabled: Flow<Boolean> = store.data.map { it[KEY_APP_LOCK] ?: false }
+    val pinHash: Flow<String> = store.data.map { it[KEY_PIN_HASH] ?: "" }
+    val premiumCached: Flow<Boolean> = store.data.map { it[KEY_PREMIUM_CACHED] ?: false }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
     suspend fun setSyncEnabled(enabled: Boolean) { store.edit { it[KEY_SYNC_ENABLED] = enabled } }
     suspend fun setNotificationAccessEnabled(enabled: Boolean) { store.edit { it[KEY_NOTIFICATION_ACCESS] = enabled } }
+    suspend fun setAppLock(enabled: Boolean, pinHashValue: String = "") {
+        store.edit { prefs ->
+            prefs[KEY_APP_LOCK] = enabled
+            if (pinHashValue.isBlank()) prefs.remove(KEY_PIN_HASH) else prefs[KEY_PIN_HASH] = pinHashValue
+        }
+    }
+    suspend fun setPremiumCached(premium: Boolean) { store.edit { it[KEY_PREMIUM_CACHED] = premium } }
     suspend fun setSignedInEmail(email: String?) {
         store.edit { prefs -> if (email.isNullOrBlank()) prefs.remove(KEY_SIGNED_IN_EMAIL) else prefs[KEY_SIGNED_IN_EMAIL] = email }
     }
@@ -38,5 +49,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SYNC_ENABLED = booleanPreferencesKey("sync_enabled")
         private val KEY_SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         private val KEY_NOTIFICATION_ACCESS = booleanPreferencesKey("notification_access_enabled")
+        private val KEY_APP_LOCK = booleanPreferencesKey("app_lock_enabled")
+        private val KEY_PIN_HASH = stringPreferencesKey("pin_hash")
+        private val KEY_PREMIUM_CACHED = booleanPreferencesKey("premium_cached")
     }
 }

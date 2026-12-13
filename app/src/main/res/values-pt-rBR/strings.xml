@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Renewals</string>
+    <string name="widget_description">Próximas renovações e gasto mensal</string>
+    <string name="paywall_title">Renewals Premium</string>
+    <string name="paywall_subtitle">Acompanhamento ilimitado. Sem anúncios. Nunca.</string>
+    <string name="share_report_title">Meus gastos com assinaturas</string>
+    <string name="app_lock_title">App bloqueado</string>
+    <string name="app_lock_unlock">Desbloquear</string>
+</resources>

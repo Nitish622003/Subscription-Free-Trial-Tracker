@@ -1,7 +1,7 @@
 # Context — Subscription & Free-Trial Tracker
 
 > Single source of truth for *all* context. Update this file whenever anything here changes.
-> Last updated: 2026-07-26.
+> Last updated: 2026-07-27 (v1.2 batch: foundation + billing + engagement). Previous: 2026-07-27 (v1.1).
 
 ## 1. What we're building
 
@@ -66,7 +66,16 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.1 code complete, on-device QA pending)
+## 8b. Build status (updated 2026-07-27 — v1.2 batch code complete: foundation + billing + engagement; on-device QA pending)
+
+### v1.2 batch (slices 1–3; slice 4 cloud sync deferred by user)
+- ✅ **Foundation:** production `applicationId com.nitish.renewals`, versionCode 2 / 1.1.0, conditional release signing via root `key.properties` (create keystore with keytool → `assembleRelease` signs automatically), new deep-green adaptive launcher icon (+ monochrome themed layer).
+- ✅ **App lock:** biometric/device-credential unlock (`FragmentActivity` prompt) with optional 4–8 digit PIN fallback (salted SHA-256 in DataStore), Settings → Security; lock gate resolves before first frame (no content flash). Device must have biometrics enrolled or a PIN set.
+- ✅ **Monetization:** Play Billing (`premium/BillingManager`, products `premium_monthly`/`premium_yearly` — **create in Play Console**), paywall screen with live prices + Restore, premium cached offline, free limit 10 unless premium. Fails soft until products exist.
+- ✅ **Engagement:** Glance home-screen widget (monthly total + next 3, refresh on add/mark-paid/snooze), shareable text spend report (Home → Share), localisation scaffolding (`values-es`, `values-pt-rBR`, `values-hi` for new strings; full extraction TODO).
+- ✅ **Build/tests:** 17/17 unit tests pass; debug+release green (release unsigned until keystore exists). **Process rule (user): no per-fix builds — one checkpoint build per significant turn.**
+
+### v1.1 (previous)
 
 ### v1.1 additions (D1–D6)
 - ✅ **Auth (D1 guest-first, D2 auth-only, D6 interface/stub):** `auth/AuthRepository.kt` — `FirebaseAuthRepository` (lazy Firebase init, BoM 34.19.0 pinned for Kotlin 2.2.10 — 35.3.0/1.13.0-era artifacts pull stdlib 2.4.x and break the compiler) + `StubAuthRepository` (salted SHA-256, own DataStore, clearly labelled demo, Google button omitted until Firebase exists) behind `AuthFactory`. Screens: SignIn/SignUp/ForgotPassword (`ui/AuthScreens.kt`) with inline validation, password visibility toggle, strength hint, busy states.

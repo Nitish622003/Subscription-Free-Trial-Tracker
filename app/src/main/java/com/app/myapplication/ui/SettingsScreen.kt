@@ -51,12 +51,17 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}) {
+fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}) {
     val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
     val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
     val items by vm.items.collectAsState()
     val authUser by vm.authUser.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
+    val isPremium by vm.billing.isPremium.collectAsState()
+    val appLockOn by vm.appLockEnabled.collectAsState()
+    val pinHash by vm.pinHash.collectAsState()
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pinError by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var leadDraft by remember(lead) { mutableStateOf(lead.toFloat()) }
@@ -106,6 +111,48 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                     }
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text("Sign out", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        SectionHeader("Premium")
+        Spacer(Modifier.height(10.dp))
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(if (isPremium) "Premium active" else "Renewals Premium", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (isPremium) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(4.dp))
+                Text(if (isPremium) "Unlimited items unlocked. Thank you!" else "You are on the free plan (${com.app.myapplication.premium.FreePremiumManager.FREE_ITEM_LIMIT} active items).", style = MaterialTheme.typography.bodySmall, color = if (isPremium) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!isPremium) {
+                    Spacer(Modifier.height(12.dp))
+                    FilledTonalButton(onClick = onOpenPaywall, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text("See Premium plans", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        SectionHeader("Security")
+        Spacer(Modifier.height(10.dp))
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(if (appLockOn) "Lock on open with biometrics or PIN" else "Off. Anyone opening the app can see your list", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = appLockOn, onCheckedChange = { on ->
+                        if (on) { pinError = ""; showPinDialog = true } else vm.setAppLockWithPin(false, null)
+                    }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Biometric availability: " + when (com.app.myapplication.security.biometricAvailability(context)) {
+                    com.app.myapplication.security.BiometricAvailability.AVAILABLE -> "Available"
+                    com.app.myapplication.security.BiometricAvailability.NO_HARDWARE -> "No biometric hardware — a PIN will be used"
+                    com.app.myapplication.security.BiometricAvailability.NONE_ENROLLED -> "No fingerprint/face enrolled — a PIN will be used"
+                    else -> "Unavailable — a PIN will be used"
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (appLockOn && pinHash.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("A PIN is also set as fallback.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -195,7 +242,35 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             Text("Privacy: your subscriptions stay on this device. Sign-in is only for your account, and billing detection runs entirely on-device. Nothing is uploaded without sync.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(12.dp))
-        Text("Free plan: ${com.app.myapplication.premium.FreePremiumManager.FREE_ITEM_LIMIT} active items. Premium (coming soon) will unlock unlimited items.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (isPremium) "Premium active — unlimited items." else "Free plan: ${com.app.myapplication.premium.FreePremiumManager.FREE_ITEM_LIMIT} active items.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
+    }
+    if (showPinDialog) {
+        var pin by remember { mutableStateOf("") }
+        var pin2 by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text("Set app PIN") },
+            text = {
+                Column {
+                    Text("4–8 digits. Used when biometrics are unavailable or declined. You can also unlock with your device credential.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedTextField(pin, { pin = it.filter { c -> c.isDigit() }.take(8) }, label = { Text("PIN") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword), shape = RoundedCornerShape(12.dp))
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedTextField(pin2, { pin2 = it.filter { c -> c.isDigit() }.take(8) }, label = { Text("Confirm PIN") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword), shape = RoundedCornerShape(12.dp))
+                    if (pinError.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text(pinError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        !com.app.myapplication.security.PinHasher.isValidPinFormat(pin) -> pinError = "PIN must be 4–8 digits."
+                        pin != pin2 -> pinError = "PINs do not match."
+                        else -> { vm.setAppLockWithPin(true, pin); showPinDialog = false; status = "App lock on" }
+                    }
+                }) { Text("Turn on") }
+            },
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Cancel") } }
+        )
     }
 }

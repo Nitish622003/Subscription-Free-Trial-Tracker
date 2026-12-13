@@ -39,6 +39,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SignUpRoute
 @Serializable object ForgotRoute
 @Serializable object DraftsRoute
+@Serializable object PaywallRoute
 @Serializable data class DetailRoute(val id: Long)
 @Serializable data class EditRoute(val id: Long)
 
@@ -56,7 +57,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     val start = if (!onboarded) OnboardingRoute else HomeRoute
     Scaffold(
         bottomBar = {
-            if (route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts")) return@Scaffold
+            if (route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts") || route.contains("Paywall")) return@Scaffold
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
@@ -86,11 +87,12 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     ) { pad ->
         NavHost(navController = nav, startDestination = start, modifier = Modifier.padding(pad)) {
             composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { nav.navigate(DetailRoute(it)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
-            composable<SettingsRoute> { SettingsScreen(vm, onSignIn = { nav.navigate(SignInRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
+            composable<SettingsRoute> { SettingsScreen(vm, onSignIn = { nav.navigate(SignInRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }, onOpenPaywall = { nav.navigate(PaywallRoute) }) }
             composable<SignInRoute> { SignInScreen(vm, onSignUp = { nav.navigate(SignUpRoute) }, onForgot = { nav.navigate(ForgotRoute) }, onDone = { nav.popBackStack() }) }
             composable<SignUpRoute> { SignUpScreen(vm, onBackToSignIn = { nav.popBackStack() }, onDone = { nav.popBackStack(SignInRoute, inclusive = true) }) }
             composable<ForgotRoute> { ForgotPasswordScreen(vm, onBack = { nav.popBackStack() }) }
             composable<DraftsRoute> { DraftsScreen(vm, onBack = { nav.popBackStack() }) }
+            composable<PaywallRoute> { PaywallScreen(vm, onBack = { nav.popBackStack() }) }
             composable<OnboardingRoute> { OnboardingScreen(vm) { nav.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } } } }
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
             composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(EditRoute(it)) }) }

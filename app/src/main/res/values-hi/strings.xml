@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Renewals</string>
+    <string name="widget_description">आगामी नवीनीकरण और मासिक खर्च</string>
+    <string name="paywall_title">Renewals Premium</string>
+    <string name="paywall_subtitle">असीमित ट्रैकिंग। कोई विज्ञापन नहीं। कभी नहीं।</string>
+    <string name="share_report_title">मेरा सदस्यता खर्च</string>
+    <string name="app_lock_title">ऐप लॉक है</string>
+    <string name="app_lock_unlock">अनलॉक करें</string>
+</resources>

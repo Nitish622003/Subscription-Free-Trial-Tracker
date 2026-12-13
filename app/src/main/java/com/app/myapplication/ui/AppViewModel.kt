@@ -18,6 +18,7 @@ import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.domain.Validation
+import com.app.myapplication.premium.BillingManager
 import com.app.myapplication.premium.FreePremiumManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +33,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val repo = RenewalRepository(app)
     val settings = SettingsRepository(app)
     val premium = FreePremiumManager()
+    val billing = BillingManager(app)
     val auth: AuthRepository = AuthFactory.create(app)
 
     val authUser: StateFlow<AuthUser?> =
@@ -56,7 +58,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
     fun importFromJson(text: String) { viewModelScope.launch { runCatching { Backup.importJson(text) to Unit }.onSuccess { (imported, _) -> repo.importAll(imported); message.value = "Import complete (${imported.size} items)" }.onFailure { message.value = "Import failed: ${it.message}" } } }
     suspend fun exportJson(): String = Backup.exportJson(repo.exportAll())
-    fun canAdd(): Boolean = premium.canAdd(items.value.count { it.isActive })
+    fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
+
+    val isPremium: StateFlow<Boolean> = billing.isPremium
 
     fun signIn(email: String, password: String, onResult: (AuthResult) -> Unit) {
         viewModelScope.launch {
@@ -120,5 +124,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadPriceSummary(itemId: Long): PriceChange.Summary =
         PriceChange.summarize(itemId, repo.priceHistoryFor(itemId))
 
-    init { viewModelScope.launch { repo.rescheduleAll() } }
+    val appLockEnabled: StateFlow<Boolean> = settings.appLockEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val pinHash: StateFlow<String> = settings.pinHash.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    fun setAppLockWithPin(enabled: Boolean, pin: String?) {
+        viewModelScope.launch {
+            settings.setAppLock(enabled, if (enabled && !pin.isNullOrBlank()) com.app.myapplication.security.PinHasher.hashPin(pin) else "")
+        }
+    }
+
+    fun verifyPin(pin: String): Boolean = com.app.myapplication.security.PinHasher.verify(pin, pinHash.value)
+
+    init {
+        viewModelScope.launch { repo.rescheduleAll() }
+        viewModelScope.launch {
+            billing.setPremiumCacheListener { p -> launch { settings.setPremiumCached(p) } }
+            val cached = settings.premiumCached.first()
+            billing.start(cached)
+        }
+    }
 }

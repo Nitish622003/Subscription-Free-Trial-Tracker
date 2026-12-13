@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Renewals</string>
+    <string name="widget_description">Upcoming renewals and monthly spend</string>
+    <string name="paywall_title">Renewals Premium</string>
+    <string name="paywall_subtitle">Unlimited tracking. No ads. Ever.</string>
+    <string name="share_report_title">My subscription spend</string>
+    <string name="app_lock_title">App locked</string>
+    <string name="app_lock_unlock">Unlock</string>
 </resources>

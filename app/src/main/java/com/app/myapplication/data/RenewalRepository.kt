@@ -3,6 +3,7 @@ package com.app.myapplication.data
 import android.content.Context
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.notifications.ReminderScheduler
+import com.app.myapplication.widget.updateAllWidgets
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -44,6 +45,7 @@ class RenewalRepository(
         val saved = stampedItem.copy(id = id)
         priceHistoryDao.insert(PriceHistoryItem(itemId = id, costMinor = saved.costMinor, currencyCode = saved.currencyCode, recordedAtEpochMs = saved.updatedAtEpochMs))
         ReminderScheduler.schedule(appContext, saved)
+        updateAllWidgets(appContext)
         return id
     }
     suspend fun update(item: RenewalItem) {
@@ -63,6 +65,7 @@ class RenewalRepository(
         val advanced = DateUtils.advance(item.nextRenewalDate, item.recurrence, item.customDays)
         val updated = if (advanced == null) item.copy(isActive = false) else item.copy(nextRenewalEpochDay = DateUtils.rollForward(advanced, item.recurrence, item.customDays).toEpochDay())
         dao.update(updated); if (updated.isActive) ReminderScheduler.schedule(appContext, updated) else ReminderScheduler.cancel(appContext, item.id)
+        updateAllWidgets(appContext)
     }
     suspend fun importAll(items: List<RenewalItem>) { items.forEach { add(it.copy(id = 0)) } }
     suspend fun exportAll(): List<RenewalItem> = dao.getAllOnce()
@@ -78,5 +81,6 @@ class RenewalRepository(
         val updated = item.copy(nextRenewalEpochDay = item.nextRenewalDate.plusDays(days.toLong()).toEpochDay())
         dao.update(updated)
         ReminderScheduler.schedule(appContext, updated)
+        updateAllWidgets(appContext)
     }
 }

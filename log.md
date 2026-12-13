@@ -159,3 +159,37 @@
 - **Result:** `:app:testDebugUnitTest` **15 passed, 0 failed** · `:app:assembleDebug` green · `:app:assembleRelease` green (unsigned).
 - **Not verified on device (honest):** no emulator after restart. §10 checklist in `context.md` now covers auth stub flow, detection grant→draft→confirm, receipt scan, snooze, search/filter, stats. Run it before closed testing; screenshot pass on auth/drafts screens still owed.
 - **Firebase remaining (D6-A):** user creates project, enables Email/Password, registers app, drops `app/google-services.json`; then: add google-services plugin, `AuthFactory` auto-switches, add Google Sign-In (Credential Manager + web client id), enable password-reset emails (works automatically), update Data Safety/privacy text (email collected).
+
+---
+
+# v1.2 batch — Foundation, Monetization, Engagement (slices 1–3; cloud sync deferred)
+
+> Process note (user-directed 2026-07-27): **no per-fix Gradle builds** — code the whole batch, then ONE checkpoint build at the significant turn. Followed for this batch (static IDE checks only during development).
+
+## 2026-07-27 — Slice 1: Foundation & launch-readiness
+
+- **Deps:** biometric 1.4.0, billingclient 9.2.1, glance-appwidget/material3 1.2.0 (catalogued; used in slices 2–3).
+- **Identity:** `applicationId = com.nitish.renewals` (namespace unchanged), `versionCode 2`, `versionName 1.1.0`.
+- **Signing:** conditional `release` signingConfig from root `key.properties` (gitignored) — builds unsigned until the file exists; `import java.util.Properties` needed (Kotlin DSL `java` accessor collision).
+- **Icon:** template Android-bot replaced with deep-green `#0F3D2E` adaptive icon (white clock mark foreground + monochrome themed layer) by replacing drawable contents behind existing mipmap refs.
+- **App lock:** `security/PinHasher` (salted SHA-256 `salt:hash`, 4–8 digit PINs), `security/AppLock` (BiometricManager availability + AndroidX BiometricPrompt — note 1.4 API: `BiometricPrompt(activity, executor, callback)` + `PromptInfo.Builder`, NOT `BiometricPrompt.Builder`), `ui/LockScreen` (biometric preferred, PIN fallback, attempt counting), `MainActivity` now `FragmentActivity` with a settings-resolving gate (no content flash). Settings → Security section: toggle + PIN-set dialog + live biometric availability text.
+- **Settings keys:** `app_lock_enabled`, `pin_hash`, `premium_cached`.
+
+## 2026-07-27 — Slice 2: Monetization (Play Billing)
+
+- **`premium/BillingManager`** implements `PremiumManager`: products `premium_monthly` / `premium_yearly` (create in Play Console), product query, launch purchase flow, acknowledge, `queryPurchases` refresh + restore, busy/message flows, premium cached to DataStore (offline gate) and refreshed from Play. Fails soft pre-Play (empty products).
+- BillingClient 8/9 API note: `queryProductDetailsAsync` callback now yields `QueryProductDetailsResult` (use `.productDetailsList`) — fixed at checkpoint.
+- **Paywall (`ui/PaywallScreen`, route `PaywallRoute`):** benefits list, plan cards from live `ProductDetails` prices (or "plans being prepared" state pre-Play), Restore purchase, required auto-renew/cancel copy. Settings → Premium card routes here; free-limit copy now reflects live premium state. `canAdd()` delegates to billing (premium OR count < 10).
+
+## 2026-07-27 — Slice 3: Engagement
+
+- **Glance widget (`widget/RenewalWidget` + `RenewalWidgetReceiver` + `res/xml/renewal_widget_info.xml` + placeholder layout):** monthly total + next 3 renewals (urgent ≤2d in red), tap opens app, 30-min update period; repository calls `updateAllWidgets()` after add/mark-paid/snooze. Glance 1.2 notes: `ColorProvider(day, night)` required; clickable via `androidx.glance.action.clickable`.
+- **Share report:** pure `domain/ShareReport.build` (monthly/yearly/next-30/category/upcoming text) → Home header **Share** text action (ACTION_SEND chooser). `Share` icon NOT in material-icons-core — text button used.
+- **Localisation scaffolding:** base strings (`paywall_*`, `share_report_title`, `app_lock_*`, `widget_description`) + `values-es`, `values-pt-rBR`, `values-hi` translations. Full UI string extraction remains future work (most copy still hardcoded English by design of earlier slices).
+
+## 2026-07-27 — Checkpoint build & tests (single build for the batch)
+
+- First checkpoint failed on BillingClient 9 `QueryProductDetailsResult` typing → fixed (`.productDetailsList`) → green.
+- **Result:** `:app:testDebugUnitTest` **17/17 passed** (15 prior + `V12BatchTest`: ShareReport summary/empty-state, PinHasher round-trip/salt/format) · `assembleDebug` + `assembleRelease` (unsigned, pre-keystore) green.
+- **Still needs user/device:** keystore creation (`key.properties`), Play Console products (`premium_monthly/yearly`), widget placement test, paywall purchase test (needs Play test account/internal track), app-lock on/off + biometric enrolment check, Firebase project (D6-A) — cloud sync slice 4 deferred per user.
+
