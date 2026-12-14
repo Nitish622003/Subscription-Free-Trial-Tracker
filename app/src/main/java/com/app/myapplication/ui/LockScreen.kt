@@ -48,7 +48,7 @@ fun LockScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp)) {
         Spacer(Modifier.height(40.dp))
-        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.app_name).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.app_lock_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -107,7 +107,7 @@ fun LockScreen(
                 shape = RoundedCornerShape(16.dp)
             ) { Text(stringResource(R.string.app_lock_unlock), style = MaterialTheme.typography.labelLarge) }
         } else if (!biometricOk) {
-            TextButton(onClick = onUnlocked, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+            TextButton(onClick = onUnlocked, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.continue_label)) }
         }
     }
 }

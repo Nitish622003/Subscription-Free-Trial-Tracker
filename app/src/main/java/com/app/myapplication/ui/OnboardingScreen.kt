@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import com.app.myapplication.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,9 +42,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val pages = listOf(
-        "Never get charged again" to "We warn you before free trials end and subscriptions renew — so there are no surprise charges.",
-        "Add in seconds" to "Pick a popular service, or create a custom item. Set the price, date, and how early we remind you.",
-        "Private by design" to "Everything stays on your phone. No account, no bank linking, no ads. You can export a backup anytime from Settings."
+        Triple(stringResource(R.string.ob1_title), stringResource(R.string.ob1_body), stringResource(R.string.ob_bullet_1)),
+        Triple(stringResource(R.string.ob2_title), stringResource(R.string.ob2_body), stringResource(R.string.ob_bullet_2)),
+        Triple(stringResource(R.string.ob3_title), stringResource(R.string.ob3_body), stringResource(R.string.ob_bullet_3))
     )
     fun sampleItem() = when (page) {
         0 -> RenewalItem(id = -1, name = "Music Stream", category = RenewalCategory.SUBSCRIPTION, costMinor = 1199, currencyCode = "USD", startEpochDay = LocalDate.now().minusMonths(1).toEpochDay(), nextRenewalEpochDay = LocalDate.now().plusDays(2).toEpochDay(), recurrence = Recurrence.MONTHLY, reminderLeadDays = 2, isActive = true)
@@ -50,11 +53,22 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
         Spacer(Modifier.height(28.dp))
-        Text("RENEWAL TRACKER", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.ob_eyebrow), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(14.dp))
         Text(pages[page].first, style = MaterialTheme.typography.displaySmall.copy(fontSize = 30.sp, lineHeight = 36.sp), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
         Text(pages[page].second, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(
+                Modifier.size(22.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text("✓", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.size(10.dp))
+            Text(pages[page].third, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
         Spacer(Modifier.height(24.dp))
         RenewalCard(sampleItem(), onClick = {})
         Spacer(Modifier.weight(1f))
@@ -66,10 +80,10 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
         if (page != pages.lastIndex) {
-            Button(onClick = { page++ }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Next", style = MaterialTheme.typography.labelLarge) }
-            TextButton(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth()) { Text("Skip") }
+            Button(onClick = { page++ }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.ob_next), style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.ob_skip)) }
         } else {
-            Button(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Get started", style = MaterialTheme.typography.labelLarge) }
+            Button(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.ob_start), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

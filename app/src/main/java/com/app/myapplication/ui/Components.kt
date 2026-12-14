@@ -27,12 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
@@ -44,6 +46,36 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 val DateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+@Composable
+fun RenewalCategory.localizedLabel(): String = stringResource(
+    when (this) {
+        RenewalCategory.SUBSCRIPTION -> R.string.cat_subscription
+        RenewalCategory.TRIAL -> R.string.cat_trial
+        RenewalCategory.WARRANTY -> R.string.cat_warranty
+        RenewalCategory.INSURANCE -> R.string.cat_insurance
+        RenewalCategory.OTHER -> R.string.cat_other
+    }
+)
+
+@Composable
+fun Recurrence.localizedLabel(): String = stringResource(
+    when (this) {
+        Recurrence.WEEKLY -> R.string.rec_weekly
+        Recurrence.MONTHLY -> R.string.rec_monthly
+        Recurrence.YEARLY -> R.string.rec_yearly
+        Recurrence.CUSTOM_DAYS -> R.string.rec_custom
+        Recurrence.ONE_TIME -> R.string.rec_one_time
+    }
+)
+
+@Composable
+fun localizedRelativeLabel(days: Long): String = when {
+    days < 0 -> if (days == -1L) stringResource(R.string.rel_overdue_one) else stringResource(R.string.rel_overdue_many, -days)
+    days == 0L -> stringResource(R.string.rel_today)
+    days == 1L -> stringResource(R.string.rel_tomorrow)
+    else -> stringResource(R.string.rel_in_days, days)
+}
 
 internal fun categoryColors(scheme: ColorScheme, category: RenewalCategory): Pair<Color, Color> = when (category) {
     RenewalCategory.SUBSCRIPTION, RenewalCategory.INSURANCE -> scheme.primaryContainer to scheme.onPrimaryContainer
@@ -57,7 +89,7 @@ fun CategoryPill(category: RenewalCategory, modifier: Modifier = Modifier) {
     val (bg, fg) = categoryColors(MaterialTheme.colorScheme, category)
     Surface(modifier = modifier, shape = RoundedCornerShape(999.dp), color = bg) {
         Text(
-            category.label.uppercase(Locale.getDefault()),
+            category.localizedLabel().uppercase(Locale.getDefault()),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
             color = fg,
             fontWeight = FontWeight.SemiBold,
@@ -76,19 +108,21 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val pillBg: Color
     val pillFg: Color
     val pillText: String
+    val pausedLabel = stringResource(R.string.paused_label)
+    val recurrenceText = item.recurrence.localizedLabel()
     if (!item.isActive) {
-        pillBg = scheme.surface; pillFg = scheme.onSurfaceVariant; pillText = "Paused"
+        pillBg = scheme.surface; pillFg = scheme.onSurfaceVariant; pillText = pausedLabel
     } else if (days <= 2) {
-        pillBg = scheme.errorContainer; pillFg = scheme.onErrorContainer; pillText = DateUtils.relativeLabel(days)
+        pillBg = scheme.errorContainer; pillFg = scheme.onErrorContainer; pillText = localizedRelativeLabel(days)
     } else if (days <= 7) {
-        pillBg = scheme.tertiaryContainer; pillFg = scheme.onTertiaryContainer; pillText = DateUtils.relativeLabel(days)
+        pillBg = scheme.tertiaryContainer; pillFg = scheme.onTertiaryContainer; pillText = localizedRelativeLabel(days)
     } else {
-        pillBg = scheme.surfaceVariant; pillFg = scheme.onSurfaceVariant; pillText = DateUtils.relativeLabel(days)
+        pillBg = scheme.surfaceVariant; pillFg = scheme.onSurfaceVariant; pillText = localizedRelativeLabel(days)
     }
     val meta = buildString {
-        append(item.recurrence.label)
+        append(recurrenceText)
         if (item.costMinor > 0) append(" · ").append(item.currencyCode)
-        if (!item.isActive) append(" · Paused")
+        if (!item.isActive) append(" · ").append(pausedLabel)
     }
     Card(
         onClick = onClick,
@@ -120,7 +154,7 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
                 if (item.costMinor > 0) {
                     Text(MoneyUtils.format(item.costMinor, item.currencyCode), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = nameColor)
                 } else {
-                    Text("Free", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.free_label), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -134,10 +168,10 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
                     Spacer(Modifier.size(10.dp))
                     FilledTonalButton(
                         onClick = onMarkPaid,
-                        modifier = Modifier.height(34.dp),
+                        modifier = Modifier.height(48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                     ) {
-                        Text(if (item.category == RenewalCategory.TRIAL) "Mark ended" else "Mark paid", style = MaterialTheme.typography.labelLarge)
+                        Text(if (item.category == RenewalCategory.TRIAL) stringResource(R.string.mark_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

@@ -66,7 +66,18 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — checkpoint GREEN: 24/24 tests, debug+release; UI hardening batch next)
+## 8b. Build status (updated 2026-07-27 — v1.5 UI hardening pushed; checkpoint build pending by user instruction)
+
+### v1.5 UI hardening (latest)
+- ✅ **Real localisation wiring:** es/pt-BR/hi translations for extracted UI strings (no longer English copies for those keys); Home/Detail/AddEdit/Drafts/Auth/Settings/Stats/Onboarding/Paywall/navigation/lock/widget use resources. Category/recurrence/relative-date/agenda labels localized.
+- ✅ **Add/Edit:** sticky bottom save bar, IME padding/actions, localized validation/OCR messages, flowing chips.
+- ✅ **Accessibility:** localized icon descriptions, 48dp targets on key actions, FlowRow wrapping for translated chips at large font scales.
+- ✅ **Settings:** Defaults + Backup grouped into bordered cards; status copy localized.
+- ✅ **Onboarding:** per-page benefit bullet + localized copy/actions.
+- ✅ **Paywall:** yearly “Best value” badge, conditional monthly-equivalent line, secure-payment note.
+- ⏳ **Verification pending:** no Gradle run for v1.5 (user instruction); static analysis clean for changed files. Next: checkpoint build + device/font-scale/TalkBack/native-translation review + listing assets/adaptive layout decision.
+
+### Previous batches
 
 ### Latest pushed batches (build pending)
 - ✅ **Google Sign-In:** Credential Manager flow behind Firebase + `GOOGLE_WEB_CLIENT_ID`; version-safe implementation avoids googleid 1.2.1 Kotlin-2.4 metadata on Kotlin 2.2.10.
@@ -76,7 +87,7 @@
 - ✅ **Appearance:** persistent System/Light/Dark theme preference.
 - ✅ **CSV export:** spreadsheet-safe export with formula-injection guard.
 - ✅ **Widget:** each upcoming row deep-links to its item detail; repository refreshes on update/delete/active-toggle/import.
-- ✅ **Localisation:** extracted strings expanded with es/pt-BR/hi key parity (English fallbacks until professionally translated).
+- ✅ **Localisation:** v1.5 replaced es/pt-BR/hi English fallbacks with real translations for extracted UI strings and wired remaining main screens to resources.
 - ✅ **Checkpoint build (2026-07-27):** googleid removed from compile classpath (Kotlin 2.4 metadata vs compiler 2.2.10; runtime via play-services-auth) → **24/24 unit tests pass, debug+release green (unsigned).** Known-green base locked before UI hardening.
 
 ### v1.2 batch (slices 1–3; slice 4 cloud sync deferred by user)

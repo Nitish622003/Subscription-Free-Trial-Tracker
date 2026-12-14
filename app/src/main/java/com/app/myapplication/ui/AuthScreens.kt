@@ -30,12 +30,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import com.app.myapplication.R
 import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.domain.Validation
 
@@ -46,7 +48,7 @@ private fun DemoBanner(vm: AppViewModel) {
     if (vm.isStubAuth) {
         Surface(Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
             Text(
-                "Demo mode \u2014 accounts are stored only on this device until Firebase is connected.",
+                stringResource(R.string.auth_demo_banner),
                 Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
@@ -70,7 +72,7 @@ private fun AuthPasswordField(label: String, value: String, onChange: (String) -
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+            TextButton(onClick = { visible = !visible }) { Text(stringResource(if (visible) R.string.hide_label else R.string.show_label)) }
         },
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary)
@@ -89,19 +91,19 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
     val passErr = if (submitted) Validation.validatePassword(password) else null
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         DemoBanner(vm)
-        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.app_name).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.auth_welcome_back), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("Sign in to sync your reminders across devices.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.auth_signin_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text(stringResource(R.string.email_label)) }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
         FieldError(emailErr)
         Spacer(Modifier.height(16.dp))
-        AuthPasswordField("Password", password, { password = it; serverError = null }, passErr)
+        AuthPasswordField(stringResource(R.string.password_label), password, { password = it; serverError = null }, passErr)
         if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onForgot, modifier = Modifier.fillMaxWidth()) { Text("Forgot password?") }
+        TextButton(onClick = onForgot, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.auth_forgot)) }
         Spacer(Modifier.height(12.dp))
         Button(enabled = !busy, onClick = {
             submitted = true; serverError = null
@@ -110,10 +112,10 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
                 vm.signIn(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
             }
         }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Sign in")
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.auth_signin))
         }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) { Text("No account? Create one") }
+        TextButton(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.auth_create_account_link)) }
         if (vm.canUseGoogle) {
             Spacer(Modifier.height(10.dp))
             androidx.compose.material3.OutlinedButton(
@@ -124,7 +126,7 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
-            ) { Text("Continue with Google", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(stringResource(R.string.auth_continue_google), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -140,26 +142,26 @@ fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Uni
     val emailErr = if (submitted) Validation.validateEmail(email) else null
     val passErr = if (submitted) Validation.validatePassword(password) else null
     val confirmErr = if (submitted) Validation.validatePasswordConfirmation(password, confirm) else null
-    val strength = when { password.isEmpty() -> null; password.length < 10 -> "Weak"; password.length < 14 -> "Fair"; else -> "Good" }
-    val strengthColor = when (strength) { "Weak" -> MaterialTheme.colorScheme.error; "Fair" -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.primary }
+    val strengthRes = when { password.isEmpty() -> null; password.length < 10 -> R.string.strength_weak; password.length < 14 -> R.string.strength_fair; else -> R.string.strength_good }
+    val strengthColor = when (strengthRes) { R.string.strength_weak -> MaterialTheme.colorScheme.error; R.string.strength_fair -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.primary }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBackToSignIn) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBackToSignIn) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_label)) }
         }
         DemoBanner(vm)
-        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.app_name).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("Create account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.create_account_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("Your data stays on this device until sync is enabled.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.signup_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text(stringResource(R.string.email_label)) }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
         FieldError(emailErr)
         Spacer(Modifier.height(16.dp))
-        AuthPasswordField("Password", password, { password = it; serverError = null }, passErr)
-        if (strength != null) { Spacer(Modifier.height(4.dp)); Text("Strength: $strength", style = MaterialTheme.typography.bodySmall, color = strengthColor) }
+        AuthPasswordField(stringResource(R.string.password_label), password, { password = it; serverError = null }, passErr)
+        if (strengthRes != null) { Spacer(Modifier.height(4.dp)); Text(stringResource(R.string.strength_label, stringResource(strengthRes)), style = MaterialTheme.typography.bodySmall, color = strengthColor) }
         Spacer(Modifier.height(16.dp))
-        AuthPasswordField("Confirm password", confirm, { confirm = it; serverError = null }, confirmErr)
+        AuthPasswordField(stringResource(R.string.confirm_password_label), confirm, { confirm = it; serverError = null }, confirmErr)
         if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(20.dp))
         Button(enabled = !busy, onClick = {
@@ -169,10 +171,10 @@ fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Uni
                 vm.signUp(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
             }
         }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Create account")
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.create_account_title))
         }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onBackToSignIn, modifier = Modifier.fillMaxWidth()) { Text("Already have an account? Sign in") }
+        TextButton(onClick = onBackToSignIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.already_have_account)) }
     }
 }
 
@@ -187,16 +189,16 @@ fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
     val emailErr = if (submitted) Validation.validateEmail(email) else null
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_label)) }
         }
         DemoBanner(vm)
-        Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.app_name).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("Reset password", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.reset_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("We will send you a link to reset your password.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.reset_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(email, { email = it; serverError = null }, label = { Text("Email") }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
+        OutlinedTextField(email, { email = it; serverError = null }, label = { Text(stringResource(R.string.email_label)) }, singleLine = true, shape = authFieldShape, isError = emailErr != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
         FieldError(emailErr)
         if (serverError != null) { Spacer(Modifier.height(10.dp)); Text(serverError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(20.dp))
@@ -207,15 +209,15 @@ fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 vm.sendPasswordReset(email) { r -> busy = false; when (r) { is AuthResult.Success -> { sentTo = r.user.email ?: email; showDialog = true }; is AuthResult.Failure -> serverError = r.message } }
             }
         }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text("Send reset link")
+            if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.send_reset_link))
         }
     }
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Check your inbox") },
-            text = { Text(if (vm.isStubAuth) "Demo mode: in the real app, a reset email would be sent to $sentTo." else "Check your inbox for a reset link sent to $sentTo.") },
-            confirmButton = { TextButton(onClick = { showDialog = false; onBack() }) { Text("OK") } }
+            title = { Text(stringResource(R.string.check_inbox_title)) },
+            text = { Text(if (vm.isStubAuth) stringResource(R.string.reset_demo_body, sentTo) else stringResource(R.string.reset_sent_body, sentTo)) },
+            confirmButton = { TextButton(onClick = { showDialog = false; onBack() }) { Text(stringResource(R.string.ok_label)) } }
         )
     }
 }

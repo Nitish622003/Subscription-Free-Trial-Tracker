@@ -9,7 +9,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +54,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}) {
     val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
@@ -68,12 +72,19 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     val scope = rememberCoroutineScope()
     var leadDraft by remember(lead) { mutableStateOf(lead.toFloat()) }
     var status by remember { mutableStateOf("") }
+    val backupExportedMsg = stringResource(com.app.myapplication.R.string.status_backup_exported, items.size)
+    val csvExportedMsg = stringResource(com.app.myapplication.R.string.status_csv_exported, items.size)
+    val importCompleteMsg = stringResource(com.app.myapplication.R.string.status_import_complete)
+    val notifAllowedMsg = stringResource(com.app.myapplication.R.string.status_notif_allowed)
+    val notifDeniedMsg = stringResource(com.app.myapplication.R.string.status_notif_denied)
+    val leadSavedMsg = stringResource(com.app.myapplication.R.string.status_lead_saved)
+    val appLockOnMsg = stringResource(com.app.myapplication.R.string.status_app_lock_on)
     val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
                 val json = vm.exportJson()
                 context.contentResolver.openOutputStream(uri)?.use { out -> out.write(json.toByteArray()) }
-                status = "Backup exported (${items.size} items)"
+                status = backupExportedMsg
             }.onFailure { status = "Export failed: ${it.message}" }
         }
     }
@@ -82,7 +93,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             runCatching {
                 val csv = vm.exportCsv()
                 context.contentResolver.openOutputStream(uri)?.use { out -> out.write(csv.toByteArray()) }
-                status = "CSV exported (${items.size} items)"
+                status = csvExportedMsg
             }.onFailure { status = "CSV export failed: ${it.message}" }
         }
     }
@@ -90,43 +101,43 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
         if (uri != null) scope.launch {
             runCatching {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: error("Empty file")
-                vm.importFromJson(text); status = "Import complete"
+                vm.importFromJson(text); status = importCompleteMsg
             }.onFailure { status = "Import failed: ${it.message}" }
         }
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        status = if (granted) "Notifications allowed" else "Notifications denied — reminders will appear in-app only. Enable in system Settings."
+        status = if (granted) notifAllowedMsg else notifDeniedMsg
     }
     var notifGranted by remember { mutableStateOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
     var detectionGranted by remember { mutableStateOf(com.app.myapplication.ingest.NotificationAccess.isEnabled(context)) }
     androidx.compose.runtime.LaunchedEffect(Unit) { detectionGranted = com.app.myapplication.ingest.NotificationAccess.isEnabled(context) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(com.app.myapplication.R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Account")
+        SectionHeader(stringResource(com.app.myapplication.R.string.account_section))
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 if (authUser == null) {
-                    Text("Not signed in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(com.app.myapplication.R.string.not_signed_in), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text("Sign in to sync your reminders across devices. You can keep using the app as a guest.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(com.app.myapplication.R.string.guest_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
-                    FilledTonalButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text("Sign in", style = MaterialTheme.typography.labelLarge) }
+                    FilledTonalButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.auth_signin), style = MaterialTheme.typography.labelLarge) }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(authUser?.email ?: "Signed in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (vm.isStubAuth) Text("Demo mode — stored only on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(authUser?.email ?: stringResource(com.app.myapplication.R.string.signed_in_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (vm.isStubAuth) Text(stringResource(com.app.myapplication.R.string.demo_local_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text("Sign out", style = MaterialTheme.typography.labelLarge) }
+                    OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.sign_out), style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Premium")
+        SectionHeader(stringResource(com.app.myapplication.R.string.premium_section))
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -140,7 +151,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Security")
+        SectionHeader(stringResource(com.app.myapplication.R.string.security_section))
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -168,74 +179,78 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Defaults")
+        SectionHeader(stringResource(com.app.myapplication.R.string.defaults_section))
         Spacer(Modifier.height(10.dp))
-        Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+        Text(stringResource(com.app.myapplication.R.string.appearance_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text("System follows your Android theme. Light and dark lock Renewals to that appearance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(com.app.myapplication.R.string.theme_settings_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                com.app.myapplication.data.SettingsRepository.THEME_SYSTEM to "System",
-                com.app.myapplication.data.SettingsRepository.THEME_LIGHT to "Light",
-                com.app.myapplication.data.SettingsRepository.THEME_DARK to "Dark"
-            ).forEach { (value, label) ->
+                com.app.myapplication.data.SettingsRepository.THEME_SYSTEM to com.app.myapplication.R.string.theme_system,
+                com.app.myapplication.data.SettingsRepository.THEME_LIGHT to com.app.myapplication.R.string.theme_light,
+                com.app.myapplication.data.SettingsRepository.THEME_DARK to com.app.myapplication.R.string.theme_dark
+            ).forEach { (value, labelRes) ->
                 androidx.compose.material3.FilterChip(
                     selected = themeMode == value,
                     onClick = { scope.launch { vm.settings.setThemeMode(value) } },
-                    label = { Text(label) },
+                    label = { Text(stringResource(labelRes)) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                 )
             }
         }
         Spacer(Modifier.height(20.dp))
-        Text("Default currency", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(com.app.myapplication.R.string.default_currency_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text("Used for new items. Existing items keep their own currency.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(com.app.myapplication.R.string.currency_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         CurrencyDropdown(currency, Modifier.fillMaxWidth()) { c -> scope.launch { vm.settings.setCurrency(c) } }
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Default reminder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("${leadDraft.roundToInt()} days before", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(com.app.myapplication.R.string.default_reminder_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(stringResource(com.app.myapplication.R.string.days_before_label, leadDraft.roundToInt()), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
         Slider(value = leadDraft, onValueChange = { leadDraft = it }, valueRange = 0f..30f, steps = 29, colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary))
-        FilledTonalButton(onClick = { scope.launch { vm.settings.setDefaultLeadDays(leadDraft.roundToInt()); status = "Default lead saved" } }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text("Save default lead", style = MaterialTheme.typography.labelLarge) }
+        FilledTonalButton(onClick = { scope.launch { vm.settings.setDefaultLeadDays(leadDraft.roundToInt()); status = leadSavedMsg } }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.save_default_lead), style = MaterialTheme.typography.labelLarge) }
+            }
+        }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Notifications")
+        SectionHeader(stringResource(com.app.myapplication.R.string.notifications_section))
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.size(10.dp))
-                    Text(if (notifGranted) "Allowed" else "Denied", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (notifGranted) stringResource(com.app.myapplication.R.string.allowed_label) else stringResource(com.app.myapplication.R.string.denied_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.Check, contentDescription = null, tint = if (notifGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(if (notifGranted) "Reminders will arrive at 9:00 AM." else "You will only see in-app banners. Enable to get alerts.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (notifGranted) stringResource(com.app.myapplication.R.string.reminders_9am_body) else stringResource(com.app.myapplication.R.string.banners_only_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
                 Row {
-                    FilledTonalButton(onClick = { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow notifications") }
-                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }) { Text("Open Settings") }
+                    FilledTonalButton(onClick = { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(stringResource(com.app.myapplication.R.string.allow_notifications)) }
+                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }) { Text(stringResource(com.app.myapplication.R.string.open_settings_action)) }
                 }
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Subscription detection")
+        SectionHeader(stringResource(com.app.myapplication.R.string.detection_section))
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.size(10.dp))
-                    Text(if (detectionGranted) "Allowed" else "Off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (detectionGranted) stringResource(com.app.myapplication.R.string.allowed_label) else stringResource(com.app.myapplication.R.string.paused_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.Check, contentDescription = null, tint = if (detectionGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (detectionGranted) "We watch billing notifications on this device and draft subscriptions for you to confirm. Nothing is saved without your tap."
-                    else "Optional. With your permission, we watch billing notifications on this device and draft subscriptions for you to confirm. Nothing is saved without your tap.",
+                    if (detectionGranted) stringResource(com.app.myapplication.R.string.detection_on_body)
+                    else stringResource(com.app.myapplication.R.string.detection_off_body),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(14.dp))
@@ -243,35 +258,39 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                     FilledTonalButton(onClick = {
                         try { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                         catch (e: Exception) { try { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {} }
-                    }) { Text("Allow detection") }
-                    TextButton(onClick = { detectionGranted = com.app.myapplication.ingest.NotificationAccess.isEnabled(context) }) { Text("Check again") }
+                    }) { Text(stringResource(com.app.myapplication.R.string.allow_detection)) }
+                    TextButton(onClick = { detectionGranted = com.app.myapplication.ingest.NotificationAccess.isEnabled(context) }) { Text(stringResource(com.app.myapplication.R.string.check_again)) }
                 }
                 if (draftCount > 0) {
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = onOpenDrafts, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) {
-                        Text(if (draftCount == 1) "Review 1 detected subscription" else "Review $draftCount detected subscriptions", style = MaterialTheme.typography.labelLarge)
+                    OutlinedButton(onClick = onOpenDrafts, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) {
+                        Text(if (draftCount == 1) stringResource(com.app.myapplication.R.string.review_one) else stringResource(com.app.myapplication.R.string.review_many, draftCount), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader("Backup")
+        SectionHeader(stringResource(com.app.myapplication.R.string.backup_section))
         Spacer(Modifier.height(10.dp))
-        Text("Export all items to a JSON file, or import a previous backup. No account needed.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+        Text(stringResource(com.app.myapplication.R.string.backup_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row {
-            FilledTonalButton(onClick = { createDoc.launch("renewal-tracker-backup.json") }) { Text("Export backup") }
+            FilledTonalButton(onClick = { createDoc.launch("renewal-tracker-backup.json") }) { Text(stringResource(com.app.myapplication.R.string.export_backup)) }
             Spacer(Modifier.size(10.dp))
-            OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) }) { Text("Import backup") }
+            OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) }) { Text(stringResource(com.app.myapplication.R.string.import_backup)) }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { createCsvDoc.launch("renewals.csv") }) { Text("Export CSV") }
+        OutlinedButton(onClick = { createCsvDoc.launch("renewals.csv") }) { Text(stringResource(com.app.myapplication.R.string.csv_export_action)) }
         if (status.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(status, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
         val msg by vm.message.collectAsState()
         if (msg != null) Text(msg ?: "", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(28.dp))
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Text("Privacy: your subscriptions stay on this device. Sign-in is only for your account, and billing detection runs entirely on-device. Nothing is uploaded without sync.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(com.app.myapplication.R.string.privacy_settings_body), Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(12.dp))
         Text(if (isPremium) stringResource(com.app.myapplication.R.string.premium_footer_active) else stringResource(com.app.myapplication.R.string.premium_footer_free, com.app.myapplication.premium.FreePremiumManager.FREE_ITEM_LIMIT), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -300,7 +319,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                     when {
                         !com.app.myapplication.security.PinHasher.isValidPinFormat(pin) -> pinError = invalidMsg
                         pin != pin2 -> pinError = mismatchMsg
-                        else -> { vm.setAppLockWithPin(true, pin); showPinDialog = false; status = "App lock on" }
+                        else -> { vm.setAppLockWithPin(true, pin); showPinDialog = false; status = appLockOnMsg }
                     }
                 }) { Text(stringResource(com.app.myapplication.R.string.lock_turn_on)) }
             },

@@ -268,6 +268,41 @@
 - **Attempt 2:** compile green; tests 23/24 — `V11BackendTest.backupV2RoundTripAndV1Compat` asserted `"version":2` literally; now asserts `Backup.VERSION` (v3). Behaviour unchanged (v1 payload compat still asserted).
 - **Attempt 3 (final):** `:app:testDebugUnitTest` **24/24 passed** · `assembleDebug` green · `assembleRelease` green (unsigned). Known-green base locked before UI hardening.
 
+---
+
+# v1.5 UI hardening batch — localisation wiring, form/accessibility, settings/paywall polish
+
+> User direction: push features first; no Gradle build for this batch. Static IDE analysis only (changed Kotlin files report no errors; only pre-existing style warnings remain).
+
+## 2026-07-27 — Real translations + full string wiring
+
+- Expanded base resources and replaced English fallbacks in `values-es`, `values-pt-rBR`, and `values-hi` with real translations for the UI string set (widget/paywall/share/app-lock/premium/auth/Home/Detail/AddEdit/Drafts/Onboarding/Settings/Stats plus category, recurrence, agenda, and relative-date labels).
+- Added composable `localizedLabel()` helpers for `RenewalCategory`/`Recurrence` and `localizedRelativeLabel()`; wired Home, cards, Detail, Add/Edit, Drafts, Auth, Settings, Stats, navigation, lock screen, onboarding, and widget copy to resources. Domain `label` fields remain stable internal/search values; UI now displays resources.
+- Fixed a duplicate `reminders_off_body` key introduced during extraction by renaming the Detail paused-state string to `paused_no_reminders_body` in all locales.
+- Remaining known English-only areas: validation/auth server messages from domain/auth layers, currency codes, template/service names, notification/widget-adjacent parser text, and any user-entered content. Professional/native review still recommended before public launch.
+
+## 2026-07-27 — Add/Edit form UX
+
+- Save action is now a sticky bottom bar (with `imePadding()`), validation logic was extracted to a local `saveItem()` used by that bar, keyboard types/IME actions are set for name/custom-days/cost/notes, and template/category/recurrence chips remain flowing rows for long localized labels.
+- OCR success/failure and validation messages now come from string resources.
+
+## 2026-07-27 — Accessibility and layout hardening
+
+- Back/home/settings/add/date icon content descriptions are localized; card mark-paid, Detail snooze, Drafts Add/Dismiss, Settings primary actions, and lock Continue targets were raised to 48dp where practical.
+- Home filter/sort/category rows and Settings theme chips use `FlowRow` so translated labels wrap instead of overflowing at large font scale or narrow widths.
+
+## 2026-07-27 — Settings + paywall + onboarding polish
+
+- Settings Defaults and Backup are now grouped bordered cards consistent with Account/Premium/Security/Notification cards; status strings are localized.
+- Onboarding pages now show a concise benefit bullet under each page body and use localized copy/actions.
+- Yearly paywall card shows a “Best value” badge and, only when yearly is genuinely cheaper than 12× monthly, a localized monthly-equivalent line; a Google Play secure-payment/cancel note was added above the legal terms.
+
+## 2026-07-27 — Verification status
+
+- **No Gradle build/test run** (user instruction). Static file analysis on changed screens: no errors; remaining warnings are pre-existing style items (unused preview helpers/imports in unrelated code paths, redundant qualifiers, etc.).
+- Still required before launch: checkpoint build, device QA at default + 1.3× font scale, TalkBack pass, es/pt-BR/hi native review, adaptive/tablet layout decision, and Play listing assets.
+
+
 
 
 

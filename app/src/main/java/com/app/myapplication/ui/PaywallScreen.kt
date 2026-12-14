@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,7 +56,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_label)) }
             Text(stringResource(R.string.paywall_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
@@ -120,8 +121,17 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
         } else {
+            val monthly = products.firstOrNull { it.productId == com.app.myapplication.premium.BillingManager.PRODUCT_MONTHLY }
+            val yearly = products.firstOrNull { it.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY }
+            val monthlyPrice = monthly?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()
+            val yearlyPrice = yearly?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()
+            val yearlyMonthlyEquiv = if (yearlyPrice != null && monthlyPrice != null && monthlyPrice.priceAmountMicros > 0L) {
+                val yearlyMicros = yearlyPrice.priceAmountMicros
+                val monthlyMicros = monthlyPrice.priceAmountMicros
+                if (yearlyMicros in 1 until monthlyMicros * 12) stringResource(R.string.paywall_monthly_equiv, com.app.myapplication.domain.MoneyUtils.format((yearlyMicros / 12L).coerceAtLeast(1L) / 10000L, yearlyPrice.priceCurrencyCode)) else null
+            } else null
             products.sortedBy { it.productId }.forEach { product ->
-                PlanCard(product, busy, onBuy = {
+                PlanCard(product, busy, yearlyMonthlyEquiv = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlyMonthlyEquiv else null, onBuy = {
                     if (activity != null) vm.billing.launchPurchase(activity, product)
                     else vm.billing.clearMessage()
                 })
@@ -139,6 +149,8 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
             Text(message!!, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.paywall_secure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
         Text(
             stringResource(R.string.paywall_terms),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,7 +160,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlanCard(product: ProductDetails, busy: Boolean, onBuy: () -> Unit) {
+private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv: String? = null, onBuy: () -> Unit) {
     val offer = product.subscriptionOfferDetails?.firstOrNull()
     val pricing = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()
     val priceText = pricing?.formattedPrice ?: "—"
@@ -166,8 +178,17 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, onBuy: () -> Unit) 
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) {
+                            Spacer(Modifier.size(8.dp))
+                            Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Text(stringResource(R.string.paywall_best_value), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                            }
+                        }
+                    }
                     Text(if (period.isBlank()) priceText else "$priceText / $period", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (yearlyMonthlyEquiv != null) Text(yearlyMonthlyEquiv, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(priceText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }

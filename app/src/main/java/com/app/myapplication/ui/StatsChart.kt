@@ -1,7 +1,6 @@
 package com.app.myapplication.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,8 +18,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.app.myapplication.R
 import com.app.myapplication.domain.AnnualReport
 import com.app.myapplication.domain.MoneyUtils
 
@@ -42,7 +43,7 @@ fun AnnualChart(vm: AppViewModel) {
     )
 
     Column(Modifier.fillMaxWidth()) {
-        SectionHeader("Yearly spend by category")
+        SectionHeader(stringResource(R.string.stats_yearly_by_category))
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Canvas(Modifier.size(118.dp)) {
@@ -72,7 +73,7 @@ fun AnnualChart(vm: AppViewModel) {
                         }
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            slice.category.label,
+                            slice.category.localizedLabel(),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                             maxLines = 1
@@ -88,8 +89,8 @@ fun AnnualChart(vm: AppViewModel) {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            MoneyUtils.format(report.yearlyTotalMinor, currency) + "/year" +
-                (report.topItemName?.let { " · Biggest: $it" } ?: ""),
+            stringResource(R.string.stats_per_year, MoneyUtils.format(report.yearlyTotalMinor, currency)) +
+                (report.topItemName?.let { " · " + stringResource(R.string.stats_biggest, it) } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

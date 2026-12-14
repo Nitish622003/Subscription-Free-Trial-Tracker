@@ -21,7 +21,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.app.myapplication.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -65,15 +67,15 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                     NavigationBarItem(
                         selected = route.contains("Home"),
                         onClick = { nav.navigate(HomeRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = "Home") },
-                        label = { Text("Home", style = MaterialTheme.typography.labelMedium) },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.home_title)) },
+                        label = { Text(stringResource(R.string.home_title), style = MaterialTheme.typography.labelMedium) },
                         colors = colors
                     )
                     NavigationBarItem(
                         selected = route.contains("Settings"),
                         onClick = { nav.navigate(SettingsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        icon = { Icon(Icons.Filled.Settings, contentDescription = "Settings") },
-                        label = { Text("Settings", style = MaterialTheme.typography.labelMedium) },
+                        icon = { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title)) },
+                        label = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.labelMedium) },
                         colors = colors
                     )
                 }
@@ -81,7 +83,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
         },
         floatingActionButton = {
             if (route.contains("Home")) FloatingActionButton(onClick = { nav.navigate(AddRoute) }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                Icon(Icons.Filled.Add, contentDescription = "Add item")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item_desc))
             }
         }
     ) { pad ->
@@ -96,7 +98,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             composable<OnboardingRoute> { OnboardingScreen(vm) { nav.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } } } }
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
             composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }
-            composable<EditRoute> { entry -> val a = entry.toRoute<EditRoute>(); val items by vm.items.collectAsState(); val ex = items.firstOrNull { it.id == a.id }; if (ex != null) AddEditScreen(vm, existing = ex, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) else Text("Loading…") }
+            composable<EditRoute> { entry -> val a = entry.toRoute<EditRoute>(); val items by vm.items.collectAsState(); val ex = items.firstOrNull { it.id == a.id }; if (ex != null) AddEditScreen(vm, existing = ex, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) else Text(stringResource(R.string.loading_label)) }
         }
     }
 }

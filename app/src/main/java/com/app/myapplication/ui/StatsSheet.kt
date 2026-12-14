@@ -18,8 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.app.myapplication.R
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.SpendCalculator
 
@@ -30,10 +32,10 @@ fun StatsSection(vm: AppViewModel) {
     if (items.isEmpty()) return
     val byCat = SpendCalculator.byCategory(items).filterValues { it > 0 }
     Column(Modifier.fillMaxWidth()) {
-        SectionHeader("Spending by category")
+        SectionHeader(stringResource(R.string.stats_by_category))
         Spacer(Modifier.height(10.dp))
         if (byCat.isEmpty()) {
-            Text("No paid active items yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.stats_no_paid), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val max = byCat.values.maxOrNull() ?: 1L
             val currency = totals.firstOrNull()?.currencyCode ?: "USD"
@@ -42,14 +44,14 @@ fun StatsSection(vm: AppViewModel) {
                 if (minor > 0) {
                     val frac = (minor.toFloat() / max.toFloat()).coerceIn(0f, 1f)
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.key.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp), maxLines = 1)
+                        Text(entry.key.localizedLabel(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp), maxLines = 1)
                         Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             if (frac > 0f) {
                                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary))
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(MoneyUtils.format(minor, currency) + "/month", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(stringResource(R.string.stats_per_month, MoneyUtils.format(minor, currency)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
             }
@@ -57,7 +59,7 @@ fun StatsSection(vm: AppViewModel) {
         val first = totals.firstOrNull()
         if (first != null) {
             Spacer(Modifier.height(8.dp))
-            Text("Next 30 days: " + MoneyUtils.format(first.next30DaysMinor, first.currencyCode), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.stats_next30, MoneyUtils.format(first.next30DaysMinor, first.currencyCode)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(16.dp))
         AnnualChart(vm)

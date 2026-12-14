@@ -39,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean)
-data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>)
+data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>, val emptyText: String)
 
 private val WidgetDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
@@ -63,13 +63,13 @@ private fun WidgetContent(data: WidgetData) {
         modifier = GlanceModifier.fillMaxSize().background(cp(Color(0xFFFAF8F4))).padding(14.dp).clickable(openApp),
         verticalAlignment = Alignment.Top
     ) {
-        Text("RENEWALS", style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+        Text(context.getString(com.app.myapplication.R.string.app_name).uppercase(Locale.getDefault()), style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
         Spacer(GlanceModifier.size(4.dp))
         Text(data.monthlyText, style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
         Text(data.subtitle, style = TextStyle(color = muted, fontSize = 12.sp))
         Spacer(GlanceModifier.size(10.dp))
         if (data.rows.isEmpty()) {
-            Text("Nothing upcoming. Tap to add a reminder.", style = TextStyle(color = muted, fontSize = 13.sp))
+            Text(data.emptyText, style = TextStyle(color = muted, fontSize = 13.sp))
         } else {
             data.rows.forEachIndexed { idx, row ->
                 if (idx > 0) {
@@ -101,8 +101,8 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
     val active = items.filter { it.isActive }
     val totals = SpendCalculator.totals(active, LocalDate.now())
     val primary = totals.firstOrNull()
-    val monthlyText = if (primary != null) MoneyUtils.format(primary.monthlyMinor, primary.currencyCode) + "/month" else "No spend yet"
-    val subtitle = if (primary != null) primary.currencyCode + " · " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + "/year" else "Add a subscription to get started"
+    val monthlyText = if (primary != null) MoneyUtils.format(primary.monthlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_month_suffix) else context.getString(com.app.myapplication.R.string.widget_no_spend)
+    val subtitle = if (primary != null) primary.currencyCode + " · " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_year_suffix) else context.getString(com.app.myapplication.R.string.widget_add_sub)
     val fmt = WidgetDateFmt
     val rows = active.sortedWith(compareBy({ it.nextRenewalEpochDay }, { it.name })).take(3).map { item ->
         val date = java.time.LocalDate.ofEpochDay(item.nextRenewalEpochDay)
@@ -110,12 +110,12 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
         WidgetRow(
             id = item.id,
             name = item.name,
-            amountText = if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else "Free",
+            amountText = if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else context.getString(com.app.myapplication.R.string.widget_free),
             whenText = DateUtils.relativeLabel(days) + " · " + date.format(fmt),
             urgent = days in 0..2
         )
     }
-    return WidgetData(monthlyText, subtitle, rows)
+    return WidgetData(monthlyText, subtitle, rows, context.getString(com.app.myapplication.R.string.widget_upcoming_empty))
 }
 
 suspend fun updateAllWidgets(context: Context) {
