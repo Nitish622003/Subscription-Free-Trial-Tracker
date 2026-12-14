@@ -305,4 +305,27 @@
     <string name="reminder_lead_value">%1$d days</string>
     <string name="remind_me_prefix">Remind me</string>
     <string name="remind_before_suffix">before</string>
+
+    <string name="budget_section">Monthly budget</string>
+    <string name="budget_hint">Optional guardrail for your main currency. We never convert currencies.</string>
+    <string name="budget_amount_label">Budget</string>
+    <string name="budget_amount_hint">Enter 0 or leave blank for no budget.</string>
+    <string name="budget_save">Save budget</string>
+    <string name="budget_saved">Budget saved</string>
+    <string name="budget_invalid">Enter a valid budget, e.g. 25.00</string>
+    <string name="budget_clear">Clear budget</string>
+    <string name="budget_status_under">%1$s of %2$s · %3$d%% used</string>
+    <string name="budget_status_near">%1$s of %2$s · %3$d%% used — close to your limit</string>
+    <string name="budget_status_over">%1$s of %2$s · %3$d%% used — %4$s over</string>
+    <string name="budget_status_over_plain">Over budget by %1$s</string>
+    <string name="budget_remaining">%1$s left this month</string>
+    <string name="budget_no_budget_hint">Set a monthly budget in Settings to see your guardrail here.</string>
+    <string name="forecast_title">Next 90 days</string>
+    <string name="forecast_line">%1$s due · %2$d charges</string>
+    <string name="forecast_first">First: %1$s on %2$s</string>
+    <string name="forecast_empty">Nothing due in the next 90 days.</string>
+    <string name="recap_title">My Renewals year</string>
+    <string name="recap_action">Year recap</string>
+    <string name="recap_chooser_title">Share year recap</string>
+    <string name="recap_subject">My Renewals year</string>
 </resources>

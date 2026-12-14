@@ -303,4 +303,27 @@
     <string name="reminder_lead_value">%1$d días</string>
     <string name="remind_me_prefix">Recuérdame</string>
     <string name="remind_before_suffix">antes</string>
+
+    <string name="budget_section">Presupuesto mensual</string>
+    <string name="budget_hint">Límite opcional para tu moneda principal. Nunca convertimos monedas.</string>
+    <string name="budget_amount_label">Presupuesto</string>
+    <string name="budget_amount_hint">Introduce 0 o déjalo vacío para no tener presupuesto.</string>
+    <string name="budget_save">Guardar presupuesto</string>
+    <string name="budget_saved">Presupuesto guardado</string>
+    <string name="budget_invalid">Introduce un presupuesto válido, p. ej. 25.00</string>
+    <string name="budget_clear">Borrar presupuesto</string>
+    <string name="budget_status_under">%1$s de %2$s · %3$d%% usado</string>
+    <string name="budget_status_near">%1$s de %2$s · %3$d%% usado — cerca de tu límite</string>
+    <string name="budget_status_over">%1$s de %2$s · %3$d%% usado — %4$s por encima</string>
+    <string name="budget_status_over_plain">%1$s por encima del presupuesto</string>
+    <string name="budget_remaining">Queda %1$s este mes</string>
+    <string name="budget_no_budget_hint">Define un presupuesto mensual en Ajustes para verlo aquí.</string>
+    <string name="forecast_title">Próximos 90 días</string>
+    <string name="forecast_line">%1$s por pagar · %2$d cargos</string>
+    <string name="forecast_first">Primero: %1$s el %2$s</string>
+    <string name="forecast_empty">Nada por pagar en los próximos 90 días.</string>
+    <string name="recap_title">Mi año en Renewals</string>
+    <string name="recap_action">Resumen anual</string>
+    <string name="recap_chooser_title">Compartir resumen anual</string>
+    <string name="recap_subject">Mi año en Renewals</string>
 </resources>

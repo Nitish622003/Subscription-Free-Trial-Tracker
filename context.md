@@ -66,9 +66,15 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.5 UI hardening pushed; checkpoint build pending by user instruction)
+## 8b. Build status (updated 2026-07-27 — v1.6 insights pushed; checkpoint build pending by user instruction)
 
-### v1.5 UI hardening (latest)
+### v1.6 insights (latest)
+- ✅ **Monthly budget guardrail:** optional primary-currency budget (`SettingsRepository.monthlyBudgetMinor`, DataStore-capped) with Settings → Defaults editor (save/clear/validation) and Home stats status card (under/near ≥80%/over, remaining/over-by, progress bar). No FX conversion.
+- ✅ **90-day forecast:** pure `BudgetGuardrail.forecast` expands recurring charges in the primary currency; Home card shows total due, charge count, and first upcoming item/date (or empty state).
+- ✅ **Yearly recap share:** `ShareReport.buildYearRecap` (yearly/monthly run-rate, active count, biggest item, 90-day total, top categories) + Stats “Year recap” share button.
+- ✅ **Localisation/tests:** budget/forecast/recap strings in base+es/pt-BR/hi; `V16InsightsTest` written (not run). Static analysis clean on changed files; Gradle checkpoint still deferred.
+
+### Previous batches
 - ✅ **Real localisation wiring:** es/pt-BR/hi translations for extracted UI strings (no longer English copies for those keys); Home/Detail/AddEdit/Drafts/Auth/Settings/Stats/Onboarding/Paywall/navigation/lock/widget use resources. Category/recurrence/relative-date/agenda labels localized.
 - ✅ **Add/Edit:** sticky bottom save bar, IME padding/actions, localized validation/OCR messages, flowing chips.
 - ✅ **Accessibility:** localized icon descriptions, 48dp targets on key actions, FlowRow wrapping for translated chips at large font scales.

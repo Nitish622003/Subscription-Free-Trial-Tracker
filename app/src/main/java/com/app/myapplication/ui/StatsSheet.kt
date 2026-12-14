@@ -63,5 +63,9 @@ fun StatsSection(vm: AppViewModel) {
         }
         Spacer(Modifier.height(16.dp))
         AnnualChart(vm)
+        Spacer(Modifier.height(16.dp))
+        BudgetForecastCard(vm)
+        Spacer(Modifier.height(12.dp))
+        YearRecapShareButton(vm)
     }
 }

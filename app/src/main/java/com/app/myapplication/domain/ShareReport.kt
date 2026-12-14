@@ -48,4 +48,32 @@ object ShareReport {
         }
         return sb.toString().trimEnd()
     }
+
+    fun buildYearRecap(items: List<RenewalItem>, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): String {
+        val primaryCurrency = AnnualReport.primaryCurrency(items, today)
+        val sb = StringBuilder()
+        sb.append("My Renewals year — ").append(today.year).append("\n")
+        if (primaryCurrency == null) {
+            sb.append("No active subscriptions tracked yet.")
+            return sb.toString().trimEnd()
+        }
+        val report = AnnualReport.build(items, primaryCurrency)
+        val forecast = BudgetGuardrail.forecast(items, days = 90, today = today)
+        sb.append("\nYearly run-rate: ").append(MoneyUtils.format(report.yearlyTotalMinor, primaryCurrency, locale)).append("\n")
+        sb.append("Monthly run-rate: ").append(MoneyUtils.format(report.monthlyTotalMinor, primaryCurrency, locale)).append("\n")
+        sb.append("Active items: ").append(report.activeCount).append("\n")
+        report.topItemName?.let { sb.append("Biggest subscription: ").append(it).append("\n") }
+        if (forecast != null) {
+            sb.append("Due in next 90 days: ").append(MoneyUtils.format(forecast.totalMinor, forecast.currencyCode, locale))
+                .append(" (").append(forecast.eventCount).append(" charges)\n")
+        }
+        if (report.slices.isNotEmpty()) {
+            sb.append("\nBy category (yearly):\n")
+            report.slices.take(5).forEach { slice ->
+                sb.append("• ").append(slice.category.label).append(": ")
+                    .append(MoneyUtils.format(slice.yearlyMinor, primaryCurrency, locale)).append("\n")
+            }
+        }
+        return sb.toString().trimEnd()
+    }
 }

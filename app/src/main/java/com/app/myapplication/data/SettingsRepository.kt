@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.app.myapplication.domain.MoneyUtils
@@ -28,6 +29,7 @@ class SettingsRepository(private val context: Context) {
     val pinHash: Flow<String> = store.data.map { it[KEY_PIN_HASH] ?: "" }
     val premiumCached: Flow<Boolean> = store.data.map { it[KEY_PREMIUM_CACHED] ?: false }
     val themeMode: Flow<String> = store.data.map { it[KEY_THEME_MODE] ?: THEME_SYSTEM }
+    val monthlyBudgetMinor: Flow<Long> = store.data.map { it[KEY_MONTHLY_BUDGET_MINOR] ?: 0L }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
@@ -41,6 +43,10 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setPremiumCached(premium: Boolean) { store.edit { it[KEY_PREMIUM_CACHED] = premium } }
     suspend fun setThemeMode(mode: String) { store.edit { it[KEY_THEME_MODE] = mode.takeIf { m -> m in THEME_MODES } ?: THEME_SYSTEM } }
+    suspend fun setMonthlyBudgetMinor(minor: Long) {
+        val safe = minor.coerceIn(0L, MAX_MONTHLY_BUDGET_MINOR)
+        store.edit { prefs -> if (safe <= 0L) prefs.remove(KEY_MONTHLY_BUDGET_MINOR) else prefs[KEY_MONTHLY_BUDGET_MINOR] = safe }
+    }
     suspend fun setSignedInEmail(email: String?) {
         store.edit { prefs -> if (email.isNullOrBlank()) prefs.remove(KEY_SIGNED_IN_EMAIL) else prefs[KEY_SIGNED_IN_EMAIL] = email }
     }
@@ -55,6 +61,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_PIN_HASH = stringPreferencesKey("pin_hash")
         private val KEY_PREMIUM_CACHED = booleanPreferencesKey("premium_cached")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_MONTHLY_BUDGET_MINOR = longPreferencesKey("monthly_budget_minor")
+        const val MAX_MONTHLY_BUDGET_MINOR = 999_999_999L
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"

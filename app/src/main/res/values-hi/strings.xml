@@ -303,4 +303,27 @@
     <string name="reminder_lead_value">%1$d दिन</string>
     <string name="remind_me_prefix">मुझे याद दिलाएँ</string>
     <string name="remind_before_suffix">पहले</string>
+
+    <string name="budget_section">मासिक बजट</string>
+    <string name="budget_hint">आपकी मुख्य मुद्रा के लिए वैकल्पिक सीमा। हम मुद्रा कभी नहीं बदलते।</string>
+    <string name="budget_amount_label">बजट</string>
+    <string name="budget_amount_hint">कोई बजट न हो तो 0 डालें या खाली छोड़ें।</string>
+    <string name="budget_save">बजट सहेजें</string>
+    <string name="budget_saved">बजट सहेजा गया</string>
+    <string name="budget_invalid">मान्य बजट डालें, जैसे 25.00</string>
+    <string name="budget_clear">बजट हटाएँ</string>
+    <string name="budget_status_under">%2$s में से %1$s · %3$d%% इस्तेमाल</string>
+    <string name="budget_status_near">%2$s में से %1$s · %3$d%% इस्तेमाल — सीमा के करीब</string>
+    <string name="budget_status_over">%2$s में से %1$s · %3$d%% इस्तेमाल — %4$s ज़्यादा</string>
+    <string name="budget_status_over_plain">बजट से %1$s ज़्यादा</string>
+    <string name="budget_remaining">इस महीने %1$s बाकी</string>
+    <string name="budget_no_budget_hint">यहाँ देखने के लिए सेटिंग्स में मासिक बजट सेट करें।</string>
+    <string name="forecast_title">अगले 90 दिन</string>
+    <string name="forecast_line">%1$s देय · %2$d चार्ज</string>
+    <string name="forecast_first">पहला: %2$s को %1$s</string>
+    <string name="forecast_empty">अगले 90 दिनों में कुछ देय नहीं।</string>
+    <string name="recap_title">Renewals में मेरा साल</string>
+    <string name="recap_action">साल का सारांश</string>
+    <string name="recap_chooser_title">साल का सारांश साझा करें</string>
+    <string name="recap_subject">Renewals में मेरा साल</string>
 </resources>

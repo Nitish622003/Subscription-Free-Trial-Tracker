@@ -302,6 +302,34 @@
 - **No Gradle build/test run** (user instruction). Static file analysis on changed screens: no errors; remaining warnings are pre-existing style items (unused preview helpers/imports in unrelated code paths, redundant qualifiers, etc.).
 - Still required before launch: checkpoint build, device QA at default + 1.3× font scale, TalkBack pass, es/pt-BR/hi native review, adaptive/tablet layout decision, and Play listing assets.
 
+---
+
+# v1.6 insights batch — monthly budget guardrail, 90-day forecast, yearly recap share
+
+> User direction: continue pushing features; no Gradle build for this batch. Static IDE analysis only.
+
+## 2026-07-27 — Monthly budget guardrail (primary currency, no FX)
+
+- Added pure `domain/BudgetGuardrail` (`BudgetState`, `Forecast`, `BudgetStatus`) so budget/forecast maths are JVM-testable and reuse `SpendCalculator.monthlyEquivalent` + `AnnualReport.primaryCurrency`.
+- Settings persistence: new DataStore key `monthly_budget_minor` (`SettingsRepository.monthlyBudgetMinor`, capped at 999,999,999 minor units; blank/0 clears). Settings → Defaults now has a localized Budget field with Save/Clear, validation, and status feedback (amount is interpreted in the user's primary/default currency context; UI copy states currencies are never converted).
+- Home Stats now shows budget status (under / near-limit ≥80% / over), remaining or over-by amount, and a capped progress bar (full bar + error colour when over).
+
+## 2026-07-27 — 90-day cash-flow forecast
+
+- `BudgetGuardrail.forecast(items, days=90)` expands recurring items forward from `nextRenewalEpochDay` using `DateUtils.advance` (bounded guard), aggregates only the primary currency, and reports total due, charge count, and first upcoming name/date. One-time items count once if inside the window; past-due items are not counted as future forecast events.
+- Forecast card lives under Home stats with the budget card and shows an empty state when nothing is due.
+
+## 2026-07-27 — Yearly recap share
+
+- Added `ShareReport.buildYearRecap(items, today, locale)`: yearly/monthly run-rate, active count, biggest subscription, next-90-days total, and top yearly categories (primary currency only). Stats section now has a full-width “Year recap” share button using the existing `ACTION_SEND` chooser pattern.
+
+## 2026-07-27 — Localisation + tests (written, not run)
+
+- Added budget/forecast/recap strings to base + es/pt-BR/hi (incl. plain over-budget line to avoid overload of `%` formatting in long strings).
+- `V16InsightsTest`: budget no-budget/under/near/over states and primary-currency maths; forecast recurrence expansion/first event; recap content sanity (yearly/monthly run-rate, forecast, biggest, categories).
+- **Verification:** static analysis on changed Kotlin files reports no errors (only pre-existing style warnings). **No Gradle build/test run** per user instruction; checkpoint remains pending.
+
+
 
 
 

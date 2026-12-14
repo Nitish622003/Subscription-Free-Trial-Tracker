@@ -58,6 +58,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}) {
     val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
+    val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsState(initial = 0L)
     val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
     val themeMode by vm.settings.themeMode.collectAsState(initial = com.app.myapplication.data.SettingsRepository.THEME_SYSTEM)
     val items by vm.items.collectAsState()
@@ -71,6 +72,8 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var leadDraft by remember(lead) { mutableStateOf(lead.toFloat()) }
+    var budgetDraft by remember(monthlyBudgetMinor) { mutableStateOf(if (monthlyBudgetMinor > 0L) com.app.myapplication.domain.MoneyUtils.minorToText(monthlyBudgetMinor) else "") }
+    var budgetError by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     val backupExportedMsg = stringResource(com.app.myapplication.R.string.status_backup_exported, items.size)
     val csvExportedMsg = stringResource(com.app.myapplication.R.string.status_csv_exported, items.size)
@@ -79,6 +82,8 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     val notifDeniedMsg = stringResource(com.app.myapplication.R.string.status_notif_denied)
     val leadSavedMsg = stringResource(com.app.myapplication.R.string.status_lead_saved)
     val appLockOnMsg = stringResource(com.app.myapplication.R.string.status_app_lock_on)
+    val budgetSavedMsg = stringResource(com.app.myapplication.R.string.budget_saved)
+    val budgetInvalidMsg = stringResource(com.app.myapplication.R.string.budget_invalid)
     val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
@@ -214,6 +219,38 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
         }
         Slider(value = leadDraft, onValueChange = { leadDraft = it }, valueRange = 0f..30f, steps = 29, colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary))
         FilledTonalButton(onClick = { scope.launch { vm.settings.setDefaultLeadDays(leadDraft.roundToInt()); status = leadSavedMsg } }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.save_default_lead), style = MaterialTheme.typography.labelLarge) }
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(com.app.myapplication.R.string.budget_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(com.app.myapplication.R.string.budget_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.OutlinedTextField(
+            budgetDraft,
+            { budgetDraft = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12); budgetError = null },
+            label = { Text(stringResource(com.app.myapplication.R.string.budget_amount_label)) },
+            placeholder = { Text("0.00") },
+            isError = budgetError != null,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary)
+        )
+        Text(stringResource(com.app.myapplication.R.string.budget_amount_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        if (budgetError != null) { Spacer(Modifier.height(4.dp)); Text(budgetError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = {
+                val parsed = if (budgetDraft.isBlank()) 0L else com.app.myapplication.domain.MoneyUtils.parseToMinor(budgetDraft)
+                if (parsed == null || parsed < 0L || parsed > com.app.myapplication.data.SettingsRepository.MAX_MONTHLY_BUDGET_MINOR) {
+                    budgetError = budgetInvalidMsg
+                } else {
+                    budgetError = null
+                    scope.launch { vm.settings.setMonthlyBudgetMinor(parsed); status = budgetSavedMsg }
+                }
+            }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.budget_save), style = MaterialTheme.typography.labelLarge) }
+            OutlinedButton(onClick = { budgetDraft = ""; budgetError = null; scope.launch { vm.settings.setMonthlyBudgetMinor(0L); status = budgetSavedMsg } }, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.budget_clear), style = MaterialTheme.typography.labelLarge) }
+        }
             }
         }
         Spacer(Modifier.height(28.dp))
