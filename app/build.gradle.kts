@@ -26,6 +26,10 @@ android {
         versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Google Sign-In server (web) client id: set from your Firebase project's
+        // OAuth 2.0 Web client id once google-services.json lands (see README).
+        // Empty = Google button hidden; email/guest flows keep working.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"" )
     }
 
     signingConfigs {
@@ -56,6 +60,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -88,6 +93,9 @@ dependencies {
     implementation(libs.billingclient)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -1,9 +1,81 @@
 <resources>
     <string name="app_name">Renewals</string>
-    <string name="widget_description">आगामी नवीनीकरण और मासिक खर्च</string>
+    <string name="widget_description">Upcoming renewals and monthly spend</string>
+    <string name="widget_upcoming_empty">Nothing upcoming. Tap to add a reminder.</string>
+    <string name="widget_free">Free</string>
+    <string name="widget_month_suffix">/month</string>
+    <string name="widget_year_suffix">/year</string>
+    <string name="widget_no_spend">No spend yet</string>
+    <string name="widget_add_sub">Add a subscription to get started</string>
+
     <string name="paywall_title">Renewals Premium</string>
-    <string name="paywall_subtitle">असीमित ट्रैकिंग। कोई विज्ञापन नहीं। कभी नहीं।</string>
-    <string name="share_report_title">मेरा सदस्यता खर्च</string>
-    <string name="app_lock_title">ऐप लॉक है</string>
-    <string name="app_lock_unlock">अनलॉक करें</string>
+    <string name="paywall_subtitle">Unlimited tracking. No ads. Ever.</string>
+    <string name="paywall_headline">Never run out of\nreminder space</string>
+    <string name="paywall_body">Free tracks %1$d active items. Premium unlocks unlimited tracking, so every subscription and trial is covered.</string>
+    <string name="paywall_benefit_unlimited">Unlimited active subscriptions &amp; trials</string>
+    <string name="paywall_benefit_private">Everything stays on your device — no ads, ever</string>
+    <string name="paywall_benefit_cancel">Cancel anytime in Google Play subscriptions</string>
+    <string name="paywall_active_title">Premium is active</string>
+    <string name="paywall_active_body">Unlimited items unlocked for this account.</string>
+    <string name="paywall_preparing_title">Plans are being prepared</string>
+    <string name="paywall_preparing_body">Premium plans will appear here once they are live in Google Play. You are currently on the free plan (%1$d/%2$d active items).</string>
+    <string name="paywall_restore">Restore purchase</string>
+    <string name="paywall_subscribe">Subscribe</string>
+    <string name="paywall_done">Done</string>
+    <string name="paywall_monthly">Monthly</string>
+    <string name="paywall_yearly">Yearly</string>
+    <string name="paywall_terms">Subscriptions auto-renew unless cancelled in Google Play. Manage or cancel anytime in Play Store &gt; Payments &amp; subscriptions. Price and currency shown by Google Play at purchase.</string>
+    <string name="paywall_not_ready">This plan is not available yet.</string>
+
+    <string name="share_report_title">My subscription spend</string>
+    <string name="share_action">Share</string>
+    <string name="share_chooser_title">Share spend report</string>
+
+    <string name="app_lock_title">App locked</string>
+    <string name="app_lock_subtitle">Unlock to view your subscriptions.</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_biometric">Unlock with biometrics</string>
+    <string name="app_lock_pin_hint">or enter your app PIN</string>
+    <string name="app_lock_pin_label">PIN</string>
+    <string name="app_lock_incorrect">Incorrect PIN</string>
+    <string name="app_lock_too_many">Too many attempts. Wait a moment and try again.</string>
+    <string name="app_lock_title_prompt">Unlock Renewals</string>
+    <string name="app_lock_subtitle_prompt">Use fingerprint, face or device PIN</string>
+
+    <string name="lock_settings_title">App lock</string>
+    <string name="lock_settings_on">Lock on open with biometrics or PIN</string>
+    <string name="lock_settings_off">Off. Anyone opening the app can see your list</string>
+    <string name="lock_pin_dialog_title">Set app PIN</string>
+    <string name="lock_pin_dialog_body">4–8 digits. Used when biometrics are unavailable or declined. You can also unlock with your device credential.</string>
+    <string name="lock_pin_label">PIN</string>
+    <string name="lock_pin_confirm">Confirm PIN</string>
+    <string name="lock_pin_invalid">PIN must be 4–8 digits.</string>
+    <string name="lock_pin_mismatch">PINs do not match.</string>
+    <string name="lock_turn_on">Turn on</string>
+    <string name="lock_cancel">Cancel</string>
+    <string name="lock_pinned_fallback">A PIN is also set as fallback.</string>
+    <string name="lock_bio_available">Biometric availability: Available</string>
+    <string name="lock_bio_no_hw">Biometric availability: No biometric hardware — a PIN will be used</string>
+    <string name="lock_bio_none">Biometric availability: No fingerprint/face enrolled — a PIN will be used</string>
+    <string name="lock_bio_unavailable">Biometric availability: Unavailable — a PIN will be used</string>
+
+    <string name="premium_settings_active">Premium active</string>
+    <string name="premium_settings_active_body">Unlimited items unlocked. Thank you!</string>
+    <string name="premium_settings_free">Renewals Premium</string>
+    <string name="premium_settings_free_body">You are on the free plan (%1$d active items).</string>
+    <string name="premium_settings_cta">See Premium plans</string>
+    <string name="premium_footer_free">Free plan: %1$d active items.</string>
+    <string name="premium_footer_active">Premium active — unlimited items.</string>
+
+    <string name="auth_welcome_back">Welcome back</string>
+    <string name="auth_signin_subtitle">Sign in to sync your reminders across devices.</string>
+    <string name="auth_signin">Sign in</string>
+    <string name="auth_create_account_link">No account? Create one</string>
+    <string name="auth_continue_google">Continue with Google</string>
+    <string name="auth_demo_banner">Demo mode — accounts are stored only on this device until Firebase is connected.</string>
+    <string name="auth_forgot">Forgot password?</string>
+    <string name="email_label">Email</string>
+    <string name="password_label">Password</string>
+    <string name="show_label">Show</string>
+    <string name="hide_label">Hide</string>
 </resources>

@@ -59,5 +59,7 @@ fun StatsSection(vm: AppViewModel) {
             Spacer(Modifier.height(8.dp))
             Text("Next 30 days: " + MoneyUtils.format(first.next30DaysMinor, first.currencyCode), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
+        Spacer(Modifier.height(16.dp))
+        AnnualChart(vm)
     }
 }

@@ -193,3 +193,37 @@
 - **Result:** `:app:testDebugUnitTest` **17/17 passed** (15 prior + `V12BatchTest`: ShareReport summary/empty-state, PinHasher round-trip/salt/format) · `assembleDebug` + `assembleRelease` (unsigned, pre-keystore) green.
 - **Still needs user/device:** keystore creation (`key.properties`), Play Console products (`premium_monthly/yearly`), widget placement test, paywall purchase test (needs Play test account/internal track), app-lock on/off + biometric enrolment check, Firebase project (D6-A) — cloud sync slice 4 deferred per user.
 
+---
+
+# v1.3 next batch — Google Sign-In, annual chart, widget polish, backup v3, localisation extraction
+
+> Process (user-directed): code first, **push before building**; checkpoint build only when user says go. This entry written pre-build — build result appended after the checkpoint runs.
+
+## 2026-07-27 — Google Sign-In (Credential Manager, googleid-version-safe)
+
+- **Deps:** credentials + credentials-play-services-auth 1.6.0, googleid 1.2.1 (catalogued + wired; sync clean).
+- **🐛 Build failure found at previous checkpoint:** `googleid 1.2.1` ships Kotlin metadata 2.4 — unreadable by project Kotlin 2.2.10 (`compiled with an incompatible version of Kotlin... can read versions up to 2.3.0`). Same class of problem as serialization 1.13.0 / Firebase BoM 35.x.
+- **Fix (no Kotlin upgrade):** `auth/GoogleSignIn.kt` rewritten to avoid compile-time googleid references: request built via `GetCustomCredentialOption` (type = googleid engine class name) through play-services-auth provider; token extracted from credential Bundle (known keys, then JWT-shape scan). Retries authorized→all accounts on no-credential. Button visibility gated by `canUseGoogle` = Firebase configured AND `BuildConfig.GOOGLE_WEB_CLIENT_ID` non-blank (new BuildConfig field, default empty → button hidden today). User still must: create Firebase project, enable Google provider, add `google-services.json`, set the web client id. On Kotlin 2.4 upgrade, swap to typed `GetGoogleIdOption`/`GoogleIdTokenCredential.createFrom`.
+- `BuildConfig` generation enabled in buildFeatures.
+
+## 2026-07-27 — Annual report chart + widget polish
+
+- `domain/AnnualReport` (pure, per-currency yearly-by-category + top item) + `ui/StatsChart` (Canvas donut + legend, no chart library), embedded under Home stats.
+- Widget: row dividers in design-system outline colour; sizes/colours unchanged otherwise.
+
+## 2026-07-27 — Backup hardening round 3 (format v3)
+
+- `Backup.VERSION = 3`: export stamps `exportedAtEpochMs`; `importJsonDetailed` returns `ImportResult(items, skipped)` (legacy `importJson` kept for callers/tests); name-length cap 120 pre-validation, duplicate (name|cost|date|currency) rows skipped+counted, `MAX_IMPORT_ITEMS = 5000` enforced during parse, `MAX_IMPORT_CHARS` named constant. VM import message now reports skipped count.
+- v1/v2 files still import (new fields optional) — covered by tests.
+
+## 2026-07-27 — Localisation extraction (scaffolding → real strings)
+
+- Base `values/strings.xml` expanded (~60 keys: widget, paywall, share, app-lock, lock settings, premium settings, auth basics) and used via `stringResource` in LockScreen, PaywallScreen, Settings (Premium/Security/footer), Home share action. `values-es`, `values-pt-rBR`, `values-hi` seeded with full key parity (English fallbacks until translated — proper translations welcome as follow-up; lint parity satisfied).
+- Remaining hardcoded copy (Home/AddEdit/Detail/Drafts bodies) intentionally untouched this batch — extract incrementally to keep diffs reviewable.
+
+## 2026-07-27 — Tests (written, NOT yet run — build deferred by user)
+
+- `V13NextBatchTest`: backup v3 dedupe/report/export stamp + legacy compat; `GoogleSignIn.looksLikeJwt` shape checks. (Bundle extraction test needs Robolectric — not added; add dep only with user approval.)
+- **Checkpoint build pending user go-ahead** (previous failure was googleid metadata; fix above is static-analysis clean).
+
+

@@ -24,7 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
+import com.app.myapplication.R
 import com.app.myapplication.security.PinHasher
 import com.app.myapplication.security.canUseBiometric
 import com.app.myapplication.security.showBiometricPrompt
@@ -48,9 +50,9 @@ fun LockScreen(
         Spacer(Modifier.height(40.dp))
         Text("RENEWALS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
-        Text("App locked", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.app_lock_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Unlock to view your subscriptions.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.app_lock_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(28.dp))
 
         if (biometricOk) {
@@ -58,26 +60,26 @@ fun LockScreen(
                 onClick = {
                     showBiometricPrompt(
                         activity,
-                        title = "Unlock Renewals",
-                        subtitle = "Use fingerprint, face or device PIN",
+                        title = activity.getString(R.string.app_lock_title_prompt),
+                        subtitle = activity.getString(R.string.app_lock_subtitle_prompt),
                         onSuccess = onUnlocked,
                         onError = { e -> error = e }
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
-            ) { Text("Unlock with biometrics", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(stringResource(R.string.app_lock_biometric), style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.height(16.dp))
         }
 
         if (pinHash.isNotBlank()) {
             if (biometricOk) {
-                Text("or enter your app PIN", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.app_lock_pin_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
             }
             OutlinedTextField(
                 pin, { pin = it.filter { c -> c.isDigit() }.take(8); error = "" },
-                label = { Text("PIN") },
+                label = { Text(stringResource(R.string.app_lock_pin_label)) },
                 singleLine = true,
                 isError = error.isNotBlank(),
                 visualTransformation = PasswordVisualTransformation(),
@@ -97,13 +99,13 @@ fun LockScreen(
                         onUnlocked()
                     } else {
                         attempts++
-                        error = if (attempts >= 5) "Too many attempts. Wait a moment and try again." else "Incorrect PIN"
+                        error = activity.getString(if (attempts >= 5) R.string.app_lock_too_many else R.string.app_lock_incorrect)
                         pin = ""
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
-            ) { Text("Unlock", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(stringResource(R.string.app_lock_unlock), style = MaterialTheme.typography.labelLarge) }
         } else if (!biometricOk) {
             TextButton(onClick = onUnlocked, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
         }

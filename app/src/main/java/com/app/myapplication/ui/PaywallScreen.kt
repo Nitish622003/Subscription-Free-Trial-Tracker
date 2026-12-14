@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.app.myapplication.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.android.billingclient.api.ProductDetails
@@ -54,21 +56,21 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Renewals Premium", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.paywall_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
-        Text("Never run out of\nreminder space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.paywall_headline), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Free tracks ${FreePremiumManager.FREE_ITEM_LIMIT} active items. Premium unlocks unlimited tracking, so every subscription and trial is covered.",
+            stringResource(R.string.paywall_body, FreePremiumManager.FREE_ITEM_LIMIT),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(18.dp))
 
         listOf(
-            "Unlimited active subscriptions & trials",
-            "Everything stays on your device — no ads, ever",
-            "Cancel anytime in Google Play subscriptions"
+            stringResource(R.string.paywall_benefit_unlimited),
+            stringResource(R.string.paywall_benefit_private),
+            stringResource(R.string.paywall_benefit_cancel)
         ).forEach { line ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                 Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -86,14 +88,14 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Premium is active", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(stringResource(R.string.paywall_active_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.height(4.dp))
-                    Text("Unlimited items unlocked for this account.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(stringResource(R.string.paywall_active_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             Spacer(Modifier.height(14.dp))
             OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                Text("Done", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.paywall_done), style = MaterialTheme.typography.labelLarge)
             }
         } else if (products.isEmpty()) {
             Card(
@@ -103,10 +105,10 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Plans are being prepared", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.paywall_preparing_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Premium plans will appear here once they are live in Google Play. You are currently on the free plan ($activeCount/${FreePremiumManager.FREE_ITEM_LIMIT} active items).",
+                        stringResource(R.string.paywall_preparing_body, activeCount, FreePremiumManager.FREE_ITEM_LIMIT),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
@@ -114,7 +116,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                         onClick = { vm.billing.restore() },
                         enabled = !busy,
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("Restore purchase", style = MaterialTheme.typography.labelLarge) }
+                    ) { Text(stringResource(R.string.paywall_restore), style = MaterialTheme.typography.labelLarge) }
                 }
             }
         } else {
@@ -129,7 +131,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 onClick = { vm.billing.restore() },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Restore purchase") }
+            ) { Text(stringResource(R.string.paywall_restore)) }
         }
 
         if (message != null) {
@@ -138,7 +140,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Subscriptions auto-renew unless cancelled in Google Play. Manage or cancel anytime in Play Store > Payments & subscriptions. Price and currency shown by Google Play at purchase.",
+            stringResource(R.string.paywall_terms),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
@@ -152,8 +154,8 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, onBuy: () -> Unit) 
     val priceText = pricing?.formattedPrice ?: "—"
     val period = pricing?.billingPeriod ?: ""
     val title = when (product.productId) {
-        com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY -> "Yearly"
-        else -> "Monthly"
+        com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY -> androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_yearly)
+        else -> androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_monthly)
     }
     Card(
         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
@@ -172,7 +174,7 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, onBuy: () -> Unit) 
             Spacer(Modifier.height(12.dp))
             Button(onClick = onBuy, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                else Text("Subscribe", style = MaterialTheme.typography.labelLarge)
+                else Text(androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_subscribe), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

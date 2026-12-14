@@ -56,7 +56,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markPaid(item: RenewalItem) { viewModelScope.launch { repo.markPaid(item) } }
     fun toggleActive(item: RenewalItem) { viewModelScope.launch { repo.setActive(item, !item.isActive) } }
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
-    fun importFromJson(text: String) { viewModelScope.launch { runCatching { Backup.importJson(text) to Unit }.onSuccess { (imported, _) -> repo.importAll(imported); message.value = "Import complete (${imported.size} items)" }.onFailure { message.value = "Import failed: ${it.message}" } } }
+    fun importFromJson(text: String) {
+        viewModelScope.launch {
+            runCatching { Backup.importJsonDetailed(text) }
+                .onSuccess { result ->
+                    repo.importAll(result.items)
+                    message.value = if (result.skipped > 0)
+                        "Import complete (${result.items.size} items, ${result.skipped} skipped)"
+                    else
+                        "Import complete (${result.items.size} items)"
+                }
+                .onFailure { message.value = "Import failed: ${it.message}" }
+        }
+    }
     suspend fun exportJson(): String = Backup.exportJson(repo.exportAll())
     fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
 
@@ -84,6 +96,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         viewModelScope.launch { auth.signOut(); settings.setSignedInEmail(null) }
+    }
+
+    /** True only when real Firebase + a web client id exist (Google button visibility). */
+    val canUseGoogle: Boolean get() = com.app.myapplication.auth.GoogleSignIn.isAvailable(getApplication())
+
+    fun signInWithGoogle(onResult: (AuthResult) -> Unit) {
+        viewModelScope.launch {
+            val tokenResult = com.app.myapplication.auth.GoogleSignIn.getIdToken(getApplication())
+            val r = tokenResult.fold(
+                onSuccess = { token -> auth.signInWithGoogle(token) },
+                onFailure = { e -> AuthResult.Failure(e.message ?: "Google sign-in failed. Please try again.") }
+            )
+            if (r is AuthResult.Success) settings.setSignedInEmail(r.user.email)
+            onResult(r)
+        }
     }
 
     fun confirmDraft(draft: DetectedDraft) {

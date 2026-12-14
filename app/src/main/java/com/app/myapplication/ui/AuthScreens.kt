@@ -114,6 +114,18 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) { Text("No account? Create one") }
+        if (vm.canUseGoogle) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.OutlinedButton(
+                enabled = !busy,
+                onClick = {
+                    busy = true; serverError = null
+                    vm.signInWithGoogle { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) { Text("Continue with Google", style = MaterialTheme.typography.labelLarge) }
+        }
     }
 }
 

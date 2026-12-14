@@ -21,6 +21,7 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
@@ -69,8 +70,12 @@ private fun WidgetContent(data: WidgetData) {
         if (data.rows.isEmpty()) {
             Text("Nothing upcoming. Tap to add a reminder.", style = TextStyle(color = muted, fontSize = 13.sp))
         } else {
-            data.rows.forEach { row ->
-                Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            data.rows.forEachIndexed { idx, row ->
+                if (idx > 0) {
+                    androidx.glance.layout.Box(GlanceModifier.fillMaxWidth().height(1.dp).background(cp(Color(0xFFE6E1D6))), content = {})
+                    Spacer(GlanceModifier.size(2.dp))
+                }
+                Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium), modifier = GlanceModifier.defaultWeight())
                     Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 12.sp))
                     Spacer(GlanceModifier.size(8.dp))
@@ -82,6 +87,8 @@ private fun WidgetContent(data: WidgetData) {
 }
 
 private fun GlanceModifier.defaultWeight(): GlanceModifier = this
+
+
 
 private suspend fun loadWidgetData(context: Context): WidgetData {
     val dao = AppDatabase.getInstance(context).renewalDao()

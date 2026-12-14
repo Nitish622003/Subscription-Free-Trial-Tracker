@@ -89,12 +89,12 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                         val report = com.app.myapplication.domain.ShareReport.build(items)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "My subscription spend")
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(com.app.myapplication.R.string.share_report_title))
                             putExtra(Intent.EXTRA_TEXT, report)
                         }
-                        context.startActivity(Intent.createChooser(intent, "Share spend report"))
+                        context.startActivity(Intent.createChooser(intent, context.getString(com.app.myapplication.R.string.share_chooser_title)))
                     }) {
-                        Text("Share", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.share_action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
