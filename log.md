@@ -260,5 +260,14 @@
 - `V14ProductivityTest`: Home query text/status/category filtering + sorting, agenda grouping boundaries, CSV quoting/formula guard/amount/date formatting.
 - **Checkpoint build remains deferred by user instruction.**
 
+---
+
+# Checkpoint build — 2026-07-27 (user-requested, before UI hardening batch)
+
+- **Attempt 1 failed:** `googleid-1.2.1-api.jar` still on compile classpath — Kotlin compiler rejects its 2.4 metadata even with zero code references. **Fix:** removed `implementation(libs.googleid)` from `app/build.gradle.kts` (catalog entry kept + comment); runtime Google credential still provided by `credentials-play-services-auth`. Re-add after Kotlin 2.4 upgrade.
+- **Attempt 2:** compile green; tests 23/24 — `V11BackendTest.backupV2RoundTripAndV1Compat` asserted `"version":2` literally; now asserts `Backup.VERSION` (v3). Behaviour unchanged (v1 payload compat still asserted).
+- **Attempt 3 (final):** `:app:testDebugUnitTest` **24/24 passed** · `assembleDebug` green · `assembleRelease` green (unsigned). Known-green base locked before UI hardening.
+
+
 
 

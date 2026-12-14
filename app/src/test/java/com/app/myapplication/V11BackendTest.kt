@@ -71,7 +71,7 @@ class V11BackendTest {
             recurrence = Recurrence.MONTHLY, clientId = "abc-123", updatedAtEpochMs = 42L
         )
         val json = Backup.exportJson(listOf(item))
-        assertTrue(json.contains("\"version\":2"))
+        assertTrue(json.contains("\"version\":" + Backup.VERSION))
         val back = Backup.importJson(json)
         assertEquals("abc-123", back[0].clientId)
         assertEquals(42L, back[0].updatedAtEpochMs)

@@ -66,7 +66,7 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.3/v1.4 feature batches pushed; checkpoint build intentionally deferred by user)
+## 8b. Build status (updated 2026-07-27 — checkpoint GREEN: 24/24 tests, debug+release; UI hardening batch next)
 
 ### Latest pushed batches (build pending)
 - ✅ **Google Sign-In:** Credential Manager flow behind Firebase + `GOOGLE_WEB_CLIENT_ID`; version-safe implementation avoids googleid 1.2.1 Kotlin-2.4 metadata on Kotlin 2.2.10.
@@ -77,7 +77,7 @@
 - ✅ **CSV export:** spreadsheet-safe export with formula-injection guard.
 - ✅ **Widget:** each upcoming row deep-links to its item detail; repository refreshes on update/delete/active-toggle/import.
 - ✅ **Localisation:** extracted strings expanded with es/pt-BR/hi key parity (English fallbacks until professionally translated).
-- ⏳ **Checkpoint build/tests:** deferred per user (“keep pushing feature… check build later”).
+- ✅ **Checkpoint build (2026-07-27):** googleid removed from compile classpath (Kotlin 2.4 metadata vs compiler 2.2.10; runtime via play-services-auth) → **24/24 unit tests pass, debug+release green (unsigned).** Known-green base locked before UI hardening.
 
 ### v1.2 batch (slices 1–3; slice 4 cloud sync deferred by user)
 
