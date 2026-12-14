@@ -65,9 +65,18 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_label)) }
             Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            CategoryPill(it.category)
         }
-        Text(it.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(18.dp))
+        Text(it.recurrence.localizedLabel(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(it.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        if (it.costMinor > 0) {
+            Text(MoneyUtils.format(it.costMinor, it.currencyCode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(10.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryPill(it.category)
             Spacer(Modifier.size(8.dp))

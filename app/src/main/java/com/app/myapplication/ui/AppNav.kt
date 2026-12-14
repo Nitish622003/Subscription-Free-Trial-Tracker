@@ -66,7 +66,8 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     var showDetailPane by remember { mutableStateOf(false) }
     val windowMetrics = androidx.window.layout.WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(androidx.compose.ui.platform.LocalContext.current)
     val maxDimensionDp = maxOf(windowMetrics.bounds.width(), windowMetrics.bounds.height()) / androidx.compose.ui.platform.LocalDensity.current.run { 160 }
-    val useTwoPane = maxDimensionDp >= 600
+    val minDimensionDp = minOf(windowMetrics.bounds.width(), windowMetrics.bounds.height()) / androidx.compose.ui.platform.LocalDensity.current.run { 160 }
+    val useTwoPane = maxDimensionDp >= 600 && minDimensionDp >= 320
     LaunchedEffect(msg) { if (msg != null) vm.clearMessage() }
     LaunchedEffect(deepLinkItemId) {
         if (deepLinkItemId != null && deepLinkItemId != 0L) {
@@ -130,7 +131,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             }
             if (useTwoPane && showDetailPane && selectedDetailId != null && (route.contains("Home") || route.contains("Detail"))) {
                 androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())
-                Column(Modifier.weight(1.15f)) {
+                Column(Modifier.weight(1.05f).padding(horizontal = 10.dp)) {
                     DetailScreen(vm, selectedDetailId!!, onBack = { showDetailPane = false; selectedDetailId = null }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> selectedDetailId = id })
                 }
             }

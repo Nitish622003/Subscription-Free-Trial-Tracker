@@ -66,9 +66,16 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.7 best-in-class fixes pushed; checkpoint build + rendered QA pending)
+## 8b. Build status (updated 2026-07-27 — v1.8 visual presentation pass pushed; rendered QA + checkpoint build still pending)
 
-### v1.7 best-in-class fixes (latest)
+### v1.8 visual presentation pass (latest, look-only)
+- ✅ **Home hero:** primary spend in tinted 22dp hero surface (displayMedium bold, accent rule, summary inside); empty state as bordered card.
+- ✅ **Cards:** 18dp corners, soft shadow, 50dp tiles, larger type, price stack; urgent ≤2d active cards get error border+pill.
+- ✅ **Rhythm/Detail:** section headers get accent rule; Detail header = eyebrow + large name + primary price, pill in top bar.
+- ✅ **Adaptive/previews:** two-pane requires max≥600dp & min≥320dp, pane padding; `FormFactorPreviews` (Phone/Phone-dark/Foldable/Tablet/Desktop) for card QA.
+- ⏳ **Honest status:** looks materially more presentation-grade in code, but **not device-verified** — run `docs/UI_QA_CHECKLIST.md` previews/device + checkpoint build before claiming world-class.
+
+### Previous batches
 - ✅ **Adaptive:** `androidx.window` wired; ≥600dp uses NavigationRail + two-pane Home(list)↔Detail(pane) with deep-link pane routing; narrow layout unchanged.
 - ✅ **Scanability:** Settings summary + jump chips (scroll offsets), Home “Quick actions” label, Detail “Actions” header.
 - ✅ **Onboarding:** page-1 saved-money story card (localized title/body/chip) under the sample card.

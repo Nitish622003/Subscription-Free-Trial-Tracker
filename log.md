@@ -369,6 +369,35 @@
 - `V17BestInClassTest`: Validation returns stable keys for all major rules; `ValidationMessages.keyFor` maps keys/currency-unknown/null correctly.
 - Gradle **sync** succeeded for `androidx.window` (no compile). Static analysis on changed files: no errors (remaining warnings are pre-existing style items). **Checkpoint build still pending user go-ahead.**
 
+---
+
+# v1.8 visual presentation pass — look/feel only (Home hero, card hierarchy, section rhythm, Detail header, form-factor previews)
+
+> User asked specifically about visual look (“LOOK WISE”) and directed: fix it if not achieved. Honest assessment before this pass: UI was clean/functional but **not yet presentation-grade best-in-class** — Home spend read as flat text, cards were visually uniform regardless of urgency, section headers repeated without rhythm, Detail opened like a settings table, and only light/dark card previews existed. This pass targets look only; no feature/domain changes. **No Gradle build** (user: wait for QA); static analysis only.
+
+## 2026-07-27 — Home hero spend surface
+
+- Primary monthly spend is now a tinted hero card (primaryContainer, 22dp corners, subtle primary border + top accent rule) with displayMedium bold amount and the existing yearly/next-30/active summary inside it. Empty state kept as a bordered surface card so the section still reads as a designed block. Other-currency rows remain below the hero.
+
+## 2026-07-27 — Renewal card hierarchy + urgency language
+
+- Cards: 18dp corners, soft 2dp shadow (ambient/spot tinted to ink at 8% alpha; paused stays flat), larger 50dp monogram tile (16dp corners), titleLarge 2-line title/meta, and a right-aligned price stack (bold primary amount + currency label). Urgent (active, due ≤2d) cards get a 1.5dp error border + error pill — urgency is now visible at scan distance, not only in the pill text.
+
+## 2026-07-27 — Section rhythm + Detail header
+
+- `SectionHeader` now has a small primary accent rule before the uppercase label, giving repeated sections (Monthly spend, Upcoming, agenda groups, stats) a consistent editorial rhythm.
+- Detail: category pill moved to the top bar; header shows recurrence eyebrow + headlineLarge name + primary price line before the details card, so detail reads like a product page instead of a form.
+
+## 2026-07-27 — Adaptive polish + form-factor previews
+
+- Two-pane threshold now requires max≥600dp **and** min≥320dp (avoids awkward panes on narrow landscape phones); detail pane gets horizontal breathing padding and slightly wider weight (1.05f).
+- Added `FormFactorPreviews` multi-preview annotation (Phone / Phone-dark / Foldable / Tablet / Desktop) wired to a `RenewalCardFormFactorPreview` so visual QA can be rendered across form factors without a device. This is preview scaffolding only; it does not replace the device checklist in `docs/UI_QA_CHECKLIST.md`.
+
+## 2026-07-27 — Verification status (honest)
+
+- Static analysis on Components/Home/Detail/AppNav: no errors (only pre-existing style warnings). **No build, no rendered screenshots captured in this environment** — visual result must still be confirmed via previews/device per checklist. Do not market as “world-class verified” from code alone.
+
+
 
 
 

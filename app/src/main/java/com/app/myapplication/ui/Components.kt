@@ -26,11 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,17 +126,20 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
         if (item.costMinor > 0) append(" · ").append(item.currencyCode)
         if (!item.isActive) append(" · ").append(pausedLabel)
     }
+    val urgentBorder = if (item.isActive && days in 0..2) scheme.error else scheme.outlineVariant
+    val urgentWidth = if (item.isActive && days in 0..2) 1.5.dp else 1.dp
+    val cardElevation = if (item.isActive) 2.dp else 0.dp
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+        modifier = Modifier.fillMaxWidth().shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation, pressedElevation = cardElevation),
         colors = CardDefaults.cardColors(containerColor = container)
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(46.dp).background(tileBg, RoundedCornerShape(13.dp)),
+                    Modifier.size(50.dp).background(tileBg, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -144,20 +149,23 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(2.dp))
-                    Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = nameColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(3.dp))
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.size(12.dp))
-                if (item.costMinor > 0) {
-                    Text(MoneyUtils.format(item.costMinor, item.currencyCode), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = nameColor)
-                } else {
-                    Text(stringResource(R.string.free_label), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                Column(horizontalAlignment = Alignment.End) {
+                    if (item.costMinor > 0) {
+                        Text(MoneyUtils.format(item.costMinor, item.currencyCode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (item.isActive) scheme.primary else nameColor, maxLines = 1)
+                        Text(item.currencyCode, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(stringResource(R.string.free_label), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
                     Text(pillText, style = MaterialTheme.typography.labelMedium, color = pillFg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
@@ -181,12 +189,15 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(Locale.getDefault()),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 18.dp, height = 3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp)))
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.9.sp, fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable
@@ -250,6 +261,24 @@ private fun RenewalCardPreviewDark() {
             RenewalCard(previewItem("Music Stream", RenewalCategory.SUBSCRIPTION, Recurrence.MONTHLY, 1199, 2), onClick = {}, onMarkPaid = {})
             RenewalCard(previewItem("Design Trial", RenewalCategory.TRIAL, Recurrence.ONE_TIME, 0, 5), onClick = {}, onMarkPaid = {})
             RenewalCard(previewItem("Home Insurance", RenewalCategory.INSURANCE, Recurrence.YEARLY, 30000, 42), onClick = {}, onMarkPaid = {})
+        }
+    }
+}
+
+@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
+@Preview(name = "Phone dark", device = Devices.PHONE, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(name = "Foldable", device = Devices.FOLDABLE, showBackground = true)
+@Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
+@Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
+annotation class FormFactorPreviews
+
+@FormFactorPreviews
+@Composable
+private fun RenewalCardFormFactorPreview() {
+    MyApplicationTheme {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RenewalCard(previewItem("Music Stream", RenewalCategory.SUBSCRIPTION, Recurrence.MONTHLY, 1199, 2), onClick = {}, onMarkPaid = {})
+            RenewalCard(previewItem("Design Trial", RenewalCategory.TRIAL, Recurrence.ONE_TIME, 0, 5), onClick = {}, onMarkPaid = {})
         }
     }
 }
