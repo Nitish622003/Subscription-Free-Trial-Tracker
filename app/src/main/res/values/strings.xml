@@ -328,4 +328,48 @@
     <string name="recap_action">Year recap</string>
     <string name="recap_chooser_title">Share year recap</string>
     <string name="recap_subject">My Renewals year</string>
+
+    <string name="val_name_required">Name is required</string>
+    <string name="val_name_too_long">Name must be at most %1$d characters</string>
+    <string name="val_name_invalid">Name contains invalid characters</string>
+    <string name="val_notes_too_long">Notes must be at most %1$d characters</string>
+    <string name="val_notes_invalid">Notes contain invalid characters</string>
+    <string name="val_cost_negative">Cost cannot be negative</string>
+    <string name="val_cost_too_large">Cost is too large</string>
+    <string name="val_amount_invalid">Enter a valid amount, e.g. 12.99</string>
+    <string name="val_currency_format">Choose a 3-letter currency code, e.g. USD</string>
+    <string name="val_currency_unknown">Unknown currency code: %1$s</string>
+    <string name="val_lead_range">Reminder must be between %1$d and %2$d days before</string>
+    <string name="val_custom_range">Custom period must be between %1$d and %2$d days</string>
+    <string name="val_email_required">Email is required</string>
+    <string name="val_email_invalid">Enter a valid email address</string>
+    <string name="val_password_short">Password must be at least %1$d characters</string>
+    <string name="val_password_long">Password must be at most %1$d characters</string>
+    <string name="val_password_invalid">Password contains invalid characters</string>
+    <string name="val_password_mismatch">Passwords do not match</string>
+
+    <string name="notif_channel_name">Renewal reminders</string>
+    <string name="notif_channel_desc">Alerts before trials end and subscriptions renew</string>
+    <string name="notif_trial_today">%1$s trial ends today</string>
+    <string name="notif_trial_in_days">%1$s trial ends in %2$d days</string>
+    <string name="notif_renews_today">%1$s renews today</string>
+    <string name="notif_renews_tomorrow">%1$s renews tomorrow</string>
+    <string name="notif_renews_in_days">%1$s renews in %2$d days</string>
+    <string name="notif_overdue">%1$s is overdue</string>
+    <string name="notif_trial_convert">It converts to %1$s on %2$s. Cancel before then if you don\'t want to pay.</string>
+    <string name="notif_upcoming_charge">Upcoming charge: %1$s on %2$s.</string>
+    <string name="notif_date_open">Date: %1$s. Tap to open details.</string>
+    <string name="notif_mark_paid">Mark paid</string>
+    <string name="notif_snooze_1d">Snooze 1 day</string>
+
+    <string name="paywall_save_vs_monthly">You save %1$s vs paying monthly</string>
+    <string name="paywall_trust_line">No ads · Cancel anytime · Secure Google Play payment</string>
+
+    <string name="ob_story_title">You just saved %1$s</string>
+    <string name="ob_story_body">Renewals warned you 2 days before the trial renewed. One tap, problem solved.</string>
+    <string name="ob_story_chip">Trial ending in 2 days</string>
+    <string name="settings_summary_title">At a glance</string>
+    <string name="settings_summary_body">Account, premium, security and backups — everything important is one scroll away.</string>
+    <string name="home_quick_actions">Quick actions</string>
+    <string name="detail_actions">Actions</string>
 </resources>

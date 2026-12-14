@@ -57,9 +57,10 @@ private fun DemoBanner(vm: AppViewModel) {
 
 @Composable
 private fun FieldError(text: String?) {
-    if (text != null) {
+    val localized = localizedValidationMessage(text)
+    if (localized != null) {
         Spacer(Modifier.height(4.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Text(localized, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 

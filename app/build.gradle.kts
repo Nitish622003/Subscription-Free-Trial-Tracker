@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.androidx.window)
     // googleid catalogued but deliberately NOT wired: 1.2.1 ships Kotlin 2.4 metadata
     // which the project's Kotlin 2.2.10 compiler rejects at compile time. The
     // play-services-auth provider supplies the Google credential at runtime;

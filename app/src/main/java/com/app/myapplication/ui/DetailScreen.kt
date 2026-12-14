@@ -115,6 +115,8 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
             Switch(checked = it.isActive, onCheckedChange = { selected -> vm.toggleActive(it.copy(isActive = !selected)) }, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
         }
         Spacer(Modifier.height(12.dp))
+        SectionHeader(stringResource(R.string.detail_actions))
+        Spacer(Modifier.height(8.dp))
         if (it.isActive) {
             Button(onClick = { vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 Text(if (it.category.name == "TRIAL") stringResource(R.string.mark_trial_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)

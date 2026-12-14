@@ -329,6 +329,47 @@
 - `V16InsightsTest`: budget no-budget/under/near/over states and primary-currency maths; forecast recurrence expansion/first event; recap content sanity (yearly/monthly run-rate, forecast, biggest, categories).
 - **Verification:** static analysis on changed Kotlin files reports no errors (only pre-existing style warnings). **No Gradle build/test run** per user instruction; checkpoint remains pending.
 
+---
+
+# v1.7 best-in-class fix batch — adaptive layout, scanability, onboarding story, full validation/notification localisation, paywall anchoring, rendered-QA checklist
+
+> User direction: fix the six gaps called out a turn ago (rendered QA, long-scroll scanability, persuasive onboarding, adaptive layout, verified localisation coverage, paywall conversion). No Gradle build in this batch (sync only for the new Window dependency); static analysis + checklist doc instead.
+
+## 2026-07-27 — Gap 4 (adaptive): two-pane Home↔Detail on ≥600dp, NavigationRail shell
+
+- Dependency: `androidx.window:window:1.5.1` catalogued + wired (`libs.androidx.window`); deliberately avoided the material3 adaptive-navigation-suite artifact to reduce Kotlin-metadata risk (same class of issue as googleid).
+- `AppNav` now computes `useTwoPane` from WindowMetrics max dimension (≥600dp). Wide mode: NavigationRail replaces bottom bar, Home list (left) + Detail (right pane) stay visible together; tapping a card selects detail in-pane instead of pushing a route; deep links open the pane; Detail back clears the pane; Add/Edit/Auth/etc. hide both bottom bar and rail.
+- Narrow mode unchanged (single-pane + bottom bar).
+
+## 2026-07-27 — Gap 2 (scanability): Settings jump chips + summary, Home/Detail action headers
+
+- Settings gets a summary line + quick-jump chip row (Account/Premium/Security/Defaults/Notifications/Backup) backed by `rememberScrollState` + `onGloballyPositioned` section offsets, so the long page is navigable in one tap.
+- Home search/filter area now labelled “Quick actions”; Detail actions grouped under an “Actions” header.
+
+## 2026-07-27 — Gap 3 (onboarding persuasion): saved-money story card
+
+- Page 1 now shows a concrete story card under the sample renewal card: “You just saved $11.99”, warning copy, and an urgent “Trial ending in 2 days” chip — turning explanation into a savings moment. Localized in all four locales.
+
+## 2026-07-27 — Gap 5 (localisation coverage): domain validation keys + notifications localized
+
+- `domain/Validation` now returns stable keys (`val:*`) instead of English sentences; new `ui/ValidationMessages.localizedValidationMessage` maps keys to resources. Wired into Add/Edit field errors + summary and Auth `FieldError` (covers email/password/confirm).
+- `ReminderWorker` title/body/actions and notification channel name/description now use resources with locale-formatted dates. Added val_*/notif_* strings to base + es/pt-BR/hi.
+- Still English by necessity: Firebase/provider auth error strings, currency codes, template/service names, user content. Native-speaker review remains a launch gate (see checklist).
+
+## 2026-07-27 — Gap 6 (paywall conversion): explicit yearly savings anchoring + trust line
+
+- Yearly card now also shows “You save X vs paying monthly” computed from live Billing prices (only when both prices share a currency and savings > 0), alongside the existing monthly-equivalent. Added a trust line (“No ads · Cancel anytime · Secure Google Play payment”) above legal terms. No dark patterns: savings only rendered when mathematically true from Play prices.
+
+## 2026-07-27 — Gap 1 (rendered QA): checklist doc + preview-ready surfaces
+
+- Added `docs/UI_QA_CHECKLIST.md`: preview passes (cards light/dark, Home, Add/Edit IME, onboarding story at 1.3×, paywall with live prices, settings jump chips) and device passes (font scale, adaptive two-pane, localized notifications, TalkBack, dark contrast). This batch does **not** claim device verification — run the checklist (and checkpoint build) before calling the UI launch-certified.
+
+## 2026-07-27 — Tests + verification status
+
+- `V17BestInClassTest`: Validation returns stable keys for all major rules; `ValidationMessages.keyFor` maps keys/currency-unknown/null correctly.
+- Gradle **sync** succeeded for `androidx.window` (no compile). Static analysis on changed files: no errors (remaining warnings are pre-existing style items). **Checkpoint build still pending user go-ahead.**
+
+
 
 
 

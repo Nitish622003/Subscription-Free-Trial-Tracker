@@ -326,4 +326,48 @@
     <string name="recap_action">Resumo anual</string>
     <string name="recap_chooser_title">Compartilhar resumo anual</string>
     <string name="recap_subject">Meu ano no Renewals</string>
+
+    <string name="val_name_required">O nome é obrigatório</string>
+    <string name="val_name_too_long">O nome deve ter no máximo %1$d caracteres</string>
+    <string name="val_name_invalid">O nome contém caracteres inválidos</string>
+    <string name="val_notes_too_long">As notas devem ter no máximo %1$d caracteres</string>
+    <string name="val_notes_invalid">As notas contêm caracteres inválidos</string>
+    <string name="val_cost_negative">O custo não pode ser negativo</string>
+    <string name="val_cost_too_large">O custo é muito alto</string>
+    <string name="val_amount_invalid">Digite um valor válido, ex.: 12.99</string>
+    <string name="val_currency_format">Escolha um código de moeda de 3 letras, ex.: USD</string>
+    <string name="val_currency_unknown">Código de moeda desconhecido: %1$s</string>
+    <string name="val_lead_range">O lembrete deve ser entre %1$d e %2$d dias antes</string>
+    <string name="val_custom_range">O período personalizado deve ser entre %1$d e %2$d dias</string>
+    <string name="val_email_required">O e-mail é obrigatório</string>
+    <string name="val_email_invalid">Digite um e-mail válido</string>
+    <string name="val_password_short">A senha deve ter pelo menos %1$d caracteres</string>
+    <string name="val_password_long">A senha deve ter no máximo %1$d caracteres</string>
+    <string name="val_password_invalid">A senha contém caracteres inválidos</string>
+    <string name="val_password_mismatch">As senhas não coincidem</string>
+
+    <string name="notif_channel_name">Lembretes de renovação</string>
+    <string name="notif_channel_desc">Alertas antes de testes terminarem e assinaturas serem renovadas</string>
+    <string name="notif_trial_today">O teste de %1$s termina hoje</string>
+    <string name="notif_trial_in_days">O teste de %1$s termina em %2$d dias</string>
+    <string name="notif_renews_today">%1$s renova hoje</string>
+    <string name="notif_renews_tomorrow">%1$s renova amanhã</string>
+    <string name="notif_renews_in_days">%1$s renova em %2$d dias</string>
+    <string name="notif_overdue">%1$s está atrasado</string>
+    <string name="notif_trial_convert">Converte para %1$s em %2$s. Cancele antes se não quiser pagar.</string>
+    <string name="notif_upcoming_charge">Cobrança próxima: %1$s em %2$s.</string>
+    <string name="notif_date_open">Data: %1$s. Toque para ver detalhes.</string>
+    <string name="notif_mark_paid">Marcar pago</string>
+    <string name="notif_snooze_1d">Adiar 1 dia</string>
+
+    <string name="paywall_save_vs_monthly">Você economiza %1$s em relação ao mensal</string>
+    <string name="paywall_trust_line">Sem anúncios · Cancele quando quiser · Pagamento seguro no Google Play</string>
+
+    <string name="ob_story_title">Você acabou de economizar %1$s</string>
+    <string name="ob_story_body">O Renewals avisou 2 dias antes de o teste renovar. Um toque e pronto.</string>
+    <string name="ob_story_chip">O teste termina em 2 dias</string>
+    <string name="settings_summary_title">Resumo</string>
+    <string name="settings_summary_body">Conta, Premium, segurança e backups — tudo importante a um toque de distância.</string>
+    <string name="home_quick_actions">Ações rápidas</string>
+    <string name="detail_actions">Ações</string>
 </resources>

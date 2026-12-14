@@ -31,7 +31,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -130,8 +129,12 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 val monthlyMicros = monthlyPrice.priceAmountMicros
                 if (yearlyMicros in 1 until monthlyMicros * 12) stringResource(R.string.paywall_monthly_equiv, com.app.myapplication.domain.MoneyUtils.format((yearlyMicros / 12L).coerceAtLeast(1L) / 10000L, yearlyPrice.priceCurrencyCode)) else null
             } else null
+            val yearlySavings = if (yearlyPrice != null && monthlyPrice != null && yearlyPrice.priceCurrencyCode == monthlyPrice.priceCurrencyCode) {
+                val savedMicros = monthlyPrice.priceAmountMicros * 12L - yearlyPrice.priceAmountMicros
+                if (savedMicros > 0L) stringResource(R.string.paywall_save_vs_monthly, com.app.myapplication.domain.MoneyUtils.format(savedMicros.coerceAtLeast(1L) / 10000L, yearlyPrice.priceCurrencyCode)) else null
+            } else null
             products.sortedBy { it.productId }.forEach { product ->
-                PlanCard(product, busy, yearlyMonthlyEquiv = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlyMonthlyEquiv else null, onBuy = {
+                PlanCard(product, busy, yearlyMonthlyEquiv = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlyMonthlyEquiv else null, yearlySavings = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlySavings else null, onBuy = {
                     if (activity != null) vm.billing.launchPurchase(activity, product)
                     else vm.billing.clearMessage()
                 })
@@ -151,6 +154,8 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.paywall_secure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.paywall_trust_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
         Text(
             stringResource(R.string.paywall_terms),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -160,7 +165,7 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv: String? = null, onBuy: () -> Unit) {
+private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv: String? = null, yearlySavings: String? = null, onBuy: () -> Unit) {
     val offer = product.subscriptionOfferDetails?.firstOrNull()
     val pricing = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()
     val priceText = pricing?.formattedPrice ?: "—"
@@ -189,6 +194,7 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv:
                     }
                     Text(if (period.isBlank()) priceText else "$priceText / $period", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (yearlyMonthlyEquiv != null) Text(yearlyMonthlyEquiv, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (yearlySavings != null) Text(yearlySavings, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
                 Text(priceText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }

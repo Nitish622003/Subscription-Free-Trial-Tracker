@@ -33,17 +33,20 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val days = DateUtils.daysUntil(date)
         val isTrial = catName == RenewalCategory.TRIAL.name
         val costText = if (cost > 0) MoneyUtils.format(cost, currency) else ""
+        val ctx = applicationContext
+        val dateText = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.getDefault()))
         val title = when {
-            isTrial -> "$name trial ${if (days == 0L) "ends today" else "ends in $days days"}"
-            days == 0L -> "$name renews today"
-            days == 1L -> "$name renews tomorrow"
-            days > 0 -> "$name renews in $days days"
-            else -> "$name is overdue"
+            isTrial && days == 0L -> ctx.getString(R.string.notif_trial_today, name)
+            isTrial -> ctx.getString(R.string.notif_trial_in_days, name, days.coerceAtLeast(0L))
+            days == 0L -> ctx.getString(R.string.notif_renews_today, name)
+            days == 1L -> ctx.getString(R.string.notif_renews_tomorrow, name)
+            days > 0 -> ctx.getString(R.string.notif_renews_in_days, name, days)
+            else -> ctx.getString(R.string.notif_overdue, name)
         }
         val body = if (cost > 0) {
-            if (isTrial) "It converts to $costText on ${date}. Cancel before then if you don't want to pay."
-            else "Upcoming charge: $costText on ${date}."
-        } else "Date: $date. Tap to open details."
+            if (isTrial) ctx.getString(R.string.notif_trial_convert, costText, dateText)
+            else ctx.getString(R.string.notif_upcoming_charge, costText, dateText)
+        } else ctx.getString(R.string.notif_date_open, dateText)
 
         ensureChannel(applicationContext)
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
@@ -79,8 +82,8 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openPi)
-            .addAction(0, "Mark paid", markPi)
-            .addAction(0, "Snooze 1 day", snoozePi)
+            .addAction(0, ctx.getString(R.string.notif_mark_paid), markPi)
+            .addAction(0, ctx.getString(R.string.notif_snooze_1d), snoozePi)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -94,8 +97,8 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(CHANNEL_ID, "Renewal reminders", NotificationManager.IMPORTANCE_HIGH)
-            channel.description = "Alerts before trials end and subscriptions renew"
+            val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_HIGH)
+            channel.description = context.getString(R.string.notif_channel_desc)
             nm.createNotificationChannel(channel)
         }
     }

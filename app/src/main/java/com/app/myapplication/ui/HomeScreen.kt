@@ -84,6 +84,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
     if (!onboarded) LaunchedEffect(Unit) { onOnboarding() }
     val shareSubject = stringResource(R.string.share_report_title)
     val shareChooserTitle = stringResource(R.string.share_chooser_title)
+    val quickActionsLabel = stringResource(R.string.home_quick_actions)
     val next = items.filter { it.isActive }.minByOrNull { it.nextRenewalEpochDay }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -143,6 +144,8 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Text(quickActionsLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
                 val sortOptions = listOf(
                     HomeSort.DATE to R.string.home_sort_date,
                     HomeSort.NAME to R.string.home_sort_name,

@@ -40,13 +40,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -116,10 +120,35 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     var notifGranted by remember { mutableStateOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
     var detectionGranted by remember { mutableStateOf(com.app.myapplication.ingest.NotificationAccess.isEnabled(context)) }
     androidx.compose.runtime.LaunchedEffect(Unit) { detectionGranted = com.app.myapplication.ingest.NotificationAccess.isEnabled(context) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp)) {
+    val scrollState = rememberScrollState()
+    val sectionOffsets = remember { mutableStateMapOf<String, Int>() }
+    val density = LocalDensity.current
+    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 20.dp, vertical = 20.dp)) {
         Text(stringResource(com.app.myapplication.R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(com.app.myapplication.R.string.settings_summary_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                stringResource(com.app.myapplication.R.string.account_section) to "account",
+                stringResource(com.app.myapplication.R.string.premium_section) to "premium",
+                stringResource(com.app.myapplication.R.string.security_section) to "security",
+                stringResource(com.app.myapplication.R.string.defaults_section) to "defaults",
+                stringResource(com.app.myapplication.R.string.notifications_section) to "notifications",
+                stringResource(com.app.myapplication.R.string.backup_section) to "backup"
+            ).forEach { (label, key) ->
+                androidx.compose.material3.FilterChip(
+                    selected = false,
+                    onClick = { val y = sectionOffsets[key] ?: 0; scope.launch { scrollState.animateScrollTo(maxOf(0, y)) } },
+                    label = { Text(label) },
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                )
+            }
+        }
         Spacer(Modifier.height(24.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.account_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["account"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.account_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -142,7 +171,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.premium_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["premium"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.premium_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -156,7 +187,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.security_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["security"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.security_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -184,7 +217,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.defaults_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["defaults"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.defaults_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -254,7 +289,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.notifications_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["notifications"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.notifications_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
@@ -307,7 +344,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(com.app.myapplication.R.string.backup_section))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["backup"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.backup_section))
+        }
         Spacer(Modifier.height(10.dp))
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {

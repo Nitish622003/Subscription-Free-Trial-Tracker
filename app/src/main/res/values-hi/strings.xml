@@ -326,4 +326,48 @@
     <string name="recap_action">साल का सारांश</string>
     <string name="recap_chooser_title">साल का सारांश साझा करें</string>
     <string name="recap_subject">Renewals में मेरा साल</string>
+
+    <string name="val_name_required">नाम ज़रूरी है</string>
+    <string name="val_name_too_long">नाम %1$d अक्षरों से ज़्यादा नहीं हो सकता</string>
+    <string name="val_name_invalid">नाम में अमान्य वर्ण हैं</string>
+    <string name="val_notes_too_long">नोट्स %1$d अक्षरों से ज़्यादा नहीं हो सकते</string>
+    <string name="val_notes_invalid">नोट्स में अमान्य वर्ण हैं</string>
+    <string name="val_cost_negative">कीमत ऋणात्मक नहीं हो सकती</string>
+    <string name="val_cost_too_large">कीमत बहुत बड़ी है</string>
+    <string name="val_amount_invalid">मान्य राशि डालें, जैसे 12.99</string>
+    <string name="val_currency_format">3-अक्षर मुद्रा कोड चुनें, जैसे USD</string>
+    <string name="val_currency_unknown">अज्ञात मुद्रा कोड: %1$s</string>
+    <string name="val_lead_range">रिमाइंडर %1$d और %2$d दिन पहले होना चाहिए</string>
+    <string name="val_custom_range">कस्टम अवधि %1$d और %2$d दिनों के बीच होनी चाहिए</string>
+    <string name="val_email_required">ईमेल ज़रूरी है</string>
+    <string name="val_email_invalid">मान्य ईमेल पता डालें</string>
+    <string name="val_password_short">पासवर्ड कम से कम %1$d अक्षरों का होना चाहिए</string>
+    <string name="val_password_long">पासवर्ड %1$d अक्षरों से ज़्यादा नहीं हो सकता</string>
+    <string name="val_password_invalid">पासवर्ड में अमान्य वर्ण हैं</string>
+    <string name="val_password_mismatch">पासवर्ड मेल नहीं खाते</string>
+
+    <string name="notif_channel_name">नवीनीकरण रिमाइंडर</string>
+    <string name="notif_channel_desc">ट्रायल खत्म होने और सदस्यताएँ नवीनीकृत होने से पहले अलर्ट</string>
+    <string name="notif_trial_today">%1$s ट्रायल आज खत्म होता है</string>
+    <string name="notif_trial_in_days">%1$s ट्रायल %2$d दिनों में खत्म होता है</string>
+    <string name="notif_renews_today">%1$s आज नवीनीकृत होता है</string>
+    <string name="notif_renews_tomorrow">%1$s कल नवीनीकृत होता है</string>
+    <string name="notif_renews_in_days">%1$s %2$d दिनों में नवीनीकृत होता है</string>
+    <string name="notif_overdue">%1$s अतिदेय है</string>
+    <string name="notif_trial_convert">यह %2$s को %1$s में बदल जाएगा। भुगतान न चाहें तो पहले रद्द करें।</string>
+    <string name="notif_upcoming_charge">आगामी चार्ज: %2$s को %1$s।</string>
+    <string name="notif_date_open">तारीख: %1$s। विवरण खोलने के लिए टैप करें।</string>
+    <string name="notif_mark_paid">भुगतान किया</string>
+    <string name="notif_snooze_1d">1 दिन स्थगित करें</string>
+
+    <string name="paywall_save_vs_monthly">मासिक भुगतान के मुकाबले आप %1$s बचाते हैं</string>
+    <string name="paywall_trust_line">कोई विज्ञापन नहीं · कभी भी रद्द करें · सुरक्षित Google Play भुगतान</string>
+
+    <string name="ob_story_title">आपने अभी %1$s बचाया</string>
+    <string name="ob_story_body">ट्रायल नवीनीकृत होने से 2 दिन पहले Renewals ने चेतावनी दी। एक टैप, समस्या हल।</string>
+    <string name="ob_story_chip">ट्रायल 2 दिनों में खत्म</string>
+    <string name="settings_summary_title">एक नज़र में</string>
+    <string name="settings_summary_body">खाता, Premium, सुरक्षा और बैकअप — सब महत्वपूर्ण एक स्क्रॉल की दूरी पर।</string>
+    <string name="home_quick_actions">त्वरित कार्रवाइयाँ</string>
+    <string name="detail_actions">कार्रवाइयाँ</string>
 </resources>

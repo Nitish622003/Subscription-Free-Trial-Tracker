@@ -66,9 +66,18 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.6 insights pushed; checkpoint build pending by user instruction)
+## 8b. Build status (updated 2026-07-27 — v1.7 best-in-class fixes pushed; checkpoint build + rendered QA pending)
 
-### v1.6 insights (latest)
+### v1.7 best-in-class fixes (latest)
+- ✅ **Adaptive:** `androidx.window` wired; ≥600dp uses NavigationRail + two-pane Home(list)↔Detail(pane) with deep-link pane routing; narrow layout unchanged.
+- ✅ **Scanability:** Settings summary + jump chips (scroll offsets), Home “Quick actions” label, Detail “Actions” header.
+- ✅ **Onboarding:** page-1 saved-money story card (localized title/body/chip) under the sample card.
+- ✅ **Localisation coverage:** domain `Validation` returns stable `val:*` keys mapped via `ui/ValidationMessages` (Add/Edit + Auth); `ReminderWorker` title/body/actions/channel localized with locale dates.
+- ✅ **Paywall:** yearly savings-vs-monthly line computed from live Play prices (only when true) + trust line above terms.
+- ✅ **Rendered QA:** `docs/UI_QA_CHECKLIST.md` added (previews + device/font-scale/TalkBack/adaptive/notification passes). `V17BestInClassTest` written.
+- ⏳ **Still pending:** Gradle checkpoint build; actually running the checklist on device/preview; native review of es/pt-BR/hi; Firebase error-string mapping if Firebase goes live.
+
+### v1.6 insights
 - ✅ **Monthly budget guardrail:** optional primary-currency budget (`SettingsRepository.monthlyBudgetMinor`, DataStore-capped) with Settings → Defaults editor (save/clear/validation) and Home stats status card (under/near ≥80%/over, remaining/over-by, progress bar). No FX conversion.
 - ✅ **90-day forecast:** pure `BudgetGuardrail.forecast` expands recurring charges in the primary currency; Home card shows total due, charge count, and first upcoming item/date (or empty state).
 - ✅ **Yearly recap share:** `ShareReport.buildYearRecap` (yearly/monthly run-rate, active count, biggest item, 90-day total, top categories) + Stats “Year recap” share button.

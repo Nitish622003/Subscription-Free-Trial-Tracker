@@ -1,7 +1,11 @@
 package com.app.myapplication.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -14,12 +18,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,14 +62,23 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     val route = backStack?.destination?.route ?: ""
     val onboarded by vm.settings.onboardingDone.collectAsState(initial = true)
     val msg by vm.message.collectAsState()
+    var selectedDetailId by remember { mutableStateOf<Long?>(null) }
+    var showDetailPane by remember { mutableStateOf(false) }
+    val windowMetrics = androidx.window.layout.WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(androidx.compose.ui.platform.LocalContext.current)
+    val maxDimensionDp = maxOf(windowMetrics.bounds.width(), windowMetrics.bounds.height()) / androidx.compose.ui.platform.LocalDensity.current.run { 160 }
+    val useTwoPane = maxDimensionDp >= 600
     LaunchedEffect(msg) { if (msg != null) vm.clearMessage() }
     LaunchedEffect(deepLinkItemId) {
-        if (deepLinkItemId != null && deepLinkItemId != 0L) { nav.navigate(DetailRoute(deepLinkItemId)); onDeepLinkConsumed() }
+        if (deepLinkItemId != null && deepLinkItemId != 0L) {
+            if (useTwoPane) { selectedDetailId = deepLinkItemId; showDetailPane = true } else nav.navigate(DetailRoute(deepLinkItemId))
+            onDeepLinkConsumed()
+        }
     }
     val start = if (!onboarded) OnboardingRoute else HomeRoute
+    val hideChrome = route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts") || route.contains("Paywall")
     Scaffold(
         bottomBar = {
-            if (route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts") || route.contains("Paywall")) return@Scaffold
+            if (hideChrome || useTwoPane) return@Scaffold
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
@@ -87,8 +106,17 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             }
         }
     ) { pad ->
-        NavHost(navController = nav, startDestination = start, modifier = Modifier.padding(pad)) {
-            composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { nav.navigate(DetailRoute(it)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
+        Row(Modifier.fillMaxSize().padding(pad)) {
+            if (useTwoPane && !hideChrome) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.width(84.dp)) {
+                    val railColors = NavigationRailItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
+                    NavigationRailItem(selected = route.contains("Home"), onClick = { nav.navigate(HomeRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.home_title)) }, label = { Text(stringResource(R.string.home_title)) }, colors = railColors)
+                    NavigationRailItem(selected = route.contains("Settings"), onClick = { nav.navigate(SettingsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title)) }, label = { Text(stringResource(R.string.settings_title)) }, colors = railColors)
+                }
+                androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())
+            }
+            NavHost(navController = nav, startDestination = start, modifier = Modifier.weight(1f)) {
+            composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
             composable<SettingsRoute> { SettingsScreen(vm, onSignIn = { nav.navigate(SignInRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }, onOpenPaywall = { nav.navigate(PaywallRoute) }) }
             composable<SignInRoute> { SignInScreen(vm, onSignUp = { nav.navigate(SignUpRoute) }, onForgot = { nav.navigate(ForgotRoute) }, onDone = { nav.popBackStack() }) }
             composable<SignUpRoute> { SignUpScreen(vm, onBackToSignIn = { nav.popBackStack() }, onDone = { nav.popBackStack(SignInRoute, inclusive = true) }) }
@@ -97,8 +125,15 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             composable<PaywallRoute> { PaywallScreen(vm, onBack = { nav.popBackStack() }) }
             composable<OnboardingRoute> { OnboardingScreen(vm) { nav.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } } } }
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
-            composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }
+            composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { if (useTwoPane) { showDetailPane = false; selectedDetailId = null } else nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }
             composable<EditRoute> { entry -> val a = entry.toRoute<EditRoute>(); val items by vm.items.collectAsState(); val ex = items.firstOrNull { it.id == a.id }; if (ex != null) AddEditScreen(vm, existing = ex, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) else Text(stringResource(R.string.loading_label)) }
+            }
+            if (useTwoPane && showDetailPane && selectedDetailId != null && (route.contains("Home") || route.contains("Detail"))) {
+                androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())
+                Column(Modifier.weight(1.15f)) {
+                    DetailScreen(vm, selectedDetailId!!, onBack = { showDetailPane = false; selectedDetailId = null }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> selectedDetailId = id })
+                }
+            }
         }
     }
 }

@@ -94,6 +94,9 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
     val receiptFailedMsg = stringResource(R.string.receipt_failed_msg)
     val checkFieldsMsg = stringResource(R.string.check_fields_error)
     val invalidCostMsg = stringResource(R.string.invalid_cost_error)
+    val nameErrorText = localizedValidationMessage(nameError)
+    val costErrorText = localizedValidationMessage(costError)
+    val customErrorText = localizedValidationMessage(customError)
     val backDesc = stringResource(R.string.back_label)
     val pickDateDesc = stringResource(R.string.pick_date_desc)
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: android.net.Uri? ->
@@ -139,7 +142,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
         val currencyErr = v.validateCurrencyCode(currency)
         val cost = MoneyUtils.parseToMinor(costText.ifBlank { "0" })
         when {
-            nameError != null || costError != null || customError != null || currencyErr != null -> error = (nameError ?: costError ?: customError ?: currencyErr) ?: checkFieldsMsg
+            nameError != null || costError != null || customError != null || currencyErr != null -> error = localizedValidationMessage(nameError ?: costError ?: customError ?: currencyErr) ?: checkFieldsMsg
             cost == null -> { costError = invalidCostMsg; error = invalidCostMsg }
             else -> {
                 val item = RenewalItem(id = existing?.id ?: 0, name = v.cleanName(name), category = category, costMinor = cost, currencyCode = v.cleanCurrencyCode(currency), startEpochDay = existing?.startEpochDay ?: LocalDate.now().toEpochDay(), nextRenewalEpochDay = pickedDate.toEpochDay(), recurrence = recurrence, customDays = customParsed, reminderLeadDays = lead.roundToInt().coerceIn(0, 30), isActive = existing?.isActive ?: true, notes = v.cleanNotes(notes), templateKey = templateKey)
@@ -214,7 +217,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                 SectionHeader(stringResource(R.string.service_label))
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(name, { name = it.take(com.app.myapplication.domain.Validation.MAX_NAME_LEN); nameError = null }, label = { Text(stringResource(R.string.name_label)) }, placeholder = { Text(stringResource(R.string.name_hint)) }, isError = nameError != null, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = fieldShape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = androidx.compose.ui.text.input.ImeAction.Next), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
-                if (nameError != null) { Spacer(Modifier.height(4.dp)); Text(nameError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (nameError != null) { Spacer(Modifier.height(4.dp)); Text(nameErrorText ?: nameError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(22.dp))
                 SectionHeader(stringResource(R.string.category_label))
                 Spacer(Modifier.height(10.dp))
@@ -234,7 +237,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                 if (recurrence == Recurrence.CUSTOM_DAYS) {
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(customDaysText, { customDaysText = it.filter { ch -> ch.isDigit() }.take(4); customError = null }, label = { Text(stringResource(R.string.every_n_days_label)) }, isError = customError != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Next), modifier = Modifier.fillMaxWidth(), shape = fieldShape, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary))
-                    if (customError != null) { Spacer(Modifier.height(4.dp)); Text(customError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    if (customError != null) { Spacer(Modifier.height(4.dp)); Text(customErrorText ?: customError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
@@ -242,7 +245,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                     CurrencyDropdown(currency, Modifier.weight(0.85f)) { currency = it }
                 }
                 Text(stringResource(R.string.cost_free_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                if (costError != null) { Spacer(Modifier.height(4.dp)); Text(costError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (costError != null) { Spacer(Modifier.height(4.dp)); Text(costErrorText ?: costError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(22.dp))
                 SectionHeader(stringResource(R.string.date_section_label))
                 Spacer(Modifier.height(10.dp))
