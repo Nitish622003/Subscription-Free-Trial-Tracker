@@ -372,4 +372,13 @@
     <string name="settings_summary_body">Account, premium, security and backups — everything important is one scroll away.</string>
     <string name="home_quick_actions">Quick actions</string>
     <string name="detail_actions">Actions</string>
+
+    <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
+    <string name="a11y_budget_progress">Budget %1$d percent used</string>
+    <string name="a11y_chart_summary">Yearly spending chart. %1$s per year.</string>
+    <string name="a11y_detail_loading">Loading details</string>
+    <string name="a11y_paywall_monthly_selected">Monthly plan selected</string>
+    <string name="a11y_paywall_yearly_selected">Yearly plan selected</string>
+    <string name="a11y_active_switch">Active reminders</string>
+    <string name="free_limit_reached">Free limit reached.</string>
 </resources>

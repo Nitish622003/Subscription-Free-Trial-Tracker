@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,9 +84,9 @@ private fun AuthPasswordField(label: String, value: String, onChange: (String) -
 
 @Composable
 fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, onDone: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
     val emailErr = if (submitted) Validation.validateEmail(email) else null
@@ -134,10 +135,10 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
 
 @Composable
 fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var confirm by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
     val emailErr = if (submitted) Validation.validateEmail(email) else null
@@ -181,8 +182,8 @@ fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Uni
 
 @Composable
 fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
     var showDialog by remember { mutableStateOf(false) }

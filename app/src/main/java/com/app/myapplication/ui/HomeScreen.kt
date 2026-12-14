@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
@@ -42,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +71,15 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
     val items by vm.items.collectAsState()
     val totals by vm.totals.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
-    var queryText by remember { mutableStateOf("") }
-    var statusFilter by remember { mutableStateOf(HomeStatusFilter.ALL) }
-    var categoryFilter by remember { mutableStateOf<RenewalCategory?>(null) }
-    var sort by remember { mutableStateOf(HomeSort.DATE) }
-    var agendaMode by remember { mutableStateOf(false) }
+    var queryText by rememberSaveable { mutableStateOf("") }
+    var statusName by rememberSaveable { mutableStateOf(HomeStatusFilter.ALL.name) }
+    val statusFilter = runCatching { HomeStatusFilter.valueOf(statusName) }.getOrDefault(HomeStatusFilter.ALL)
+    var categoryName by rememberSaveable { mutableStateOf("") }
+    val categoryFilter = categoryName.takeIf { it.isNotEmpty() }?.let { runCatching { RenewalCategory.valueOf(it) }.getOrNull() }
+    var sortName by rememberSaveable { mutableStateOf(HomeSort.DATE.name) }
+    val sort = runCatching { HomeSort.valueOf(sortName) }.getOrDefault(HomeSort.DATE)
+    var agendaMode by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     val homeQuery = HomeQuery(text = queryText, status = statusFilter, categories = categoryFilter?.let { setOf(it) } ?: emptySet(), sort = sort)
     val filteredItems = HomeAgenda.apply(items, homeQuery)
     val agendaGroups = if (agendaMode) HomeAgenda.group(filteredItems) else emptyList()
@@ -90,7 +97,8 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
     val quickActionsLabel = stringResource(R.string.home_quick_actions)
     val next = items.filter { it.isActive }.minByOrNull { it.nextRenewalEpochDay }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
     ) {
@@ -141,7 +149,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     listOf(HomeStatusFilter.ALL to R.string.filter_all, HomeStatusFilter.ACTIVE to R.string.filter_active, HomeStatusFilter.PAUSED to R.string.filter_paused).forEach { (value, labelRes) ->
                         androidx.compose.material3.FilterChip(
-                            selected = statusFilter == value, onClick = { statusFilter = value }, label = { Text(stringResource(labelRes)) },
+                            selected = statusFilter == value, onClick = { statusName = value.name }, label = { Text(stringResource(labelRes)) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         )
                     }
@@ -159,7 +167,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                     sortOptions.forEach { (value, labelRes) ->
                         androidx.compose.material3.FilterChip(
                             selected = sort == value,
-                            onClick = { sort = value; if (value != HomeSort.DATE) agendaMode = false },
+                            onClick = { sortName = value.name; if (value != HomeSort.DATE) agendaMode = false },
                             label = { Text(stringResource(labelRes)) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         )
@@ -176,14 +184,14 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.FilterChip(
                         selected = categoryFilter == null,
-                        onClick = { categoryFilter = null },
+                        onClick = { categoryName = "" },
                         label = { Text(stringResource(R.string.home_all_categories)) },
                         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                     )
                     RenewalCategory.entries.forEach { cat ->
                         androidx.compose.material3.FilterChip(
                             selected = categoryFilter == cat,
-                            onClick = { categoryFilter = if (categoryFilter == cat) null else cat },
+                            onClick = { categoryName = if (categoryFilter == cat) "" else cat.name },
                             label = { Text(cat.localizedLabel()) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         )

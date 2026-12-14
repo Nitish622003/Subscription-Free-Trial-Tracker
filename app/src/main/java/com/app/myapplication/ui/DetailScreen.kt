@@ -1,7 +1,9 @@
 package com.app.myapplication.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +38,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,20 +55,29 @@ import com.app.myapplication.domain.MoneyUtils
 fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Long) -> Unit, onOpenDuplicate: ((Long) -> Unit)? = null) {
     val itemFlow = remember(itemId) { vm.repo.itemById(itemId) }
     val item by itemFlow.collectAsState(initial = null)
+    val detailLoadingDesc = stringResource(R.string.a11y_detail_loading)
+    val activeSwitchDesc = stringResource(R.string.a11y_active_switch)
     if (item == null) {
-        Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().padding(20.dp).semantics { contentDescription = detailLoadingDesc }, horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(80.dp))
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(16.dp))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back_label)) }
+            // Skeleton-style placeholders while the item loads (avoids a bare spinner flash).
+            repeat(3) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxWidth().height(56.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onBack, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.back_label)) }
         }
         return
     }
     val it = item!!
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable(itemId) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     var priceSummary by androidx.compose.runtime.remember(itemId) { androidx.compose.runtime.mutableStateOf<com.app.myapplication.domain.PriceChange.Summary?>(null) }
     androidx.compose.runtime.LaunchedEffect(itemId) { priceSummary = runCatching { vm.loadPriceSummary(itemId) }.getOrNull() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_label)) }
             Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -121,19 +137,19 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
                 Text(stringResource(R.string.active_switch_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(if (it.isActive) stringResource(R.string.reminders_on_body) else stringResource(R.string.paused_no_reminders_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = it.isActive, onCheckedChange = { selected -> vm.toggleActive(it.copy(isActive = !selected)) }, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
+            Switch(checked = it.isActive, onCheckedChange = { selected -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleActive(it.copy(isActive = !selected)) }, modifier = Modifier.semantics { contentDescription = activeSwitchDesc }, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
         }
         Spacer(Modifier.height(12.dp))
         SectionHeader(stringResource(R.string.detail_actions))
         Spacer(Modifier.height(8.dp))
         if (it.isActive) {
-            Button(onClick = { vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+            Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 Text(if (it.category.name == "TRIAL") stringResource(R.string.mark_trial_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { vm.snooze(it, 1) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_1d), style = MaterialTheme.typography.labelLarge) }
-                androidx.compose.material3.FilledTonalButton(onClick = { vm.snooze(it, 3) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_3d), style = MaterialTheme.typography.labelLarge) }
+                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 1) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_1d), style = MaterialTheme.typography.labelLarge) }
+                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 3) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_3d), style = MaterialTheme.typography.labelLarge) }
             }
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.snooze_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

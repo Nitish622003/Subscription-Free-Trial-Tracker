@@ -370,4 +370,13 @@
     <string name="settings_summary_body">खाता, Premium, सुरक्षा और बैकअप — सब महत्वपूर्ण एक स्क्रॉल की दूरी पर।</string>
     <string name="home_quick_actions">त्वरित कार्रवाइयाँ</string>
     <string name="detail_actions">कार्रवाइयाँ</string>
+
+    <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
+    <string name="a11y_budget_progress">बजट %1$d प्रतिशत इस्तेमाल</string>
+    <string name="a11y_chart_summary">वार्षिक खर्च चार्ट। %1$s प्रति वर्ष।</string>
+    <string name="a11y_detail_loading">विवरण लोड हो रहा है</string>
+    <string name="a11y_paywall_monthly_selected">मासिक प्लान चुना गया</string>
+    <string name="a11y_paywall_yearly_selected">वार्षिक प्लान चुना गया</string>
+    <string name="a11y_active_switch">सक्रिय रिमाइंडर</string>
+    <string name="free_limit_reached">मुफ़्त सीमा पूरी।</string>
 </resources>

@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,8 +63,8 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     val route = backStack?.destination?.route ?: ""
     val onboarded by vm.settings.onboardingDone.collectAsState(initial = true)
     val msg by vm.message.collectAsState()
-    var selectedDetailId by remember { mutableStateOf<Long?>(null) }
-    var showDetailPane by remember { mutableStateOf(false) }
+    var selectedDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showDetailPane by rememberSaveable { mutableStateOf(false) }
     val windowMetrics = androidx.window.layout.WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(androidx.compose.ui.platform.LocalContext.current)
     val maxDimensionDp = maxOf(windowMetrics.bounds.width(), windowMetrics.bounds.height()) / androidx.compose.ui.platform.LocalDensity.current.run { 160 }
     val minDimensionDp = minOf(windowMetrics.bounds.width(), windowMetrics.bounds.height()) / androidx.compose.ui.platform.LocalDensity.current.run { 160 }
@@ -108,6 +109,8 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
         }
     ) { pad ->
         Row(Modifier.fillMaxSize().padding(pad)) {
+            @Suppress("UNUSED_EXPRESSION")
+            { /* two-pane state is saveable so rotation/fold keeps the selected detail */ }
             if (useTwoPane && !hideChrome) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.width(84.dp)) {
                     val railColors = NavigationRailItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)

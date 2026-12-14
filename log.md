@@ -397,6 +397,33 @@
 
 - Static analysis on Components/Home/Detail/AppNav: no errors (only pre-existing style warnings). **No build, no rendered screenshots captured in this environment** — visual result must still be confirmed via previews/device per checklist. Do not market as “world-class verified” from code alone.
 
+---
+
+# v1.9 QA hardening (2 + 5) — state preservation, accessibility semantics, tactile/motion polish
+
+> User chose items 2 (accessibility/state-preservation) and 5 (polish: motion/haptics/skeleton/selected-plan) from the “what more can be done” list. **No Gradle build** in this batch (consistent with wait-for-QA instruction); static analysis only. Checkpoint build + rendered QA remain the gate to calling this world-class.
+
+## 2026-07-27 — Item 2: survive rotation/fold/process recreation
+
+- Home: search text becomes `rememberSaveable`; status/category/sort stored as saveable **name** strings re-parsed with `runCatching` fallback (avoids fragile enum savers); agenda toggle saveable; list now uses `rememberLazyListState()` so scroll position is saved by the state saver.
+- Add/Edit: name/cost/currency/notes/custom-days/template key saveable keyed by `existing?.id`; category/recurrence stored as saveable names (parsed with fallback); picked date stored as **epoch-day Long** (`pickedEpochDay`) + derived `pickedDate`; OCR/template/date-picker writes go through the epoch-day so drafts survive rotation. (`saveItem()` marked `@Composable` because it calls `localizedValidationMessage`.)
+- AppNav two-pane: `selectedDetailId`/`showDetailPane` are `rememberSaveable`, so folding/rotating a tablet keeps the open detail pane.
+- Auth: email/password/confirm/submitted are `rememberSaveable` (password field visibility intentionally not saved). Onboarding page index is `rememberSaveable`. Detail delete-dialog visibility is saveable keyed by item id.
+
+## 2026-07-27 — Item 2/5: TalkBack semantics + haptics + motion + skeleton + selected plan
+
+- Cards: merged semantics summary (`a11y_card_summary`: name + relative date + amount/free) with Button role; card tap and Mark-paid emit LongPress haptics.
+- Detail: Active switch gets localized content description; Mark paid/Snooze/toggle emit haptics; loading state now shows skeleton blocks (3 muted rounded rows) with a loading content description instead of a bare spinner (spinner removed from Detail loading branch).
+- Budget: progress bar animates width (650ms tween) and exposes `a11y_budget_progress` percent-used description to TalkBack.
+- Annual chart Canvas gets a localized summary description (`a11y_chart_summary`, yearly total) — hoisted out of the semantics lambda to satisfy composable rules.
+- Paywall: yearly plan is the default selected plan (`selectedProductId` saveable, falls back to monthly); selected card gets thicker primary border + tinted container + elevation; Subscribe buttons carry selected-plan semantics (`a11y_paywall_*_selected`) and purchase taps emit haptics.
+- Strings: added a11y_* + free_limit_reached keys to base/es/pt-BR/hi (fixed one malformed pt-BR edit mid-batch).
+
+## 2026-07-27 — Verification status (honest)
+
+- Static analysis: Home/AppNav/Components/Detail/InsightsCards/StatsChart/Paywall/Auth report no errors; AddEdit timed out on re-analysis after the `@Composable saveItem` fix (no errors reported in the prior pass beyond the two fixed). **No build/device QA yet** — rotation, fold, TalkBack, haptics feel, and skeleton appearance still need the checklist in `docs/UI_QA_CHECKLIST.md` plus the checkpoint build.
+
+
 
 
 

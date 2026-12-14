@@ -27,6 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -129,9 +135,11 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val urgentBorder = if (item.isActive && days in 0..2) scheme.error else scheme.outlineVariant
     val urgentWidth = if (item.isActive && days in 0..2) 1.5.dp else 1.dp
     val cardElevation = if (item.isActive) 2.dp else 0.dp
+    val haptics = LocalHapticFeedback.current
+    val cardDescription = stringResource(R.string.a11y_card_summary, item.name, localizedRelativeLabel(days), if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else stringResource(R.string.free_label))
     Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)),
+        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
+        modifier = Modifier.fillMaxWidth().shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)).semantics { contentDescription = cardDescription; role = Role.Button },
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation, pressedElevation = cardElevation),
         colors = CardDefaults.cardColors(containerColor = container)
@@ -175,7 +183,7 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
                 if (onMarkPaid != null && item.isActive) {
                     Spacer(Modifier.size(10.dp))
                     FilledTonalButton(
-                        onClick = onMarkPaid,
+                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMarkPaid() },
                         modifier = Modifier.height(48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                     ) {

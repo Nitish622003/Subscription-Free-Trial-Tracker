@@ -370,4 +370,13 @@
     <string name="settings_summary_body">Conta, Premium, segurança e backups — tudo importante a um toque de distância.</string>
     <string name="home_quick_actions">Ações rápidas</string>
     <string name="detail_actions">Ações</string>
+
+    <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
+    <string name="a11y_budget_progress">Orçamento %1$d por cento usado</string>
+    <string name="a11y_chart_summary">Gráfico de gastos anuais. %1$s por ano.</string>
+    <string name="a11y_detail_loading">Carregando detalhes</string>
+    <string name="a11y_paywall_monthly_selected">Plano mensal selecionado</string>
+    <string name="a11y_paywall_yearly_selected">Plano anual selecionado</string>
+    <string name="a11y_active_switch">Lembretes ativos</string>
+    <string name="free_limit_reached">Limite grátis atingido.</string>
 </resources>

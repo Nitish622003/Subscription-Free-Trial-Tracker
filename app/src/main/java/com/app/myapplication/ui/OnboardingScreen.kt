@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,7 +42,7 @@ import java.time.LocalDate
 
 @Composable
 fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
-    var page by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val pages = listOf(
         Triple(stringResource(R.string.ob1_title), stringResource(R.string.ob1_body), stringResource(R.string.ob_bullet_1)),

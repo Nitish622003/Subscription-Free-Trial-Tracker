@@ -31,6 +31,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +58,10 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val activeCount = vm.items.collectAsState().value.count { it.isActive }
+    var selectedProductId by rememberSaveable { mutableStateOf<String?>(null) }
+    val monthlySelectedDesc = stringResource(R.string.a11y_paywall_monthly_selected)
+    val yearlySelectedDesc = stringResource(R.string.a11y_paywall_yearly_selected)
+    val haptics = LocalHapticFeedback.current
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)
@@ -133,8 +145,12 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
                 val savedMicros = monthlyPrice.priceAmountMicros * 12L - yearlyPrice.priceAmountMicros
                 if (savedMicros > 0L) stringResource(R.string.paywall_save_vs_monthly, com.app.myapplication.domain.MoneyUtils.format(savedMicros.coerceAtLeast(1L) / 10000L, yearlyPrice.priceCurrencyCode)) else null
             } else null
+            val defaultProductId = yearly?.productId ?: monthly?.productId
+            if (selectedProductId == null) selectedProductId = defaultProductId
             products.sortedBy { it.productId }.forEach { product ->
-                PlanCard(product, busy, yearlyMonthlyEquiv = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlyMonthlyEquiv else null, yearlySavings = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlySavings else null, onBuy = {
+                PlanCard(product, busy, selected = product.productId == selectedProductId, yearlyMonthlyEquiv = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlyMonthlyEquiv else null, yearlySavings = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlySavings else null, onBuy = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    selectedProductId = product.productId
                     if (activity != null) vm.billing.launchPurchase(activity, product)
                     else vm.billing.clearMessage()
                 })
@@ -165,20 +181,25 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv: String? = null, yearlySavings: String? = null, onBuy: () -> Unit) {
+private fun PlanCard(product: ProductDetails, busy: Boolean, selected: Boolean = false, yearlyMonthlyEquiv: String? = null, yearlySavings: String? = null, onBuy: () -> Unit) {
     val offer = product.subscriptionOfferDetails?.firstOrNull()
     val pricing = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()
     val priceText = pricing?.formattedPrice ?: "—"
     val period = pricing?.billingPeriod ?: ""
+    val monthlySelectedDesc = stringResource(R.string.a11y_paywall_monthly_selected)
+    val yearlySelectedDesc = stringResource(R.string.a11y_paywall_yearly_selected)
     val title = when (product.productId) {
         com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY -> androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_yearly)
         else -> androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_monthly)
     }
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val borderWidth = if (selected) 2.dp else 1.dp
+    val containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
     Card(
-        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
+        Modifier.fillMaxWidth().border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 0.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +220,7 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, yearlyMonthlyEquiv:
                 Text(priceText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onBuy, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+            Button(onClick = onBuy, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = if (product.productId == com.app.myapplication.premium.BillingManager.PRODUCT_YEARLY) yearlySelectedDesc else monthlySelectedDesc }, shape = RoundedCornerShape(14.dp)) {
                 if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                 else Text(androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.paywall_subscribe), style = MaterialTheme.typography.labelLarge)
             }

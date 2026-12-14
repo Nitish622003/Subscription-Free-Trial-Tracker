@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,11 +45,13 @@ fun AnnualChart(vm: AppViewModel) {
         MaterialTheme.colorScheme.outline
     )
 
+    val chartDescription = stringResource(R.string.a11y_chart_summary, MoneyUtils.format(report.yearlyTotalMinor, currency))
+
     Column(Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.stats_yearly_by_category))
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Canvas(Modifier.size(118.dp)) {
+            Canvas(Modifier.size(118.dp).semantics { contentDescription = chartDescription }) {
                 var start = -90f
                 val total = report.yearlyTotalMinor.toFloat()
                 val strokeWidth = 26.dp.toPx()

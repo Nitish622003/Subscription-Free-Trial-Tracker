@@ -47,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,17 +72,20 @@ import kotlinx.coroutines.launch
 fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, onBack: () -> Unit) {
     val defaultCurrency by vm.settings.currencyCode.collectAsState(initial = MoneyUtils.defaultCurrencyCode())
     val defaultLead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var category by remember { mutableStateOf(existing?.category ?: RenewalCategory.SUBSCRIPTION) }
-    var recurrence by remember { mutableStateOf(existing?.recurrence ?: Recurrence.MONTHLY) }
-    var costText by remember { mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "") }
-    var currency by remember(existing?.currencyCode, defaultCurrency) { mutableStateOf(existing?.currencyCode ?: defaultCurrency) }
-    var pickedDate by remember { mutableStateOf(existing?.nextRenewalDate ?: LocalDate.now().plusDays(7)) }
-    var dateText by remember { mutableStateOf(pickedDate.toString()) }
-    var lead by remember(existing?.reminderLeadDays, defaultLead) { mutableStateOf((existing?.reminderLeadDays ?: defaultLead).toFloat()) }
-    var customDaysText by remember { mutableStateOf(existing?.customDays?.toString() ?: "30") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
-    var templateKey by remember { mutableStateOf(existing?.templateKey) }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var categoryName by rememberSaveable(existing?.id) { mutableStateOf((existing?.category ?: RenewalCategory.SUBSCRIPTION).name) }
+    var category = runCatching { RenewalCategory.valueOf(categoryName) }.getOrDefault(RenewalCategory.SUBSCRIPTION)
+    var recurrenceName by rememberSaveable(existing?.id) { mutableStateOf((existing?.recurrence ?: Recurrence.MONTHLY).name) }
+    var recurrence = runCatching { Recurrence.valueOf(recurrenceName) }.getOrDefault(Recurrence.MONTHLY)
+    var costText by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "") }
+    var currency by rememberSaveable(existing?.id, defaultCurrency) { mutableStateOf(existing?.currencyCode ?: defaultCurrency) }
+    var pickedEpochDay by rememberSaveable(existing?.id) { mutableStateOf((existing?.nextRenewalDate ?: LocalDate.now().plusDays(7)).toEpochDay()) }
+    var pickedDate by remember(existing?.id, pickedEpochDay) { mutableStateOf(LocalDate.ofEpochDay(pickedEpochDay)) }
+    var dateText by rememberSaveable(existing?.id) { mutableStateOf(pickedDate.toString()) }
+    var lead by rememberSaveable(existing?.id, defaultLead) { mutableStateOf((existing?.reminderLeadDays ?: defaultLead).toFloat()) }
+    var customDaysText by rememberSaveable(existing?.id) { mutableStateOf(existing?.customDays?.toString() ?: "30") }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes ?: "") }
+    var templateKey by rememberSaveable(existing?.id) { mutableStateOf(existing?.templateKey) }
     var error by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<String?>(null) }
     var costError by remember { mutableStateOf<String?>(null) }
@@ -115,7 +119,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                         ocr.name?.let { if (it.isNotBlank()) name = it.take(com.app.myapplication.domain.Validation.MAX_NAME_LEN) }
                         ocr.costMinor?.let { costText = MoneyUtils.minorToText(it) }
                         ocr.currencyCode?.let { if (it.isNotBlank()) currency = it }
-                        ocr.dateEpochDay?.let { pickedDate = LocalDate.ofEpochDay(it); dateText = pickedDate.toString() }
+                        ocr.dateEpochDay?.let { pickedEpochDay = it; dateText = LocalDate.ofEpochDay(it).toString() }
                         showTemplates = false
                         error = receiptReviewMsg
                     },
@@ -127,12 +131,13 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
     var query by remember { mutableStateOf("") }
     val showPicker = remember { mutableStateOf(false) }
     fun applyTemplate(t: Template) {
-        name = t.name; category = t.category; recurrence = t.recurrence; templateKey = t.key
+        name = t.name; categoryName = t.category.name; recurrenceName = t.recurrence.name; templateKey = t.key
         if (t.typicalCostMinor != null) costText = MoneyUtils.minorToText(t.typicalCostMinor)
-        if (t.trialDays != null) { pickedDate = LocalDate.now().plusDays(t.trialDays.toLong()); dateText = pickedDate.toString() }
-        if (t.category == RenewalCategory.TRIAL) recurrence = Recurrence.ONE_TIME
+        if (t.trialDays != null) { pickedEpochDay = LocalDate.now().plusDays(t.trialDays.toLong()).toEpochDay(); dateText = LocalDate.ofEpochDay(pickedEpochDay).toString() }
+        if (t.category == RenewalCategory.TRIAL) recurrenceName = Recurrence.ONE_TIME.name
     }
     val fieldShape = RoundedCornerShape(14.dp)
+    @Composable
     fun saveItem() {
         val v = com.app.myapplication.domain.Validation
         nameError = v.validateName(name)
@@ -223,7 +228,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RenewalCategory.entries.forEach { c ->
-                        FilterChip(selected = category == c, onClick = { category = c; if (c == RenewalCategory.TRIAL) recurrence = Recurrence.ONE_TIME }, label = { Text(c.localizedLabel()) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                        FilterChip(selected = category == c, onClick = { categoryName = c.name; if (c == RenewalCategory.TRIAL) recurrenceName = Recurrence.ONE_TIME.name }, label = { Text(c.localizedLabel()) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -231,7 +236,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Recurrence.entries.forEach { r ->
-                        FilterChip(selected = recurrence == r, onClick = { recurrence = r }, label = { Text(r.localizedLabel()) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                        FilterChip(selected = recurrence == r, onClick = { recurrenceName = r.name }, label = { Text(r.localizedLabel()) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
                     }
                 }
                 if (recurrence == Recurrence.CUSTOM_DAYS) {
@@ -283,7 +288,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
         }
     }
     if (showPicker.value) {
-        DatePickerDialog(initial = pickedDate, onDismiss = { showPicker.value = false }, onPick = { pickedDate = it; dateText = it.toString(); showPicker.value = false })
+        DatePickerDialog(initial = pickedDate, onDismiss = { showPicker.value = false }, onPick = { pickedEpochDay = it.toEpochDay(); dateText = it.toString(); showPicker.value = false })
     }
 }
 

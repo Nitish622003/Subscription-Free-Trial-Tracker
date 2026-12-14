@@ -17,8 +17,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +87,7 @@ fun BudgetForecastCard(vm: AppViewModel) {
                     }
                     Text(statusText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = statusColor)
                     Spacer(Modifier.height(8.dp))
-                    BoxProgress(percent = budget.percentUsed, urgent = budget.status == BudgetStatus.OVER)
+                    BoxProgress(percent = budget.percentUsed, urgent = budget.status == BudgetStatus.OVER, description = stringResource(R.string.a11y_budget_progress, budget.percentUsed))
                     Spacer(Modifier.height(8.dp))
                     if (budget.status == BudgetStatus.OVER) {
                         Text(stringResource(R.string.budget_status_over_plain, MoneyUtils.format(budget.overByMinor, budget.currencyCode)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -123,10 +128,12 @@ fun BudgetForecastCard(vm: AppViewModel) {
 }
 
 @Composable
-private fun BoxProgress(percent: Int, urgent: Boolean) {
-    val fraction = (percent.coerceIn(0, 100).toFloat() / 100f)
+private fun BoxProgress(percent: Int, urgent: Boolean, description: String = "") {
+    val targetFraction = (percent.coerceIn(0, 100).toFloat() / 100f)
+    val fraction by animateFloatAsState(targetValue = targetFraction, animationSpec = tween(durationMillis = 650), label = "budgetProgress")
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics { contentDescription = description }
     ) {
         if (fraction > 0f) {
             androidx.compose.foundation.layout.Box(
