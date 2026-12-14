@@ -47,7 +47,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.app.myapplication.domain.DateUtils
+import com.app.myapplication.domain.HomeAgenda
+import com.app.myapplication.domain.HomeQuery
+import com.app.myapplication.domain.HomeSort
+import com.app.myapplication.domain.HomeStatusFilter
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.premium.FreePremiumManager
 
 @Composable
@@ -55,14 +60,15 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
     val items by vm.items.collectAsState()
     val totals by vm.totals.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
-    val filteredItems = items.filter { item ->
-        val q = query.trim()
-        val matchesQuery = q.isEmpty() || item.name.contains(q, ignoreCase = true) || item.category.label.contains(q, ignoreCase = true)
-        val matchesFilter = when (filter) { "Active" -> item.isActive; "Paused" -> !item.isActive; else -> true }
-        matchesQuery && matchesFilter
-    }
+    var queryText by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(HomeStatusFilter.ALL) }
+    var categoryFilter by remember { mutableStateOf<RenewalCategory?>(null) }
+    var sort by remember { mutableStateOf(HomeSort.DATE) }
+    var agendaMode by remember { mutableStateOf(false) }
+    val homeQuery = HomeQuery(text = queryText, status = statusFilter, categories = categoryFilter?.let { setOf(it) } ?: emptySet(), sort = sort)
+    val filteredItems = HomeAgenda.apply(items, homeQuery)
+    val agendaGroups = if (agendaMode) HomeAgenda.group(filteredItems) else emptyList()
+    val showAgenda = agendaMode && sort == HomeSort.DATE
     val onboarded by vm.settings.onboardingDone.collectAsState(initial = true)
     val context = LocalContext.current
     var notifGranted by remember { mutableStateOf(true) }
@@ -114,7 +120,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
             if (items.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
-                    query, { query = it },
+                    queryText, { queryText = it },
                     placeholder = { Text("Search subscriptions") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
@@ -122,9 +128,50 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    listOf("All", "Active", "Paused").forEach { f ->
+                    listOf(HomeStatusFilter.ALL to "All", HomeStatusFilter.ACTIVE to "Active", HomeStatusFilter.PAUSED to "Paused").forEach { (value, label) ->
                         androidx.compose.material3.FilterChip(
-                            selected = filter == f, onClick = { filter = f }, label = { Text(f) },
+                            selected = statusFilter == value, onClick = { statusFilter = value }, label = { Text(label) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                val sortOptions = listOf(
+                    HomeSort.DATE to "Date",
+                    HomeSort.NAME to "Name",
+                    HomeSort.COST_HIGH_TO_LOW to "Cost ↓",
+                    HomeSort.COST_LOW_TO_HIGH to "Cost ↑"
+                )
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    sortOptions.forEach { (value, label) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = sort == value,
+                            onClick = { sort = value; if (value != HomeSort.DATE) agendaMode = false },
+                            label = { Text(label) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                        )
+                    }
+                    androidx.compose.material3.FilterChip(
+                        selected = agendaMode,
+                        enabled = sort == HomeSort.DATE,
+                        onClick = { agendaMode = !agendaMode },
+                        label = { Text("Agenda") },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(
+                        selected = categoryFilter == null,
+                        onClick = { categoryFilter = null },
+                        label = { Text("All categories") },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                    )
+                    RenewalCategory.entries.forEach { cat ->
+                        androidx.compose.material3.FilterChip(
+                            selected = categoryFilter == cat,
+                            onClick = { categoryFilter = if (categoryFilter == cat) null else cat },
+                            label = { Text(cat.label) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         )
                     }
@@ -191,13 +238,28 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
             item { EmptyState("No reminders yet", "Add your first subscription or free trial and we will warn you before you are charged.", "Add your first item", onAdd) }
         } else if (filteredItems.isEmpty()) {
             item { Text("No matching items.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else if (showAgenda) {
+            agendaGroups.forEach { group ->
+                item(key = "agenda-${group.section.name}") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeader(group.section.title)
+                        Spacer(Modifier.size(8.dp))
+                        Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(group.items.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                        }
+                    }
+                }
+                items(group.items, key = { it.id }) { item ->
+                    RenewalCard(item, onClick = { onOpen(item.id) }, onMarkPaid = { vm.markPaid(item) })
+                }
+            }
         } else {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionHeader("Upcoming")
                     Spacer(Modifier.size(8.dp))
                     Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Text(items.count { it.isActive }.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                        Text(filteredItems.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
             }

@@ -43,7 +43,7 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 
 @Composable
-fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Long) -> Unit) {
+fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Long) -> Unit, onOpenDuplicate: ((Long) -> Unit)? = null) {
     val itemFlow = remember(itemId) { vm.repo.itemById(itemId) }
     val item by itemFlow.collectAsState(initial = null)
     if (item == null) {
@@ -127,6 +127,12 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
             Spacer(Modifier.height(10.dp))
         }
         OutlinedButton(onClick = { onEdit(it.id) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) { Text("Edit", style = MaterialTheme.typography.labelLarge) }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = { vm.duplicate(it, onOpenDuplicate) },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("Duplicate item", style = MaterialTheme.typography.labelLarge) }
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Delete", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)

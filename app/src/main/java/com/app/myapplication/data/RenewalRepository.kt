@@ -2,6 +2,7 @@ package com.app.myapplication.data
 
 import android.content.Context
 import com.app.myapplication.domain.DateUtils
+import com.app.myapplication.domain.Validation
 import com.app.myapplication.notifications.ReminderScheduler
 import com.app.myapplication.widget.updateAllWidgets
 import kotlinx.coroutines.flow.Flow
@@ -54,12 +55,14 @@ class RenewalRepository(
         dao.update(stampedItem)
         recordPriceIfChanged(before, stampedItem)
         ReminderScheduler.schedule(appContext, stampedItem)
+        updateAllWidgets(appContext)
     }
-    suspend fun delete(item: RenewalItem) { dao.delete(item); priceHistoryDao.deleteForItem(item.id); ReminderScheduler.cancel(appContext, item.id) }
-    suspend fun deleteById(id: Long) { dao.deleteById(id); priceHistoryDao.deleteForItem(id); ReminderScheduler.cancel(appContext, id) }
+    suspend fun delete(item: RenewalItem) { dao.delete(item); priceHistoryDao.deleteForItem(item.id); ReminderScheduler.cancel(appContext, item.id); updateAllWidgets(appContext) }
+    suspend fun deleteById(id: Long) { dao.deleteById(id); priceHistoryDao.deleteForItem(id); ReminderScheduler.cancel(appContext, id); updateAllWidgets(appContext) }
     suspend fun setActive(item: RenewalItem, active: Boolean) {
         val updated = if (active) item.copy(isActive = true, nextRenewalEpochDay = DateUtils.rollForward(item.nextRenewalDate, item.recurrence, item.customDays).toEpochDay()) else item.copy(isActive = false)
         dao.update(updated); if (active) ReminderScheduler.schedule(appContext, updated) else ReminderScheduler.cancel(appContext, item.id)
+        updateAllWidgets(appContext)
     }
     suspend fun markPaid(item: RenewalItem) {
         val advanced = DateUtils.advance(item.nextRenewalDate, item.recurrence, item.customDays)
@@ -67,7 +70,14 @@ class RenewalRepository(
         dao.update(updated); if (updated.isActive) ReminderScheduler.schedule(appContext, updated) else ReminderScheduler.cancel(appContext, item.id)
         updateAllWidgets(appContext)
     }
-    suspend fun importAll(items: List<RenewalItem>) { items.forEach { add(it.copy(id = 0)) } }
+    suspend fun importAll(items: List<RenewalItem>) { items.forEach { add(it.copy(id = 0, clientId = "", updatedAtEpochMs = 0L)) }; updateAllWidgets(appContext) }
+    suspend fun duplicate(item: RenewalItem): Long {
+        val sourceName = Validation.cleanName(item.name).ifBlank { "Subscription" }
+        val suffix = " copy"
+        val copiedName = if (sourceName.length + suffix.length <= Validation.MAX_NAME_LEN) sourceName + suffix else (sourceName.take(Validation.MAX_NAME_LEN - suffix.length) + suffix)
+        val copy = item.copy(id = 0, name = copiedName, clientId = "", updatedAtEpochMs = 0L)
+        return add(copy)
+    }
     suspend fun exportAll(): List<RenewalItem> = dao.getAllOnce()
     suspend fun rescheduleAll() { ReminderScheduler.rescheduleAll(appContext, dao.getActive()) }
     fun observePendingDrafts(): Flow<List<DetectedDraft>> = draftDao.observePending()

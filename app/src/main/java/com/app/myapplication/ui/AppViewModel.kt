@@ -12,6 +12,7 @@ import com.app.myapplication.data.DetectedDraft
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.RenewalRepository
 import com.app.myapplication.data.SettingsRepository
+import com.app.myapplication.domain.CsvExport
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.PriceChange
 import com.app.myapplication.domain.Recurrence
@@ -53,6 +54,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun save(item: RenewalItem) { viewModelScope.launch { repo.add(item); message.value = "Added ${item.name}" } }
     fun update(item: RenewalItem) { viewModelScope.launch { repo.update(item); message.value = "Saved" } }
     fun delete(item: RenewalItem) { viewModelScope.launch { repo.delete(item); message.value = "Deleted ${item.name}" } }
+    fun duplicate(item: RenewalItem, onAdded: ((Long) -> Unit)? = null) {
+        viewModelScope.launch {
+            if (!canAdd()) { message.value = "Free limit reached"; return@launch }
+            val id = repo.duplicate(item)
+            message.value = "Duplicated ${item.name}"
+            onAdded?.invoke(id)
+        }
+    }
     fun markPaid(item: RenewalItem) { viewModelScope.launch { repo.markPaid(item) } }
     fun toggleActive(item: RenewalItem) { viewModelScope.launch { repo.setActive(item, !item.isActive) } }
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
@@ -70,6 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     suspend fun exportJson(): String = Backup.exportJson(repo.exportAll())
+    suspend fun exportCsv(): String = CsvExport.export(repo.exportAll())
     fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
 
     val isPremium: StateFlow<Boolean> = billing.isPremium

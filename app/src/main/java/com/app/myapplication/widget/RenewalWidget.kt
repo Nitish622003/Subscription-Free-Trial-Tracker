@@ -38,7 +38,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class WidgetRow(val name: String, val amountText: String, val whenText: String, val urgent: Boolean)
+data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean)
 data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>)
 
 private val WidgetDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
@@ -57,7 +57,8 @@ private fun WidgetContent(data: WidgetData) {
     val muted = cp(Color(0xFF5F6B63))
     val green = cp(Color(0xFF17614A))
     val red = cp(Color(0xFFB3271E))
-    val openApp = actionStartActivity(Intent(androidx.compose.ui.platform.LocalContext.current, MainActivity::class.java))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
     Column(
         modifier = GlanceModifier.fillMaxSize().background(cp(Color(0xFFFAF8F4))).padding(14.dp).clickable(openApp),
         verticalAlignment = Alignment.Top
@@ -75,7 +76,11 @@ private fun WidgetContent(data: WidgetData) {
                     androidx.glance.layout.Box(GlanceModifier.fillMaxWidth().height(1.dp).background(cp(Color(0xFFE6E1D6))), content = {})
                     Spacer(GlanceModifier.size(2.dp))
                 }
-                Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    GlanceModifier.fillMaxWidth().padding(vertical = 5.dp)
+                        .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra("item_id", row.id))),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium), modifier = GlanceModifier.defaultWeight())
                     Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 12.sp))
                     Spacer(GlanceModifier.size(8.dp))
@@ -103,6 +108,7 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
         val date = java.time.LocalDate.ofEpochDay(item.nextRenewalEpochDay)
         val days = DateUtils.daysUntil(date, LocalDate.now())
         WidgetRow(
+            id = item.id,
             name = item.name,
             amountText = if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else "Free",
             whenText = DateUtils.relativeLabel(days) + " · " + date.format(fmt),

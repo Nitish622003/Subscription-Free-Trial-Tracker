@@ -55,6 +55,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}) {
     val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
     val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
+    val themeMode by vm.settings.themeMode.collectAsState(initial = com.app.myapplication.data.SettingsRepository.THEME_SYSTEM)
     val items by vm.items.collectAsState()
     val authUser by vm.authUser.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
@@ -74,6 +75,15 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                 context.contentResolver.openOutputStream(uri)?.use { out -> out.write(json.toByteArray()) }
                 status = "Backup exported (${items.size} items)"
             }.onFailure { status = "Export failed: ${it.message}" }
+        }
+    }
+    val createCsvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val csv = vm.exportCsv()
+                context.contentResolver.openOutputStream(uri)?.use { out -> out.write(csv.toByteArray()) }
+                status = "CSV exported (${items.size} items)"
+            }.onFailure { status = "CSV export failed: ${it.message}" }
         }
     }
     val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -160,6 +170,25 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
         Spacer(Modifier.height(28.dp))
         SectionHeader("Defaults")
         Spacer(Modifier.height(10.dp))
+        Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text("System follows your Android theme. Light and dark lock Renewals to that appearance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            listOf(
+                com.app.myapplication.data.SettingsRepository.THEME_SYSTEM to "System",
+                com.app.myapplication.data.SettingsRepository.THEME_LIGHT to "Light",
+                com.app.myapplication.data.SettingsRepository.THEME_DARK to "Dark"
+            ).forEach { (value, label) ->
+                androidx.compose.material3.FilterChip(
+                    selected = themeMode == value,
+                    onClick = { scope.launch { vm.settings.setThemeMode(value) } },
+                    label = { Text(label) },
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         Text("Default currency", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text("Used for new items. Existing items keep their own currency.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -235,6 +264,8 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             Spacer(Modifier.size(10.dp))
             OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) }) { Text("Import backup") }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { createCsvDoc.launch("renewals.csv") }) { Text("Export CSV") }
         if (status.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(status, style = MaterialTheme.typography.bodyMedium) }
         val msg by vm.message.collectAsState()
         if (msg != null) Text(msg ?: "", style = MaterialTheme.typography.bodyMedium)

@@ -95,7 +95,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             composable<PaywallRoute> { PaywallScreen(vm, onBack = { nav.popBackStack() }) }
             composable<OnboardingRoute> { OnboardingScreen(vm) { nav.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } } } }
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
-            composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(EditRoute(it)) }) }
+            composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }
             composable<EditRoute> { entry -> val a = entry.toRoute<EditRoute>(); val items by vm.items.collectAsState(); val ex = items.firstOrNull { it.id == a.id }; if (ex != null) AddEditScreen(vm, existing = ex, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) else Text("Loading…") }
         }
     }

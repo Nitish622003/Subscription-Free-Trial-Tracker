@@ -78,4 +78,16 @@
     <string name="password_label">Password</string>
     <string name="show_label">Show</string>
     <string name="hide_label">Hide</string>
+    <string name="home_agenda">Agenda</string>
+    <string name="home_sort_date">Date</string>
+    <string name="home_sort_name">Name</string>
+    <string name="home_sort_cost_high">Cost high to low</string>
+    <string name="home_sort_cost_low">Cost low to high</string>
+    <string name="home_all_categories">All categories</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_settings_body">System follows your Android theme. Light and dark lock Renewals to that appearance.</string>
+    <string name="csv_export_action">Export CSV</string>
+    <string name="duplicate_action">Duplicate item</string>
 </resources>

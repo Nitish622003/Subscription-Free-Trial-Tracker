@@ -18,6 +18,7 @@ import androidx.fragment.app.FragmentActivity
 import com.app.myapplication.notifications.ReminderWorker
 import com.app.myapplication.ui.LockScreen
 import com.app.myapplication.ui.RenewalApp
+import com.app.myapplication.data.SettingsRepository as AppSettings
 import com.app.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.flow.first
 
@@ -31,9 +32,17 @@ class MainActivity : FragmentActivity() {
         ReminderWorker.ensureChannel(this)
         deepLinkItemId = intent?.getLongExtra("item_id", 0L) ?: 0L
         setContent {
-            MyApplicationTheme {
+            val appSettings = remember { AppSettings(applicationContext) }
+            val storedThemeMode by appSettings.themeMode.collectAsState(initial = AppSettings.THEME_SYSTEM)
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val dark = when (storedThemeMode) {
+                AppSettings.THEME_LIGHT -> false
+                AppSettings.THEME_DARK -> true
+                else -> systemDark
+            }
+            MyApplicationTheme(darkTheme = dark) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val settings = remember { com.app.myapplication.data.SettingsRepository(applicationContext) }
+                    val settings = appSettings
                     val lockEnabled by settings.appLockEnabled.collectAsState(initial = false)
                     val pinHash by settings.pinHash.collectAsState(initial = "")
                     var unlocked by remember { mutableStateOf(false) }

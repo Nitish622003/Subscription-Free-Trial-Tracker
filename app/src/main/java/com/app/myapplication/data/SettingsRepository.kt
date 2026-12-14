@@ -27,6 +27,7 @@ class SettingsRepository(private val context: Context) {
     val appLockEnabled: Flow<Boolean> = store.data.map { it[KEY_APP_LOCK] ?: false }
     val pinHash: Flow<String> = store.data.map { it[KEY_PIN_HASH] ?: "" }
     val premiumCached: Flow<Boolean> = store.data.map { it[KEY_PREMIUM_CACHED] ?: false }
+    val themeMode: Flow<String> = store.data.map { it[KEY_THEME_MODE] ?: THEME_SYSTEM }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
@@ -39,6 +40,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
     suspend fun setPremiumCached(premium: Boolean) { store.edit { it[KEY_PREMIUM_CACHED] = premium } }
+    suspend fun setThemeMode(mode: String) { store.edit { it[KEY_THEME_MODE] = mode.takeIf { m -> m in THEME_MODES } ?: THEME_SYSTEM } }
     suspend fun setSignedInEmail(email: String?) {
         store.edit { prefs -> if (email.isNullOrBlank()) prefs.remove(KEY_SIGNED_IN_EMAIL) else prefs[KEY_SIGNED_IN_EMAIL] = email }
     }
@@ -52,5 +54,10 @@ class SettingsRepository(private val context: Context) {
         private val KEY_APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         private val KEY_PIN_HASH = stringPreferencesKey("pin_hash")
         private val KEY_PREMIUM_CACHED = booleanPreferencesKey("premium_cached")
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
+        val THEME_MODES = setOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK)
     }
 }

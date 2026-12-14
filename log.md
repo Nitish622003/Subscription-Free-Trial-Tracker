@@ -226,4 +226,39 @@
 - `V13NextBatchTest`: backup v3 dedupe/report/export stamp + legacy compat; `GoogleSignIn.looksLikeJwt` shape checks. (Bundle extraction test needs Robolectric — not added; add dep only with user approval.)
 - **Checkpoint build pending user go-ahead** (previous failure was googleid metadata; fix above is static-analysis clean).
 
+---
+
+# v1.4 productivity batch — agenda/filters, duplicate, theme mode, CSV, widget deep links
+
+> User direction (2026-07-27): “keep pushing feature for now then we will check the build thing later.” No Gradle build/test run for this batch; static IDE diagnostics only.
+
+## 2026-07-27 — Home agenda, filters, and sorting
+
+- Added pure `domain/HomeAgenda` + `HomeQuery` (text/status/category/sort, injectable `today`). Agenda groups: Overdue, Today, Next 7 days, Next 30 days, Later, Paused. Flat list retains date/name/cost ordering; agenda mode is date-only by design.
+- Home now exposes status chips, sort chips, Agenda toggle, and a single-select category chip row; result count reflects filtered items.
+
+## 2026-07-27 — Duplicate item
+
+- Repository `duplicate()` creates a fresh row/identity (`id=0`, new clientId/timestamp via `add()`), bounds the copied name to `Validation.MAX_NAME_LEN`, schedules reminders, refreshes widgets, and records initial price history. ViewModel enforces the same premium/free gate as `canAdd()` and can navigate to the new detail.
+
+## 2026-07-27 — Manual theme mode
+
+- Settings key `theme_mode` (`system`/`light`/`dark`) persisted in DataStore with allowlist sanitisation. `MainActivity` resolves stored mode before applying `MyApplicationTheme`; Settings → Defaults → Appearance uses the same design-system chips.
+
+## 2026-07-27 — CSV export + import identity hygiene
+
+- Added pure `domain/CsvExport` (RFC-style quoting, plain decimal amounts, formula-prefix guard for `= @ + -`, CRLF rows) and Settings → Backup → Export CSV via SAF `CreateDocument("text/csv")`.
+- Backup import now strips imported clientId/timestamp before `add()` stamps fresh sync identity, preventing duplicate clientIds across devices/imports.
+
+## 2026-07-27 — Widget polish and refresh coverage
+
+- Widget rows now carry item ids and each row deep-links to `MainActivity?item_id=…`; header remains the app-level tap target.
+- Repository refreshes widgets after update, delete, active-toggle, and bulk import in addition to existing add/mark-paid/snooze refreshes.
+
+## 2026-07-27 — Tests written (not run)
+
+- `V14ProductivityTest`: Home query text/status/category filtering + sorting, agenda grouping boundaries, CSV quoting/formula guard/amount/date formatting.
+- **Checkpoint build remains deferred by user instruction.**
+
+
 

@@ -66,7 +66,20 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.2 batch code complete: foundation + billing + engagement; on-device QA pending)
+## 8b. Build status (updated 2026-07-27 — v1.3/v1.4 feature batches pushed; checkpoint build intentionally deferred by user)
+
+### Latest pushed batches (build pending)
+- ✅ **Google Sign-In:** Credential Manager flow behind Firebase + `GOOGLE_WEB_CLIENT_ID`; version-safe implementation avoids googleid 1.2.1 Kotlin-2.4 metadata on Kotlin 2.2.10.
+- ✅ **Annual chart:** pure `AnnualReport` + Canvas donut in Home stats.
+- ✅ **Backup v3:** detailed import result/skipped count, duplicate dedupe, export timestamps; v1/v2 compatibility.
+- ✅ **Home productivity:** text/status/category filters, date/name/cost sorting, date-window agenda groups, duplicate item action.
+- ✅ **Appearance:** persistent System/Light/Dark theme preference.
+- ✅ **CSV export:** spreadsheet-safe export with formula-injection guard.
+- ✅ **Widget:** each upcoming row deep-links to its item detail; repository refreshes on update/delete/active-toggle/import.
+- ✅ **Localisation:** extracted strings expanded with es/pt-BR/hi key parity (English fallbacks until professionally translated).
+- ⏳ **Checkpoint build/tests:** deferred per user (“keep pushing feature… check build later”).
+
+### v1.2 batch (slices 1–3; slice 4 cloud sync deferred by user)
 
 ### v1.2 batch (slices 1–3; slice 4 cloud sync deferred by user)
 - ✅ **Foundation:** production `applicationId com.nitish.renewals`, versionCode 2 / 1.1.0, conditional release signing via root `key.properties` (create keystore with keytool → `assembleRelease` signs automatically), new deep-green adaptive launcher icon (+ monochrome themed layer).
