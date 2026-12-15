@@ -484,6 +484,25 @@
 - `V18ForecastTest`: window scaling (30<365 totals/counts), largest charge, heaviest month, first charge, 366-day clamp, empty-window nulls/zeros.
 - **Verification:** static analysis clean on BudgetGuardrail/InsightsBillingScreens/AppNav/Settings/new test. **No build** — user is device-verifying `a0db842` meanwhile; run checkpoint after their QA notes arrive.
 
+---
+
+# Font change — Plus Jakarta Sans bundled (no more platform default)
+
+User feedback: the generic default font looked like template output. Switched the whole app typography to Plus Jakarta Sans (OFL, Google Fonts), bundled locally so it renders identically on every device and works offline.
+
+## What changed
+
+- Downloaded variable font files into `res/font/plusjakarta_variable.ttf` and `res/font/plusjakarta_italic_variable.ttf` (about 226 KB each). First download attempt was aborted by the network; the retry with curl succeeded.
+- Added `res/font/plus_jakarta_sans.xml` mapping weights 400/500/600/700/800 for normal and italic styles to those files.
+- `ui/theme/Type.kt`: replaced `FontFamily.Default` with `AppFontFamily` built from the bundled files (weights Normal, Medium, SemiBold, Bold, ExtraBold for both styles). All text styles now use it, so the change applies app-wide including the widget (Glance uses the app theme fonts where available).
+
+## Notes
+
+- Plus Jakarta Sans has a warm, modern grotesque feel that suits the deep green wallet aesthetic better than Roboto, and it supports Latin, Vietnamese and Cyrillic. Devanagari (Hindi) will fall back to the system font for those glyphs, which is acceptable and common.
+- **No build run yet.** The next checkpoint build will confirm the font resources compile (R.font entries) and lint is clean. User to verify the new look on phone.
+- Writing style note for future replies: avoid em dashes between words.
+
+
 
 
 

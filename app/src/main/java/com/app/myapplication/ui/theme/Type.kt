@@ -3,8 +3,25 @@ package com.app.myapplication.ui.theme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.app.myapplication.R
+
+val AppFontFamily: FontFamily by lazy {
+    FontFamily(
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_variable, weight = FontWeight.Normal, style = FontStyle.Normal),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_variable, weight = FontWeight.Medium, style = FontStyle.Normal),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_variable, weight = FontWeight.SemiBold, style = FontStyle.Normal),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_variable, weight = FontWeight.Bold, style = FontStyle.Normal),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_variable, weight = FontWeight.ExtraBold, style = FontStyle.Normal),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_italic_variable, weight = FontWeight.Normal, style = FontStyle.Italic),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_italic_variable, weight = FontWeight.Medium, style = FontStyle.Italic),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_italic_variable, weight = FontWeight.SemiBold, style = FontStyle.Italic),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_italic_variable, weight = FontWeight.Bold, style = FontStyle.Italic),
+        androidx.compose.ui.text.font.Font(resId = R.font.plusjakarta_italic_variable, weight = FontWeight.ExtraBold, style = FontStyle.Italic)
+    )
+}
 
 private fun textStyle(
     size: Int,
@@ -12,7 +29,7 @@ private fun textStyle(
     weight: FontWeight = FontWeight.Normal,
     letterSpacing: Float = 0f
 ) = TextStyle(
-    fontFamily = FontFamily.Default,
+    fontFamily = AppFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
