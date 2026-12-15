@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}) {
+fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: () -> Unit = {}, onOpenPaywall: () -> Unit = {}, onOpenBilling: () -> Unit = {}) {
     val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
     val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsState(initial = 0L)
     val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
@@ -180,10 +180,9 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                 Text(if (isPremium) stringResource(com.app.myapplication.R.string.premium_settings_active) else stringResource(com.app.myapplication.R.string.premium_settings_free), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (isPremium) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
                 Text(if (isPremium) stringResource(com.app.myapplication.R.string.premium_settings_active_body) else stringResource(com.app.myapplication.R.string.premium_settings_free_body, com.app.myapplication.premium.FreePremiumManager.FREE_ITEM_LIMIT), style = MaterialTheme.typography.bodySmall, color = if (isPremium) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!isPremium) {
-                    Spacer(Modifier.height(12.dp))
-                    FilledTonalButton(onClick = onOpenPaywall, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.premium_settings_cta), style = MaterialTheme.typography.labelLarge) }
-                }
+                Spacer(Modifier.height(12.dp))
+                if (!isPremium) FilledTonalButton(onClick = onOpenBilling, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.billing_open_plans), style = MaterialTheme.typography.labelLarge) }
+                else OutlinedButton(onClick = onOpenBilling, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(com.app.myapplication.R.string.billing_section), style = MaterialTheme.typography.labelLarge) }
             }
         }
         Spacer(Modifier.height(28.dp))

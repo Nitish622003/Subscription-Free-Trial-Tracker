@@ -381,4 +381,24 @@
     <string name="a11y_paywall_yearly_selected">Yearly plan selected</string>
     <string name="a11y_active_switch">Active reminders</string>
     <string name="free_limit_reached">Free limit reached.</string>
+
+    <string name="insights_title">Insights</string>
+    <string name="insights_route">Insights</string>
+    <string name="billing_section">Billing</string>
+    <string name="billing_premium_active">Premium active</string>
+    <string name="billing_premium_inactive">Premium inactive</string>
+    <string name="billing_restore">Restore purchase</string>
+    <string name="billing_open_plans">See Premium plans</string>
+    <string name="billing_status_unknown">Subscription status will appear after Google Play connects.</string>
+    <string name="forecast_next_30">Next 30 days</string>
+    <string name="forecast_next_90">Next 90 days</string>
+    <string name="forecast_next_180">Next 180 days</string>
+    <string name="forecast_next_365">Next 12 months</string>
+    <string name="forecast_due">%1$s due</string>
+    <string name="forecast_charges">%1$d charges</string>
+    <string name="forecast_empty_window">Nothing due in this window.</string>
+    <string name="forecast_first_charge">First: %1$s · %2$s</string>
+    <string name="forecast_largest">Largest: %1$s · %2$s</string>
+    <string name="forecast_heaviest_month">Heaviest month: %1$s · %2$s</string>
+    <string name="forecast_no_charges">No paid charges forecast.</string>
 </resources>

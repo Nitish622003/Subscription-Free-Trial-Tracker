@@ -379,4 +379,24 @@
     <string name="a11y_paywall_yearly_selected">Plano anual selecionado</string>
     <string name="a11y_active_switch">Lembretes ativos</string>
     <string name="free_limit_reached">Limite grátis atingido.</string>
+
+    <string name="insights_title">Insights</string>
+    <string name="insights_route">Insights</string>
+    <string name="billing_section">Assinatura</string>
+    <string name="billing_premium_active">Premium ativo</string>
+    <string name="billing_premium_inactive">Premium inativo</string>
+    <string name="billing_restore">Restaurar compra</string>
+    <string name="billing_open_plans">Ver planos Premium</string>
+    <string name="billing_status_unknown">O status da assinatura aparecerá quando o Google Play conectar.</string>
+    <string name="forecast_next_30">Próximos 30 dias</string>
+    <string name="forecast_next_90">Próximos 90 dias</string>
+    <string name="forecast_next_180">Próximos 180 dias</string>
+    <string name="forecast_next_365">Próximos 12 meses</string>
+    <string name="forecast_due">%1$s a pagar</string>
+    <string name="forecast_charges">%1$d cobranças</string>
+    <string name="forecast_empty_window">Nada a pagar neste período.</string>
+    <string name="forecast_first_charge">Primeiro: %1$s · %2$s</string>
+    <string name="forecast_largest">Maior: %1$s · %2$s</string>
+    <string name="forecast_heaviest_month">Mês mais pesado: %1$s · %2$s</string>
+    <string name="forecast_no_charges">Nenhuma cobrança paga prevista.</string>
 </resources>

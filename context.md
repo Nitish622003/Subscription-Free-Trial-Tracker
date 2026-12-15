@@ -66,9 +66,15 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.10 motion pass pushed; last green checkpoint a0db842 (28/28, lint clean); rendered/device QA still pending)
+## 8b. Build status (updated 2026-07-27 — v1.11 feature integration pushed; last green checkpoint a0db842 (28/28, lint clean); user device-verifying meanwhile)
 
-### v1.10 motion pass (latest)
+### v1.11 feature integration (latest)
+- ✅ **Insights tab:** new top-level destination with 30/90/180/365-day forecast windows (saveable), hero due-total + first/largest/heaviest-month highlights, reusing StatsSection below.
+- ✅ **Forecast engine:** `Forecast` gains largest-charge + heaviest-month (defaults keep old callers valid); covered by `V18ForecastTest` (written, not run).
+- ✅ **Billing destination:** premium status card + Restore + plans entry + trust line; Settings Premium CTA routes here first.
+- ✅ **Localisation:** insights/billing/forecast-window strings in base+es/pt-BR/hi. Static analysis clean; **no build** (user verifying prior build on phone). Next: checkpoint for v1.10+v1.11.
+
+### v1.10 motion pass
 - ✅ **Route transitions:** NavHost wrapped in subtle slide+fade `AnimatedContent` (220/160ms); two-pane detail logic unchanged.
 - ✅ **Onboarding:** per-page vertical slide+fade for sample/story cards.
 - ✅ **Charts:** annual donut sweep-in (750ms) + category bars animate (600ms), one-shot settle only.

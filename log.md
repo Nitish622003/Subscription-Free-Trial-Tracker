@@ -457,6 +457,34 @@
 
 - Static analysis: no errors on the four changed files. **No compile/build run** — run the next checkpoint (`testDebugUnitTest lintDebug assembleDebug assembleRelease`) before release, plus the rendered checklist (transition smoothness, chart sweep at 1.3× font, onboarding overflow).
 
+---
+
+# v1.11 feature integration — Insights destination + multi-window forecast + Billing destination
+
+> User: “Next feature integration + till then i will do the app verification in my phone”. Scope: turn the embedded Home stats into reachable product surfaces and deepen forecast usefulness. **No Gradle build** this batch (user is verifying the last green build on-device); static analysis only. Next checkpoint must confirm v1.10+v1.11 compile/lint/tests.
+
+## 2026-07-27 — Forecast engine deepened (`BudgetGuardrail.Forecast`)
+
+- Added backward-compatible fields (defaults keep existing callers/tests valid): `largestName/largestMinor/largestDate` (single biggest charge in window) and `heaviestMonthStart/heaviestMonthMinor` (calendar month with the highest total, tie-break earliest month).
+- Existing behavior unchanged: primary-currency only, active+paid only, recurring expansion via `DateUtils.advance`, window clamped 1..366 days.
+
+## 2026-07-27 — Insights destination (new top-level tab)
+
+- New `InsightsRoute` + `InsightsScreen` (`ui/InsightsBillingScreens.kt`): saveable forecast window chips (30/90/180/365 days), hero due-total card (amount, charge count, first charge, largest charge, heaviest month), empty-window state, then the existing `StatsSection` (category bars, annual donut, budget card, recap share) so nothing is duplicated.
+- Navigation: third bottom-bar item (Icons.Info) + third rail item on wide screens; `start` destination unchanged (Home/Onboarding). Insights back behavior uses popBackStack; two-pane item opening reuses the existing pane logic via `onOpenItem`.
+
+## 2026-07-27 — Billing destination (premium status + restore entry)
+
+- New `BillingRoute` (chrome-hidden like Paywall) + `BillingScreen`: premium active/inactive status card with check badge, products-empty hint, Restore purchase (haptics + busy spinner, reuses `BillingManager.restore()`), “See Premium plans” → Paywall, billing message line, trust-line footer.
+- Settings → Premium CTA now routes to Billing (instead of straight to Paywall) so users land on status/restore first; labels reuse `billing_open_plans`/`billing_section`.
+
+## 2026-07-27 — Localisation + tests (written, not run)
+
+- Added `insights_*`, `billing_*`, `forecast_next_*`, `forecast_due/charges/empty_window/first_charge/largest/heaviest_month/no_charges` to base + es/pt-BR/hi.
+- `V18ForecastTest`: window scaling (30<365 totals/counts), largest charge, heaviest month, first charge, 366-day clamp, empty-window nulls/zeros.
+- **Verification:** static analysis clean on BudgetGuardrail/InsightsBillingScreens/AppNav/Settings/new test. **No build** — user is device-verifying `a0db842` meanwhile; run checkpoint after their QA notes arrive.
+
+
 
 
 

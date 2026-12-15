@@ -28,7 +28,12 @@ object BudgetGuardrail {
         val totalMinor: Long,
         val eventCount: Int,
         val firstDate: LocalDate?,
-        val firstName: String?
+        val firstName: String?,
+        val largestName: String? = null,
+        val largestMinor: Long = 0L,
+        val largestDate: LocalDate? = null,
+        val heaviestMonthStart: LocalDate? = null,
+        val heaviestMonthMinor: Long = 0L
     )
 
     fun stateFor(items: List<RenewalItem>, budgetMinor: Long, today: LocalDate = LocalDate.now()): BudgetState? {
@@ -69,13 +74,21 @@ object BudgetGuardrail {
             }
         }
         events.sortWith(compareBy<Pair<LocalDate, RenewalItem>> { it.first }.thenBy { it.second.name.lowercase() })
+        val largest = events.maxWithOrNull(compareBy<Pair<LocalDate, RenewalItem>> { it.second.costMinor }.thenBy { it.second.name.lowercase() })
+        val heaviestMonth = events.groupBy { it.first.withDayOfMonth(1) }
+            .entries.maxWithOrNull(compareBy<Map.Entry<LocalDate, List<Pair<LocalDate, RenewalItem>>>> { it.value.sumOf { e -> e.second.costMinor } }.thenBy { it.key })
         return Forecast(
             currencyCode = currency,
             days = windowDays,
             totalMinor = events.sumOf { it.second.costMinor },
             eventCount = events.size,
             firstDate = events.firstOrNull()?.first,
-            firstName = events.firstOrNull()?.second?.name
+            firstName = events.firstOrNull()?.second?.name,
+            largestName = largest?.second?.name,
+            largestMinor = largest?.second?.costMinor ?: 0L,
+            largestDate = largest?.first,
+            heaviestMonthStart = heaviestMonth?.key,
+            heaviestMonthMinor = heaviestMonth?.value?.sumOf { it.second.costMinor } ?: 0L
         )
     }
 

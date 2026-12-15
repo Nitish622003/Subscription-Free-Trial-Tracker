@@ -379,4 +379,24 @@
     <string name="a11y_paywall_yearly_selected">वार्षिक प्लान चुना गया</string>
     <string name="a11y_active_switch">सक्रिय रिमाइंडर</string>
     <string name="free_limit_reached">मुफ़्त सीमा पूरी।</string>
+
+    <string name="insights_title">जानकारी</string>
+    <string name="insights_route">जानकारी</string>
+    <string name="billing_section">बिलिंग</string>
+    <string name="billing_premium_active">Premium सक्रिय</string>
+    <string name="billing_premium_inactive">Premium निष्क्रिय</string>
+    <string name="billing_restore">खरीद बहाल करें</string>
+    <string name="billing_open_plans">Premium प्लान देखें</string>
+    <string name="billing_status_unknown">Google Play जुड़ने के बाद सदस्यता स्थिति दिखेगी।</string>
+    <string name="forecast_next_30">अगले 30 दिन</string>
+    <string name="forecast_next_90">अगले 90 दिन</string>
+    <string name="forecast_next_180">अगले 180 दिन</string>
+    <string name="forecast_next_365">अगले 12 महीने</string>
+    <string name="forecast_due">%1$s देय</string>
+    <string name="forecast_charges">%1$d चार्ज</string>
+    <string name="forecast_empty_window">इस अवधि में कुछ देय नहीं।</string>
+    <string name="forecast_first_charge">पहला: %1$s · %2$s</string>
+    <string name="forecast_largest">सबसे बड़ा: %1$s · %2$s</string>
+    <string name="forecast_heaviest_month">सबसे भारी महीना: %1$s · %2$s</string>
+    <string name="forecast_no_charges">कोई सशुल्क चार्ज पूर्वानुमान नहीं।</string>
 </resources>
