@@ -89,6 +89,24 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_settings_body">System follows your Android theme. Light and dark lock Renewals to that appearance.</string>
+    <string name="theme_palette_label">Palette</string>
+    <string name="theme_palette_body">Pick a palette. Changes apply instantly everywhere.</string>
+    <string name="app_theme_sage">Sage</string>
+    <string name="app_theme_sage_hint">Calm green and warm paper</string>
+    <string name="app_theme_ocean">Ocean</string>
+    <string name="app_theme_ocean_hint">Fresh blue with teal depth</string>
+    <string name="app_theme_clay">Terracotta</string>
+    <string name="app_theme_clay_hint">Warm clay and soft earth</string>
+    <string name="app_theme_forest">Forest</string>
+    <string name="app_theme_forest_hint">Deep woodland greens</string>
+    <string name="app_theme_sand">Sandstone</string>
+    <string name="app_theme_sand_hint">Golden stone and honey</string>
+    <string name="app_theme_midnight">Midnight</string>
+    <string name="app_theme_midnight_hint">Calm navy for late nights</string>
+    <string name="app_theme_rose">Rosewood</string>
+    <string name="app_theme_rose_hint">Soft rose and warm plum-free tones</string>
+    <string name="app_theme_mono">Mono</string>
+    <string name="app_theme_mono_hint">Minimal black, white and grey</string>
     <string name="csv_export_action">Export CSV</string>
     <string name="duplicate_action">Duplicate item</string>
 

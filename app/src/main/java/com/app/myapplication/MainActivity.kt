@@ -34,13 +34,15 @@ class MainActivity : FragmentActivity() {
         setContent {
             val appSettings = remember { AppSettings(applicationContext) }
             val storedThemeMode by appSettings.themeMode.collectAsState(initial = AppSettings.THEME_SYSTEM)
+            val storedAppTheme by appSettings.appThemeKey.collectAsState(initial = "sage")
+            val appTheme = com.app.myapplication.ui.theme.AppThemeId.fromKey(storedAppTheme)
             val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
             val dark = when (storedThemeMode) {
                 AppSettings.THEME_LIGHT -> false
                 AppSettings.THEME_DARK -> true
                 else -> systemDark
             }
-            MyApplicationTheme(darkTheme = dark) {
+            MyApplicationTheme(darkTheme = dark, appTheme = appTheme) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val settings = appSettings
                     val lockEnabled by settings.appLockEnabled.collectAsState(initial = false)

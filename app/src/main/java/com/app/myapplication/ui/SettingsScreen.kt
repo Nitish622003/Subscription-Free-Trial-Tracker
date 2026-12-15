@@ -8,8 +8,15 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import com.app.myapplication.ui.theme.blurb
+import com.app.myapplication.ui.theme.label
+import com.app.myapplication.ui.theme.swatches
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -65,6 +72,8 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsState(initial = 0L)
     val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
     val themeMode by vm.settings.themeMode.collectAsState(initial = com.app.myapplication.data.SettingsRepository.THEME_SYSTEM)
+    val appThemeKey by vm.settings.appThemeKey.collectAsState(initial = "sage")
+    val selectedAppTheme = com.app.myapplication.ui.theme.AppThemeId.fromKey(appThemeKey)
     val items by vm.items.collectAsState()
     val authUser by vm.authUser.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
@@ -238,6 +247,35 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                     label = { Text(stringResource(labelRes)) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
                 )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(com.app.myapplication.R.string.theme_palette_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(com.app.myapplication.R.string.theme_palette_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        Text(selectedAppTheme.blurb(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.app.myapplication.ui.theme.AppThemeId.entries.forEach { theme ->
+                val selected = theme == selectedAppTheme
+                val sw = theme.swatches()
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
+                    Surface(
+                        onClick = { scope.launch { vm.settings.setAppThemeKey(theme.key) } },
+                        modifier = Modifier.size(56.dp).border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp)),
+                        shape = RoundedCornerShape(999.dp),
+                        color = sw.container
+                    ) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.layout.Box(Modifier.size(30.dp).background(sw.primary, RoundedCornerShape(999.dp)), contentAlignment = Alignment.Center) {
+                                if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(theme.label(), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
         }
         Spacer(Modifier.height(20.dp))

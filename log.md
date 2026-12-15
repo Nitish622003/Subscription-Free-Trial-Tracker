@@ -536,6 +536,33 @@ User feedback: generic font looked like template output, tired of purple themes 
 - Gradle sync OK for the new dependencies. Static analysis clean on AppNav, Components, Home, Detail, Onboarding, PremiumSurfaces, Type and Color (only pre-existing style warnings remain).
 - **No compile/build run yet.** Next checkpoint must confirm: Haze effect over scrolling list looks right (blur needs the source behind the bar; verify on device/emulator), shimmer renders, Fraunces headlines read well at large font scale, and no jank from blur on low end devices. User is verifying the previous build on phone meanwhile.
 
+---
+
+# Multi theme engine — 8 curated palettes, live picker, persisted choice
+
+User asked for different themes inside the app, best in class and world class. Built a proper theme engine instead of scattered colour swaps.
+
+## Theme catalog (ui/theme/AppThemes.kt) — new file
+
+- `AppThemeId` enum with stable DataStore keys: sage (default, existing palette), ocean, clay (Terracotta), forest, sand (Sandstone), midnight, rose (Rosewood), mono. `fromKey` falls back to sage for unknown values.
+- Each theme provides a full light scheme and a full dark scheme (background, surface, containers, outlines, error shared). Sage reuses the existing Light/Dark schemes from Theme.kt. No purple anywhere. Rosewood hint copy was adjusted to avoid implying plum tones.
+- Localized `label()` and `blurb()` per theme, plus `swatches()` (primary, container, tertiary) for picker previews. Strings added to base, es, pt-BR and hi: theme_palette_label/body and app_theme_* names and hints.
+
+## Wiring
+
+- Theme.kt: Light/Dark schemes made internal; `MyApplicationTheme` gains an `appTheme: AppThemeId` parameter (default SAGE) and picks `appTheme.lightScheme()` or `darkScheme()`.
+- SettingsRepository: new `appThemeKey` flow plus `setAppThemeKey` with an allowlist (APP_THEME_KEYS), stored under `app_theme_key`. Existing themeMode (system/light/dark) is unchanged and orthogonal: mode decides light vs dark, palette decides colours.
+- MainActivity: collects appThemeKey, resolves AppThemeId, passes it into MyApplicationTheme. Changes apply instantly with no restart because the whole tree recomposes from the flow.
+
+## Picker UI (Settings, Defaults card)
+
+- Below the System/Light/Dark mode chips: palette label, explainer line, live blurb of the selected theme, and a wrapping grid of circular swatches. Each swatch shows container colour with a primary dot, a check when selected, and the theme name under it. Tap saves immediately via DataStore. Selected theme text uses primary colour and bold weight.
+
+## Verification status (honest)
+
+- Static analysis clean on AppThemes, Theme, SettingsRepository, MainActivity and SettingsScreen. **No build run yet.** Next checkpoint must confirm compile and lint, then device check: tapping each swatch recolors the whole app smoothly (including glass bar tint, hero gradients and charts, which all read from colorScheme), dark variants look calm, and text contrast holds on every palette at large font scale.
+
+
 
 
 

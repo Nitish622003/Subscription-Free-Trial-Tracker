@@ -66,9 +66,13 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — premium overhaul pushed (Fraunces pairing, glass/clay, springs, shimmer); last green checkpoint a0db842; user device-verifying meanwhile)
+## 8b. Build status (updated 2026-07-27 — multi theme engine pushed (8 palettes, live picker); last green checkpoint a0db842; user device-verifying meanwhile)
 
-### Premium overhaul (latest)
+### Multi theme engine (latest)
+- ✅ **8 curated palettes:** Sage (default), Ocean, Terracotta, Forest, Sandstone, Midnight, Rosewood, Mono. Each with full light and dark schemes in AppThemes.kt, no purple.
+- ✅ **Live picker:** Settings Defaults card shows circular swatches with selected check and theme blurb; tap applies instantly app wide and persists via DataStore (app_theme_key, allowlisted).
+- ✅ **Orthogonal controls:** existing System/Light/Dark mode still decides brightness; palette decides colours. All surfaces (glass, hero gradients, charts) read colorScheme so they follow automatically.
+- ⏳ **Verify at next checkpoint:** compile/lint, then device pass per palette (contrast at 1.3x font, dark variants, instant recolor feel).
 - ✅ **Type pairing:** Fraunces serif for display/headlines/titleLarge, Plus Jakarta Sans for body/labels. Both bundled variable fonts.
 - ✅ **Palette:** soothing sage and sand, softer contrast, no purple, dynamic color off. Dark background deepened.
 - ✅ **Libraries:** Haze 1.7.3 (glass blur), Compose Shimmer 1.3.3 (skeletons), Lottie Compose 6.7.1 (added, assets pending). Gradle sync verified.
