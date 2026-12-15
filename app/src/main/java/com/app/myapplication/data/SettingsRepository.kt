@@ -11,9 +11,18 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.app.myapplication.domain.MoneyUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
+
+data class BackupSettings(
+    val currencyCode: String,
+    val defaultLeadDays: Int,
+    val themeMode: String,
+    val appThemeKey: String,
+    val monthlyBudgetMinor: Long
+)
 
 class SettingsRepository(private val context: Context) {
     private val store = context.dataStore
@@ -55,6 +64,23 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSignedInEmail(email: String?) {
         store.edit { prefs -> if (email.isNullOrBlank()) prefs.remove(KEY_SIGNED_IN_EMAIL) else prefs[KEY_SIGNED_IN_EMAIL] = email }
     }
+    suspend fun applyBackupSettings(settings: BackupSettings) {
+        store.edit { prefs ->
+            prefs[KEY_CURRENCY] = settings.currencyCode
+            prefs[KEY_LEAD] = settings.defaultLeadDays
+            prefs[KEY_THEME_MODE] = settings.themeMode
+            prefs[KEY_APP_THEME] = settings.appThemeKey
+            if (settings.monthlyBudgetMinor > 0L) prefs[KEY_MONTHLY_BUDGET_MINOR] = settings.monthlyBudgetMinor else prefs.remove(KEY_MONTHLY_BUDGET_MINOR)
+        }
+    }
+    suspend fun currentBackupSettings(): BackupSettings = BackupSettings(
+        currencyCode = currencyCode.firstValue(),
+        defaultLeadDays = defaultLeadDays.firstValue(),
+        themeMode = themeMode.firstValue(),
+        appThemeKey = appThemeKey.firstValue(),
+        monthlyBudgetMinor = monthlyBudgetMinor.firstValue()
+    )
+    private suspend fun <T> Flow<T>.firstValue(): T = this.first()
     companion object {
         private val KEY_CURRENCY = stringPreferencesKey("currency_code")
         private val KEY_LEAD = intPreferencesKey("default_lead_days")

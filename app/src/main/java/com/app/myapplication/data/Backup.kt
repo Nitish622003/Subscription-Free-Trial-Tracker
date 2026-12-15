@@ -6,7 +6,7 @@ import com.app.myapplication.domain.Validation
 import java.time.LocalDate
 
 object Backup {
-    const val VERSION = 3
+    const val VERSION = 4
     const val MAX_IMPORT_CHARS = 5_000_000
     const val MAX_IMPORT_ITEMS = 5000
     private const val MAX_NAME_CHARS = 120
@@ -19,8 +19,18 @@ object Backup {
         }
     }
 
-    fun exportJson(items: List<RenewalItem>): String = buildString {
-        append("{\"version\":").append(VERSION).append(",\"items\":[")
+    fun exportJson(items: List<RenewalItem>, settings: BackupSettings? = null): String = buildString {
+        append("{\"version\":").append(VERSION)
+        if (settings != null) {
+            append(",\"settings\":{")
+            append("\"currencyCode\":\"").append(esc(settings.currencyCode)).append("\",")
+            append("\"defaultLeadDays\":").append(settings.defaultLeadDays).append(",")
+            append("\"themeMode\":\"").append(esc(settings.themeMode)).append("\",")
+            append("\"appThemeKey\":\"").append(esc(settings.appThemeKey)).append("\",")
+            append("\"monthlyBudgetMinor\":").append(settings.monthlyBudgetMinor)
+            append("}")
+        }
+        append(",\"items\":[")
         items.forEachIndexed { idx, it ->
             if (idx > 0) append(",")
             append("{")
@@ -48,7 +58,7 @@ object Backup {
      * Result of a hardened import: accepted items plus how many rows were skipped
      * (invalid/hostile/duplicate). v1/v2 files import unchanged (new fields optional).
      */
-    data class ImportResult(val items: List<RenewalItem>, val skipped: Int) {
+    data class ImportResult(val items: List<RenewalItem>, val skipped: Int, val settings: BackupSettings? = null) {
         val importedCount: Int get() = items.size
     }
 
@@ -102,7 +112,25 @@ object Backup {
                 i = j + 1
             } else i++
         }
-        return ImportResult(out, skipped)
+        val settingsObj = Regex("\"settings\"\\s*:\\s*\\{([^}]*)\\}").find(text)?.groupValues?.get(1)
+        val importedSettings = settingsObj?.let { obj ->
+            fun s(key: String): String? = Regex("\"" + key + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(obj)?.groupValues?.get(1)?.let { unesc(it) }
+            fun n(key: String): Long? = Regex("\"" + key + "\"\\s*:\\s*(-?\\d+)").find(obj)?.groupValues?.get(1)?.toLongOrNull()
+            val curRaw = Validation.cleanCurrencyCode(s("currencyCode") ?: "USD")
+            val currency = if (Validation.validateCurrencyCode(curRaw) == null) curRaw else "USD"
+            val modeRaw = s("themeMode") ?: "system"
+            val mode = modeRaw.takeIf { it in setOf("system", "light", "dark") } ?: "system"
+            val themeRaw = s("appThemeKey") ?: "sage"
+            val theme = themeRaw.takeIf { it in setOf("sage", "ocean", "clay", "forest", "sand", "midnight", "rose", "mono") } ?: "sage"
+            BackupSettings(
+                currencyCode = currency,
+                defaultLeadDays = ((n("defaultLeadDays") ?: 2L).toInt()).coerceIn(0, 30),
+                themeMode = mode,
+                appThemeKey = theme,
+                monthlyBudgetMinor = ((n("monthlyBudgetMinor") ?: 0L)).coerceIn(0L, 999_999_999L)
+            )
+        }
+        return ImportResult(out, skipped, importedSettings)
     }
 
     /** Legacy signature kept for existing callers/tests. Prefer [importJsonDetailed]. */

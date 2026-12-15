@@ -36,10 +36,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import com.app.myapplication.ui.theme.darkScheme
+import com.app.myapplication.ui.theme.lightScheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean)
-data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>, val emptyText: String)
+data class WidgetPalette(val background: Color, val surface: Color, val ink: Color, val muted: Color, val primary: Color, val outline: Color, val urgent: Color)
+data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>, val emptyText: String, val palette: WidgetPalette)
 
 private val WidgetDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
@@ -53,15 +57,15 @@ class RenewalWidget : GlanceAppWidget() {
 @Composable
 private fun WidgetContent(data: WidgetData) {
     fun cp(c: Color) = ColorProvider(day = c, night = c)
-    val ink = cp(Color(0xFF1C2420))
-    val muted = cp(Color(0xFF5F6B63))
-    val green = cp(Color(0xFF17614A))
-    val red = cp(Color(0xFFB3271E))
+    val ink = cp(data.palette.ink)
+    val muted = cp(data.palette.muted)
+    val green = cp(data.palette.primary)
+    val red = cp(data.palette.urgent)
     val context = androidx.compose.ui.platform.LocalContext.current
     val appNameUpper = androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.app_name).uppercase()
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(cp(Color(0xFFFAF8F4))).padding(14.dp).clickable(openApp),
+        modifier = GlanceModifier.fillMaxSize().background(cp(data.palette.background)).padding(14.dp).clickable(openApp),
         verticalAlignment = Alignment.Top
     ) {
         Text(appNameUpper, style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
@@ -74,7 +78,7 @@ private fun WidgetContent(data: WidgetData) {
         } else {
             data.rows.forEachIndexed { idx, row ->
                 if (idx > 0) {
-                    androidx.glance.layout.Box(GlanceModifier.fillMaxWidth().height(1.dp).background(cp(Color(0xFFE6E1D6))), content = {})
+                    androidx.glance.layout.Box(GlanceModifier.fillMaxWidth().height(1.dp).background(cp(data.palette.outline)), content = {})
                     Spacer(GlanceModifier.size(2.dp))
                 }
                 Row(
@@ -96,6 +100,28 @@ private fun GlanceModifier.defaultWeight(): GlanceModifier = this
 
 
 
+private suspend fun widgetPalette(context: Context): WidgetPalette {
+    val settings = com.app.myapplication.data.SettingsRepository(context)
+    val mode = settings.themeMode.first()
+    val key = settings.appThemeKey.first()
+    val theme = com.app.myapplication.ui.theme.AppThemeId.fromKey(key)
+    val dark = when (mode) {
+        com.app.myapplication.data.SettingsRepository.THEME_DARK -> true
+        com.app.myapplication.data.SettingsRepository.THEME_LIGHT -> false
+        else -> (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+    val scheme: androidx.compose.material3.ColorScheme = if (dark) theme.darkScheme() else theme.lightScheme()
+    return WidgetPalette(
+        background = scheme.background,
+        surface = scheme.surface,
+        ink = scheme.onBackground,
+        muted = scheme.onSurfaceVariant,
+        primary = scheme.primary,
+        outline = scheme.outlineVariant,
+        urgent = scheme.error
+    )
+}
+
 private suspend fun loadWidgetData(context: Context): WidgetData {
     val dao = AppDatabase.getInstance(context).renewalDao()
     val items = runCatching { dao.getAllOnce() }.getOrElse { emptyList() }
@@ -116,7 +142,7 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
             urgent = days in 0..2
         )
     }
-    return WidgetData(monthlyText, subtitle, rows, context.getString(com.app.myapplication.R.string.widget_upcoming_empty))
+    return WidgetData(monthlyText, subtitle, rows, context.getString(com.app.myapplication.R.string.widget_upcoming_empty), widgetPalette(context))
 }
 
 suspend fun updateAllWidgets(context: Context) {

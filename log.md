@@ -562,6 +562,36 @@ User asked for different themes inside the app, best in class and world class. B
 
 - Static analysis clean on AppThemes, Theme, SettingsRepository, MainActivity and SettingsScreen. **No build run yet.** Next checkpoint must confirm compile and lint, then device check: tapping each swatch recolors the whole app smoothly (including glass bar tint, hero gradients and charts, which all read from colorScheme), dark variants look calm, and text contrast holds on every palette at large font scale.
 
+---
+
+# Theme completeness — widget follows palette, backup carries settings, system bars follow theme, live picker preview
+
+Follow-up to the multi theme engine. Goal: no surface left behind when the palette changes.
+
+## Widget follows palette (RenewalWidget)
+
+- WidgetData now carries a WidgetPalette derived from the saved settings (themeMode plus appThemeKey) resolved through AppThemeId light/dark schemes. Background, ink, muted, primary, outline and urgent colours all come from the active scheme instead of fixed sage constants. Loading reads DataStore flows directly (suspend first) inside the existing IO load path.
+
+## Backup settings round trip (v4)
+
+- Backup.VERSION bumped 3 to 4. Export now optionally writes a settings object: currencyCode, defaultLeadDays, themeMode, appThemeKey, monthlyBudgetMinor. Import parses it defensively (currency validated, lead clamped 0..30, mode and theme allowlisted, budget clamped) and returns it in ImportResult.settings. Old v1 to v3 files still import with null settings. Existing tests that assert version via Backup.VERSION stay valid.
+- SettingsRepository gains BackupSettings data class, currentBackupSettings() snapshot (via first on each flow) and applyBackupSettings() single edit. AppViewModel export includes settings; import applies them before importing items.
+
+## System bars and XML theme
+
+- Theme.kt now sets status and navigation bar colours to the scheme background via SideEffect and toggles light/dark bar appearance from the dark flag, so bars recolour instantly with palette or mode changes. (statusBarColor APIs are deprecated warnings only; they still work and edge to edge insets are unaffected.)
+- res/values/colours.xml rewritten: removed stock purple/teal template colours, now paper, ink, sage_primary and white only. themes.xml sets windowBackground and bar colours to paper with light bar flags for the pre Compose first frame and splash, so there is no purple flash on launch.
+
+## Picker live preview (Settings)
+
+- Under the swatch grid, a mini preview card shows the selected palette in action: container tile, primary dot, theme name, blurb and tertiary accent bar. It updates instantly on selection, before the user leaves Settings.
+
+## Verification status (honest)
+
+- Static analysis clean on SettingsScreen, Theme, AppViewModel, widget, Backup and SettingsRepository (only pre-existing warnings remain, plus deprecation warnings on bar colour setters).
+- **No build run yet.** Next checkpoint must confirm: widget recolors after palette change (widget updates on next refresh cycle or app open), backup file now contains settings and restores palette on a fresh install, bars match each palette, and no splash flash. User phone verification still pending for look and feel.
+
+
 
 
 

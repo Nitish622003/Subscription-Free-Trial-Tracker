@@ -66,13 +66,14 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — multi theme engine pushed (8 palettes, live picker); last green checkpoint a0db842; user device-verifying meanwhile)
+## 8b. Build status (updated 2026-07-27 — theme completeness pushed (widget palette, backup v4 settings, system bars, picker preview); last green checkpoint a0db842; user device-verifying meanwhile)
 
-### Multi theme engine (latest)
-- ✅ **8 curated palettes:** Sage (default), Ocean, Terracotta, Forest, Sandstone, Midnight, Rosewood, Mono. Each with full light and dark schemes in AppThemes.kt, no purple.
-- ✅ **Live picker:** Settings Defaults card shows circular swatches with selected check and theme blurb; tap applies instantly app wide and persists via DataStore (app_theme_key, allowlisted).
-- ✅ **Orthogonal controls:** existing System/Light/Dark mode still decides brightness; palette decides colours. All surfaces (glass, hero gradients, charts) read colorScheme so they follow automatically.
-- ⏳ **Verify at next checkpoint:** compile/lint, then device pass per palette (contrast at 1.3x font, dark variants, instant recolor feel).
+### Theme completeness (latest)
+- ✅ **Widget follows palette:** Glance widget colours derived from saved themeMode + appThemeKey schemes.
+- ✅ **Backup v4:** export includes settings (currency, lead, theme mode, palette, budget); import restores them defensively. Old backups still load.
+- ✅ **System bars + splash:** bars track scheme background and brightness; XML colours cleaned (stock purple/teal gone, paper background).
+- ✅ **Picker preview card:** live mini preview under the swatches.
+- ⏳ **Verify at next checkpoint:** compile/lint, widget recolor timing, fresh install restore, bar matching per palette.
 - ✅ **Type pairing:** Fraunces serif for display/headlines/titleLarge, Plus Jakarta Sans for body/labels. Both bundled variable fonts.
 - ✅ **Palette:** soothing sage and sand, softer contrast, no purple, dynamic color off. Dark background deepened.
 - ✅ **Libraries:** Haze 1.7.3 (glass blur), Compose Shimmer 1.3.3 (skeletons), Lottie Compose 6.7.1 (added, assets pending). Gradle sync verified.

@@ -69,6 +69,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { Backup.importJsonDetailed(text) }
                 .onSuccess { result ->
+                    result.settings?.let { settings.applyBackupSettings(it) }
                     repo.importAll(result.items)
                     message.value = if (result.skipped > 0)
                         "Import complete (${result.items.size} items, ${result.skipped} skipped)"
@@ -78,7 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { message.value = "Import failed: ${it.message}" }
         }
     }
-    suspend fun exportJson(): String = Backup.exportJson(repo.exportAll())
+    suspend fun exportJson(): String = Backup.exportJson(repo.exportAll(), settings.currentBackupSettings())
     suspend fun exportCsv(): String = CsvExport.export(repo.exportAll())
     fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
 
