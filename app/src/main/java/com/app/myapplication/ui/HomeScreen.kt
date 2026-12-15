@@ -234,11 +234,11 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
             } else {
                 val primary = totals.first()
                 Surface(
-                    Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), RoundedCornerShape(22.dp)),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    Modifier.fillMaxWidth().clayHero(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = androidx.compose.ui.graphics.Color.Transparent
                 ) {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                         Box(Modifier.size(width = 34.dp, height = 4.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary))
                         Spacer(Modifier.height(10.dp))
                         Text(MoneyUtils.format(primary.monthlyMinor, primary.currencyCode), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)

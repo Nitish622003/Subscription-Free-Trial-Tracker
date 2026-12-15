@@ -60,11 +60,8 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
     if (item == null) {
         Column(Modifier.fillMaxSize().padding(20.dp).semantics { contentDescription = detailLoadingDesc }, horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(80.dp))
-            // Skeleton-style placeholders while the item loads (avoids a bare spinner flash).
             repeat(3) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier.fillMaxWidth().height(56.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                )
+                SkeletonCard(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(12.dp))
             }
             Spacer(Modifier.height(8.dp))

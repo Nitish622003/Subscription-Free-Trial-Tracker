@@ -1,6 +1,8 @@
 package com.app.myapplication.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -9,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,13 +87,14 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
         }
     }
     val start = if (!onboarded) OnboardingRoute else HomeRoute
+    val glassState = rememberGlassState()
     val hideChrome = route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts") || route.contains("Paywall") || route.contains("Billing")
     Scaffold(
         bottomBar = {
             if (hideChrome || useTwoPane) return@Scaffold
             Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.glassBar(glassState)) {
                     val colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                     NavigationBarItem(
                         selected = route.contains("Home"),
@@ -124,9 +126,10 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             }
         }
     ) { pad ->
+        AmbientBackdrop {
         Row(Modifier.fillMaxSize().padding(pad)) {
             if (useTwoPane && !hideChrome) {
-                NavigationRail(containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.width(84.dp)) {
+                NavigationRail(containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.width(84.dp).glassBar(glassState)) {
                     val railColors = NavigationRailItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                     NavigationRailItem(selected = route.contains("Home"), onClick = { nav.navigate(HomeRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.home_title)) }, label = { Text(stringResource(R.string.home_title)) }, colors = railColors)
                     NavigationRailItem(selected = route.contains("Insights"), onClick = { nav.navigate(InsightsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.insights_route)) }, label = { Text(stringResource(R.string.insights_route)) }, colors = railColors)
@@ -138,8 +141,8 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                 targetState = route,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
-                    (fadeIn(androidx.compose.animation.core.tween(220)) + slideInHorizontally(androidx.compose.animation.core.tween(220)) { it / 24 }) togetherWith
-                        (fadeOut(androidx.compose.animation.core.tween(160)) + slideOutHorizontally(androidx.compose.animation.core.tween(160)) { -it / 24 })
+                    (fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) + slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it / 24 }) togetherWith
+                        (fadeOut(spring(stiffness = Spring.StiffnessMedium)) + slideOutHorizontally(spring(stiffness = Spring.StiffnessMedium)) { -it / 24 })
                 },
                 label = "routeTransition"
             ) { targetRoute ->
@@ -167,6 +170,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                     DetailScreen(vm, selectedDetailId!!, onBack = { showDetailPane = false; selectedDetailId = null }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> selectedDetailId = id })
                 }
             }
+        }
         }
     }
 }

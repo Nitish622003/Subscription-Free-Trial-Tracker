@@ -502,6 +502,41 @@ User feedback: the generic default font looked like template output. Switched th
 - **No build run yet.** The next checkpoint build will confirm the font resources compile (R.font entries) and lint is clean. User to verify the new look on phone.
 - Writing style note for future replies: avoid em dashes between words.
 
+---
+
+# Premium UI overhaul — Fraunces + Plus Jakarta pairing, soothing sage palette, glass/soft surfaces, springs, shimmer, Lottie ready
+
+User feedback: generic font looked like template output, tired of purple themes everywhere, wants peak level overhaul, smoothness, different morphism styles, best class external libraries, really attractive looks, soothing to eyes. Also repeated the writing note: avoid em dashes between words in replies.
+
+## Fonts (Type.kt)
+
+- Downloaded Fraunces variable (normal + italic, SOFT/WONK/opsz/wght axes) into res/font. Display styles (displaySmall, headlines, titleLarge) now use Fraunces serif. Body, titles mid/small and labels stay Plus Jakarta Sans. This pairing gives an editorial wallet feel instead of a single generic sans.
+- Serif fallback note: Devanagari and some scripts fall back to system fonts for those glyphs, which is expected.
+
+## Colours (Color.kt)
+
+- Softened the palette toward soothing sage and warm sand: paper F7F4EE, ink 1E2A24, primary 1F6B4F, mistier containers and outlines. Added SageMist and SandGlow tokens (currently tokens only, reserved for future accents). No purple anywhere, dynamic color stays off. Dark palette deepened slightly for calmer night viewing.
+
+## Libraries (catalog + build file, sync verified)
+
+- Haze 1.7.3 (dev.chrisbanes.haze:haze) for backdrop blur glass. Chosen over 2.x because the 1.x hazeEffect API is stable and simpler here, and avoids the modular 2.x split.
+- Compose Shimmer 1.3.3 (com.valentinilk.shimmer:compose-shimmer) pinned to the line matching our Compose version per library docs (1.5.0 targets a newer Compose). Used for skeleton loading.
+- Lottie Compose 6.7.1 (com.airbnb.android:lottie-compose) added for future calm micro animations. No Lottie JSON assets bundled yet, so no lottie code is referenced this batch to keep size honest.
+- Gradle sync succeeded, so all three resolve on the classpath.
+
+## Surfaces and motion (PremiumSurfaces.kt + screens)
+
+- New PremiumSurfaces helpers: AmbientBackdrop (two soft radial glows in primary and tertiary containers over the paper background), glassBar (Haze blur 18dp with translucent surface tint), clayHero (vertical gradient sage surface, 26dp corners, soft border), softCard (white surface, 22dp corners, hairline border), ShimmerBlock and SkeletonCard (shimmer library).
+- AppNav: whole content now sits inside AmbientBackdrop. Bottom bar and rail use transparent containers with glassBar blur over the scrolling content (Haze state shared, content itself is the backdrop source by default in 1.x effect usage here). Route transitions upgraded from tweens to springs (MediumLow in, Medium out) for a smoother settle.
+- Home hero spend surface now uses clayHero with transparent Surface color so the gradient shows through. Detail loading skeletons now use the shimmer SkeletonCard. EmptyState icon disc now uses clayHero. Renewal cards press scale to 0.985 with a bouncy spring via interaction source, and corners moved to 22dp to match the soft system.
+- Onboarding: story card uses clayHero, page transitions upgraded to springs.
+
+## Verification status (honest)
+
+- Gradle sync OK for the new dependencies. Static analysis clean on AppNav, Components, Home, Detail, Onboarding, PremiumSurfaces, Type and Color (only pre-existing style warnings remain).
+- **No compile/build run yet.** Next checkpoint must confirm: Haze effect over scrolling list looks right (blur needs the source behind the bar; verify on device/emulator), shimmer renders, Fraunces headlines read well at large font scale, and no jank from blur on low end devices. User is verifying the previous build on phone meanwhile.
+
+
 
 
 

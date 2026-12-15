@@ -2,6 +2,12 @@ package com.app.myapplication.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -137,10 +144,14 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val cardElevation = if (item.isActive) 2.dp else 0.dp
     val haptics = LocalHapticFeedback.current
     val cardDescription = stringResource(R.string.a11y_card_summary, item.name, localizedRelativeLabel(days), if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else stringResource(R.string.free_label))
+    val interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(targetValue = if (isPressed) 0.985f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "cardPress")
     Card(
         onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
-        modifier = Modifier.fillMaxWidth().shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)).semantics { contentDescription = cardDescription; role = Role.Button },
-        shape = RoundedCornerShape(18.dp),
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale }.shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)).semantics { contentDescription = cardDescription; role = Role.Button },
+        shape = RoundedCornerShape(22.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation, pressedElevation = cardElevation),
         colors = CardDefaults.cardColors(containerColor = container)
     ) {
@@ -216,10 +227,10 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            Modifier.size(72.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(999.dp)),
+            Modifier.size(76.dp).clayHero(),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
         }
         Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

@@ -66,10 +66,14 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — font change pushed; last green checkpoint a0db842 (28/28, lint clean); user device-verifying meanwhile)
+## 8b. Build status (updated 2026-07-27 — premium overhaul pushed (Fraunces pairing, glass/clay, springs, shimmer); last green checkpoint a0db842; user device-verifying meanwhile)
 
-### Font change (latest)
-- ✅ **Plus Jakarta Sans bundled:** variable fonts in res/font plus family XML, wired through AppFontFamily in Type.kt. No more platform default anywhere. Hindi glyphs fall back to system font. Build to confirm resource compile at next checkpoint.
+### Premium overhaul (latest)
+- ✅ **Type pairing:** Fraunces serif for display/headlines/titleLarge, Plus Jakarta Sans for body/labels. Both bundled variable fonts.
+- ✅ **Palette:** soothing sage and sand, softer contrast, no purple, dynamic color off. Dark background deepened.
+- ✅ **Libraries:** Haze 1.7.3 (glass blur), Compose Shimmer 1.3.3 (skeletons), Lottie Compose 6.7.1 (added, assets pending). Gradle sync verified.
+- ✅ **Surfaces/motion:** ambient glow backdrop, glass bars, clay hero gradient, soft cards, spring route/page transitions, card press spring.
+- ⏳ **Verify at next checkpoint:** compile + on device feel (glass blur over lists, shimmer, serif headlines at 1.3x font, low end smoothness).
 
 ### v1.11 feature integration
 - ✅ **Insights tab:** new top-level destination with 30/90/180/365-day forecast windows (saveable), hero due-total + first/largest/heaviest-month highlights, reusing StatsSection below.

@@ -1,7 +1,9 @@
 package com.app.myapplication.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -82,7 +84,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         AnimatedContent(
             targetState = page,
-            transitionSpec = { (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 6 }) togetherWith (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 6 }) },
+            transitionSpec = { (fadeIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) + slideInVertically(spring(stiffness = Spring.StiffnessLow)) { it / 6 }) togetherWith (fadeOut(spring(stiffness = Spring.StiffnessMedium)) + slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { -it / 6 }) },
             label = "onboardingPage"
         ) { currentPage ->
             Column {
@@ -90,9 +92,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                 if (currentPage == 0) {
             Spacer(Modifier.height(12.dp))
             Surface(
-                modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+                modifier = Modifier.fillMaxWidth().clayHero(),
+                shape = RoundedCornerShape(26.dp),
+                color = androidx.compose.ui.graphics.Color.Transparent
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(stringResource(R.string.ob_story_title, com.app.myapplication.domain.MoneyUtils.format(1199L, "USD")), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
