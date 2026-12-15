@@ -417,4 +417,25 @@
     <string name="forecast_largest">सबसे बड़ा: %1$s · %2$s</string>
     <string name="forecast_heaviest_month">सबसे भारी महीना: %1$s · %2$s</string>
     <string name="forecast_no_charges">कोई सशुल्क चार्ज पूर्वानुमान नहीं।</string>
+
+    <string name="calendar_route">कैलेंडर</string>
+    <string name="calendar_title">कैलेंडर</string>
+    <string name="calendar_prev_month">पिछला महीना</string>
+    <string name="calendar_next_month">अगला महीना</string>
+    <string name="calendar_today">आज</string>
+    <string name="calendar_month_total">इस महीने %1$s देय</string>
+    <string name="calendar_day_total">%1$s · %2$d आइटम</string>
+    <string name="calendar_empty_day">इस दिन कुछ देय नहीं।</string>
+    <string name="calendar_empty_month">इस महीने कुछ देय नहीं।</string>
+    <string name="calendar_no_paid">इस महीने कोई सशुल्क चार्ज नहीं।</string>
+    <string name="calendar_urgent_dot">जल्द देय</string>
+    <string name="calendar_paused_note">रुके हुए आइटम नहीं दिखाए जाते।</string>
+    <string name="calendar_dow_mon">सो</string>
+    <string name="calendar_dow_tue">मं</string>
+    <string name="calendar_dow_wed">बु</string>
+    <string name="calendar_dow_thu">गु</string>
+    <string name="calendar_dow_fri">शु</string>
+    <string name="calendar_dow_sat">शनि</string>
+    <string name="calendar_dow_sun">रवि</string>
+    <string name="calendar_day_selected">चुना गया दिन</string>
 </resources>

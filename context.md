@@ -66,9 +66,13 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — theme completeness pushed (widget palette, backup v4 settings, system bars, picker preview); last green checkpoint a0db842; user device-verifying meanwhile)
+## 8b. Build status (updated 2026-07-27 — calendar month view pushed; last green checkpoint a0db842; user device-verifying meanwhile)
 
-### Theme completeness (latest)
+### Calendar month view (latest)
+- ✅ **Fourth tab:** Calendar destination (bottom bar + rail) with Monday start grid, month paging, Today jump, saveable month/day state.
+- ✅ **Occurrence engine:** pure CalendarOccurrences expands monthly/weekly/custom/yearly/one-time anchors into a month, paused excluded, per currency totals, covered by V19CalendarTest (written, not run).
+- ✅ **Day cells:** selected/today fills, primary dot for any due, red dot for due within 2 days, spring press, merged TalkBack summary. Selected day list reuses RenewalCard with Mark paid.
+- ⏳ **Verify at next checkpoint:** compile/lint, then device pass (paging feel, dots at 1.3x font, Mark paid roll forward from calendar).
 - ✅ **Widget follows palette:** Glance widget colours derived from saved themeMode + appThemeKey schemes.
 - ✅ **Backup v4:** export includes settings (currency, lead, theme mode, palette, budget); import restores them defensively. Old backups still load.
 - ✅ **System bars + splash:** bars track scheme background and brightness; XML colours cleaned (stock purple/teal gone, paper background).

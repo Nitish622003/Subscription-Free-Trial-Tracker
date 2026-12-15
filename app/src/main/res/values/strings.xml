@@ -419,4 +419,25 @@
     <string name="forecast_largest">Largest: %1$s · %2$s</string>
     <string name="forecast_heaviest_month">Heaviest month: %1$s · %2$s</string>
     <string name="forecast_no_charges">No paid charges forecast.</string>
+
+    <string name="calendar_route">Calendar</string>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_prev_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_month_total">%1$s due this month</string>
+    <string name="calendar_day_total">%1$s · %2$d items</string>
+    <string name="calendar_empty_day">Nothing due on this day.</string>
+    <string name="calendar_empty_month">Nothing due this month.</string>
+    <string name="calendar_no_paid">No paid charges in this month.</string>
+    <string name="calendar_urgent_dot">Due soon</string>
+    <string name="calendar_paused_note">Paused items are not shown.</string>
+    <string name="calendar_dow_mon">Mo</string>
+    <string name="calendar_dow_tue">Tu</string>
+    <string name="calendar_dow_wed">We</string>
+    <string name="calendar_dow_thu">Th</string>
+    <string name="calendar_dow_fri">Fr</string>
+    <string name="calendar_dow_sat">Sa</string>
+    <string name="calendar_dow_sun">Su</string>
+    <string name="calendar_day_selected">Selected day</string>
 </resources>

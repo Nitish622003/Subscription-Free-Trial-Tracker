@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,7 @@ import kotlinx.serialization.Serializable
 @Serializable object DraftsRoute
 @Serializable object PaywallRoute
 @Serializable object InsightsRoute
+@Serializable object CalendarRoute
 @Serializable object BillingRoute
 @Serializable data class DetailRoute(val id: Long)
 @Serializable data class EditRoute(val id: Long)
@@ -111,6 +113,13 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                         colors = colors
                     )
                     NavigationBarItem(
+                        selected = route.contains("Calendar"),
+                        onClick = { nav.navigate(CalendarRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        icon = { Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.calendar_route)) },
+                        label = { Text(stringResource(R.string.calendar_route), style = MaterialTheme.typography.labelMedium) },
+                        colors = colors
+                    )
+                    NavigationBarItem(
                         selected = route.contains("Settings"),
                         onClick = { nav.navigate(SettingsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title)) },
@@ -133,6 +142,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                     val railColors = NavigationRailItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                     NavigationRailItem(selected = route.contains("Home"), onClick = { nav.navigate(HomeRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.home_title)) }, label = { Text(stringResource(R.string.home_title)) }, colors = railColors)
                     NavigationRailItem(selected = route.contains("Insights"), onClick = { nav.navigate(InsightsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.insights_route)) }, label = { Text(stringResource(R.string.insights_route)) }, colors = railColors)
+                    NavigationRailItem(selected = route.contains("Calendar"), onClick = { nav.navigate(CalendarRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.calendar_route)) }, label = { Text(stringResource(R.string.calendar_route)) }, colors = railColors)
                     NavigationRailItem(selected = route.contains("Settings"), onClick = { nav.navigate(SettingsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title)) }, label = { Text(stringResource(R.string.settings_title)) }, colors = railColors)
                 }
                 androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())
@@ -158,6 +168,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             composable<PaywallRoute> { PaywallScreen(vm, onBack = { nav.popBackStack() }) }
             composable<InsightsRoute> { InsightsScreen(vm, onBack = { nav.popBackStack() }, onOpenItem = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }) }
             composable<BillingRoute> { BillingScreen(vm, onBack = { nav.popBackStack() }, onOpenPaywall = { nav.navigate(PaywallRoute) }) }
+            composable<CalendarRoute> { CalendarScreen(vm, onOpen = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }, onOpenInsights = { nav.navigate(InsightsRoute) }) }
             composable<OnboardingRoute> { OnboardingScreen(vm) { nav.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } } } }
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
             composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { if (useTwoPane) { showDetailPane = false; selectedDetailId = null } else nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }

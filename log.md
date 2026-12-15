@@ -591,6 +591,37 @@ Follow-up to the multi theme engine. Goal: no surface left behind when the palet
 - Static analysis clean on SettingsScreen, Theme, AppViewModel, widget, Backup and SettingsRepository (only pre-existing warnings remain, plus deprecation warnings on bar colour setters).
 - **No build run yet.** Next checkpoint must confirm: widget recolors after palette change (widget updates on next refresh cycle or app open), backup file now contains settings and restores palette on a fresh install, bars match each palette, and no splash flash. User phone verification still pending for look and feel.
 
+---
+
+# Calendar month view — fourth tab, occurrence engine, day list with urgency dots
+
+User said go ahead after the theme completeness batch. This batch adds the one visible feature recommended earlier: a month calendar for renewals.
+
+## Occurrence engine (domain/CalendarOccurrences.kt) — new file
+
+- Pure JVM logic: given items and a YearMonth, expands active items into occurrences inside that month. Monthly uses plusMonths from the anchor (month end clamping inherited from java.time). Weekly and custom days use day stepping with a fast skip when the anchor is far before the month. Yearly reconstructs the anchor day in the target year with a safe fallback for Feb 29. One time items only appear on their exact date. Paused items are excluded everywhere.
+- summarize() groups occurrences by day and totals paid amounts per currency (no FX conversion, matching the rest of the app).
+
+## Calendar screen (ui/CalendarScreen.kt) — new file
+
+- Month grid starting Monday, localized weekday labels, previous and next month chevrons, Today jump button. Selected month and day are saveable so rotation keeps place. Month header shows serif month name plus per currency totals for the month.
+- Day cells: selected day filled primary, today in primary container, a primary dot for any occurrence, a red dot when an occurrence is due within 2 days. Press scales with a bouncy spring. Each cell carries a merged TalkBack description with date, count, total and due soon flag.
+- Selected day list below reuses RenewalCard (tap opens detail, Mark paid works, haptics included). Empty day and empty month states are explicit. A footer links to Insights for the wider forecast windows.
+
+## Navigation (AppNav)
+
+- New CalendarRoute as the third top level tab (Home, Insights, Calendar, Settings). Bottom bar and rail both gain the Calendar item with DateRange icon. Two pane behaviour matches Insights: tapping a card opens the detail pane on wide screens instead of pushing a route.
+
+## Localisation and tests
+
+- Added calendar_* strings (route, title, prev/next, today, month and day totals, empty states, urgent dot, paused note, weekday abbreviations, selected day) to base, es, pt-BR and hi.
+- V19CalendarTest covers monthly expansion with paused filtered out, weekly and custom stepping, one time dates, yearly anchors, empty months, and per currency totals. Written, not run.
+
+## Verification status (honest)
+
+- Static analysis clean on CalendarOccurrences, CalendarScreen, AppNav and the new test. **No build run.** Next checkpoint must confirm compile and lint, then device check: month paging smoothness, dot visibility at large font, day list scrolling, and that Mark paid from the calendar rolls the next occurrence correctly.
+
+
 
 
 
