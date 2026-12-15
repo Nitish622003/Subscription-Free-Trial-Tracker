@@ -1,5 +1,11 @@
 package com.app.myapplication.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -109,8 +115,6 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
         }
     ) { pad ->
         Row(Modifier.fillMaxSize().padding(pad)) {
-            @Suppress("UNUSED_EXPRESSION")
-            { /* two-pane state is saveable so rotation/fold keeps the selected detail */ }
             if (useTwoPane && !hideChrome) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.width(84.dp)) {
                     val railColors = NavigationRailItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
@@ -119,6 +123,17 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
                 }
                 androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())
             }
+            AnimatedContent(
+                targetState = route,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    (fadeIn(androidx.compose.animation.core.tween(220)) + slideInHorizontally(androidx.compose.animation.core.tween(220)) { it / 24 }) togetherWith
+                        (fadeOut(androidx.compose.animation.core.tween(160)) + slideOutHorizontally(androidx.compose.animation.core.tween(160)) { -it / 24 })
+                },
+                label = "routeTransition"
+            ) { targetRoute ->
+            // targetRoute drives the transition; pane visibility below reads the live route.
+            @Suppress("UNUSED_EXPRESSION") targetRoute
             NavHost(navController = nav, startDestination = start, modifier = Modifier.weight(1f)) {
             composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
             composable<SettingsRoute> { SettingsScreen(vm, onSignIn = { nav.navigate(SignInRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }, onOpenPaywall = { nav.navigate(PaywallRoute) }) }
@@ -131,6 +146,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             composable<AddRoute> { AddEditScreen(vm, existing = null, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
             composable<DetailRoute> { entry -> val a = entry.toRoute<DetailRoute>(); DetailScreen(vm, a.id, onBack = { if (useTwoPane) { showDetailPane = false; selectedDetailId = null } else nav.popBackStack() }, onEdit = { id -> nav.navigate(EditRoute(id)) }, onOpenDuplicate = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) { launchSingleTop = true } }) }
             composable<EditRoute> { entry -> val a = entry.toRoute<EditRoute>(); val items by vm.items.collectAsState(); val ex = items.firstOrNull { it.id == a.id }; if (ex != null) AddEditScreen(vm, existing = ex, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) else Text(stringResource(R.string.loading_label)) }
+            }
             }
             if (useTwoPane && showDetailPane && selectedDetailId != null && (route.contains("Home") || route.contains("Detail"))) {
                 androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.width(1.dp).fillMaxSize())

@@ -432,6 +432,32 @@
 - Lint warnings remain (55): InlinedApi POST_NOTIFICATIONS guards, widget UnusedAttribute, CredentialManagerMisuse note, PluralsCandidate suggestions, dependency-update notices (serialization 1.9.0 / Firebase BoM 34.19.0 deliberately pinned for Kotlin 2.2.10) — none block the build.
 - **Still owed:** rendered/device QA per `docs/UI_QA_CHECKLIST.md` (rotation/fold state, TalkBack, haptics feel, skeleton look, dark contrast, 1.3× font) + signed release build (keystore) + Play listing assets.
 
+---
+
+# v1.10 motion pass — route transitions, onboarding page animation, chart/bar sweep-in
+
+> User: “next batch”. Scope kept to motion only (checkpoint is green at `a0db842`); **no Gradle build** this batch per the push-first pattern — next checkpoint will verify. Static analysis clean on AppNav/Onboarding/StatsChart/StatsSheet.
+
+## 2026-07-27 — Route transitions (AppNav)
+
+- Wrapped the `NavHost` in `AnimatedContent` keyed by `route` with a subtle horizontal slide+fade (in 220ms / out 160ms, offset = width/24). Two-pane detail pane stays outside the animated content and reads the live `route`, so list↔detail pane behavior is unchanged; the unused-expression placeholder comment from v1.7 was removed.
+- Note: `AnimatedContent` around a `NavHost` animates whole-route swaps; intra-graph back-stack transitions remain NavHost defaults. Verify on device that back navigation feel is acceptable (see checklist).
+
+## 2026-07-27 — Onboarding page animation
+
+- Sample card + page-1 story card now transition with vertical slide+fade per page change (260ms in / 180ms out) instead of an instant swap; dots/buttons unchanged.
+
+## 2026-07-27 — Chart/bar sweep-in
+
+- Annual donut sweeps in over 750ms (`animateFloatAsState` 0→1 scaling each slice sweep).
+- Category bars in Stats animate width over 600ms.
+- Both are one-shot settle animations (no loop), respecting the calm editorial tone; reduced-motion/wall-clock QA still owed on device.
+
+## 2026-07-27 — Verification status (honest)
+
+- Static analysis: no errors on the four changed files. **No compile/build run** — run the next checkpoint (`testDebugUnitTest lintDebug assembleDebug assembleRelease`) before release, plus the rendered checklist (transition smoothness, chart sweep at 1.3× font, onboarding overflow).
+
+
 
 
 

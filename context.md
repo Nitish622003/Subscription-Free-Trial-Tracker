@@ -66,9 +66,15 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — CHECKPOINT GREEN after v1.9: 28/28 tests, lint clean, debug+release; rendered/device QA still pending)
+## 8b. Build status (updated 2026-07-27 — v1.10 motion pass pushed; last green checkpoint a0db842 (28/28, lint clean); rendered/device QA still pending)
 
-### v1.9 QA hardening (latest)
+### v1.10 motion pass (latest)
+- ✅ **Route transitions:** NavHost wrapped in subtle slide+fade `AnimatedContent` (220/160ms); two-pane detail logic unchanged.
+- ✅ **Onboarding:** per-page vertical slide+fade for sample/story cards.
+- ✅ **Charts:** annual donut sweep-in (750ms) + category bars animate (600ms), one-shot settle only.
+- ⏳ **Verify next checkpoint:** compile/lint/tests for v1.10 + device feel (back-nav smoothness, reduced motion, 1.3× font overflow).
+
+### v1.9 QA hardening
 - ✅ **State preservation:** Home search/filters/sort/agenda + lazy-list scroll saveable; Add/Edit draft fields + epoch-day date saveable (OCR/template/picker consistent); two-pane selected detail saveable; Auth fields, onboarding page, Detail delete dialog saveable.
 - ✅ **Accessibility semantics:** card merged summary + Button role, budget percent description, chart summary description, Detail loading description + Active-switch label (all localized base/es/pt-BR/hi).
 - ✅ **Tactile/motion:** LongPress haptics on card tap/Mark-paid/Snooze/toggle/Subscribe; budget bar animates (650ms); Detail loading skeleton blocks; Paywall yearly selected by default with highlighted selected card.

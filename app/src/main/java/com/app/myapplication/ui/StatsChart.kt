@@ -1,5 +1,7 @@
 package com.app.myapplication.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +48,7 @@ fun AnnualChart(vm: AppViewModel) {
     )
 
     val chartDescription = stringResource(R.string.a11y_chart_summary, MoneyUtils.format(report.yearlyTotalMinor, currency))
+    val chartProgress by animateFloatAsState(targetValue = 1f, animationSpec = tween(durationMillis = 750), label = "annualChart")
 
     Column(Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.stats_yearly_by_category))
@@ -56,7 +59,7 @@ fun AnnualChart(vm: AppViewModel) {
                 val total = report.yearlyTotalMinor.toFloat()
                 val strokeWidth = 26.dp.toPx()
                 report.slices.forEachIndexed { idx, slice ->
-                    val sweep = (slice.yearlyMinor.toFloat() / total) * 360f
+                    val sweep = (slice.yearlyMinor.toFloat() / total) * 360f * chartProgress
                     drawArc(
                         color = palette[idx % palette.size],
                         startAngle = start,

@@ -1,6 +1,13 @@
 package com.app.myapplication.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,8 +80,14 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             Text(pages[page].third, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(24.dp))
-        RenewalCard(sampleItem(), onClick = {})
-        if (page == 0) {
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = { (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 6 }) togetherWith (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 6 }) },
+            label = "onboardingPage"
+        ) { currentPage ->
+            Column {
+                RenewalCard(sampleItem(), onClick = {})
+                if (currentPage == 0) {
             Spacer(Modifier.height(12.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
@@ -90,6 +103,8 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                         Text(stringResource(R.string.ob_story_chip), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
+                }
+            }
             }
         }
         Spacer(Modifier.weight(1f))

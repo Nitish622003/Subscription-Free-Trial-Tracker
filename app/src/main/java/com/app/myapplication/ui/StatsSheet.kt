@@ -1,5 +1,7 @@
 package com.app.myapplication.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,8 @@ fun StatsSection(vm: AppViewModel) {
             byCat.entries.sortedByDescending { it.value }.forEach { entry ->
                 val minor = entry.value
                 if (minor > 0) {
-                    val frac = (minor.toFloat() / max.toFloat()).coerceIn(0f, 1f)
+                    val targetFrac = (minor.toFloat() / max.toFloat()).coerceIn(0f, 1f)
+                    val frac by animateFloatAsState(targetValue = targetFrac, animationSpec = tween(durationMillis = 600), label = "categoryBar")
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.key.localizedLabel(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp), maxLines = 1)
                         Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
