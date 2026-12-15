@@ -97,7 +97,7 @@ fun CategoryPill(category: RenewalCategory, modifier: Modifier = Modifier) {
     val (bg, fg) = categoryColors(MaterialTheme.colorScheme, category)
     Surface(modifier = modifier, shape = RoundedCornerShape(999.dp), color = bg) {
         Text(
-            category.localizedLabel().uppercase(Locale.getDefault()),
+            category.localizedLabel().uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
             color = fg,
             fontWeight = FontWeight.SemiBold,
@@ -201,7 +201,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
         Box(Modifier.size(width = 18.dp, height = 3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp)))
         Spacer(Modifier.size(8.dp))
         Text(
-            text.uppercase(Locale.getDefault()),
+            text.uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.9.sp, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -114,7 +114,7 @@ fun BudgetForecastCard(vm: AppViewModel) {
                                 stringResource(
                                     R.string.forecast_first,
                                     forecast.firstName,
-                                    forecast.firstDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+                                    forecast.firstDate.format(DateFmt)
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

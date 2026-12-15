@@ -137,7 +137,6 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
         if (t.category == RenewalCategory.TRIAL) recurrenceName = Recurrence.ONE_TIME.name
     }
     val fieldShape = RoundedCornerShape(14.dp)
-    @Composable
     fun saveItem() {
         val v = com.app.myapplication.domain.Validation
         nameError = v.validateName(name)
@@ -147,10 +146,13 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
         val currencyErr = v.validateCurrencyCode(currency)
         val cost = MoneyUtils.parseToMinor(costText.ifBlank { "0" })
         when {
-            nameError != null || costError != null || customError != null || currencyErr != null -> error = localizedValidationMessage(nameError ?: costError ?: customError ?: currencyErr) ?: checkFieldsMsg
+            nameError != null || costError != null || customError != null || currencyErr != null -> {
+                val firstErr = nameError ?: costError ?: customError ?: currencyErr
+                error = ValidationMessages.localizeKey(firstErr, localContext) ?: checkFieldsMsg
+            }
             cost == null -> { costError = invalidCostMsg; error = invalidCostMsg }
             else -> {
-                val item = RenewalItem(id = existing?.id ?: 0, name = v.cleanName(name), category = category, costMinor = cost, currencyCode = v.cleanCurrencyCode(currency), startEpochDay = existing?.startEpochDay ?: LocalDate.now().toEpochDay(), nextRenewalEpochDay = pickedDate.toEpochDay(), recurrence = recurrence, customDays = customParsed, reminderLeadDays = lead.roundToInt().coerceIn(0, 30), isActive = existing?.isActive ?: true, notes = v.cleanNotes(notes), templateKey = templateKey)
+                val item = RenewalItem(id = existing?.id ?: 0, name = v.cleanName(name), category = category, costMinor = cost, currencyCode = v.cleanCurrencyCode(currency), startEpochDay = existing?.startEpochDay ?: LocalDate.now().toEpochDay(), nextRenewalEpochDay = LocalDate.ofEpochDay(pickedEpochDay).toEpochDay(), recurrence = recurrence, customDays = customParsed, reminderLeadDays = lead.roundToInt().coerceIn(0, 30), isActive = existing?.isActive ?: true, notes = v.cleanNotes(notes), templateKey = templateKey)
                 if (existing == null) { if (!vm.canAdd()) { error = invalidCostMsg; return }; vm.save(item) } else vm.update(item)
                 onDone()
             }

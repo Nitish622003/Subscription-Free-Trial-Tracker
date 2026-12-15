@@ -421,7 +421,16 @@
 
 ## 2026-07-27 — Verification status (honest)
 
-- Static analysis: Home/AppNav/Components/Detail/InsightsCards/StatsChart/Paywall/Auth report no errors; AddEdit timed out on re-analysis after the `@Composable saveItem` fix (no errors reported in the prior pass beyond the two fixed). **No build/device QA yet** — rotation, fold, TalkBack, haptics feel, and skeleton appearance still need the checklist in `docs/UI_QA_CHECKLIST.md` plus the checkpoint build.
+- Static analysis: Home/AppNav/Components/Detail/InsightsCards/StatsChart/Paywall/Auth report no errors; AddEdit timed out on re-analysis after the `@Composable saveItem` fix (no errors reported in the prior pass beyond the two fixed).
+
+## 2026-07-27 — Checkpoint build (user: “do it”) ✅ GREEN
+
+- Push first: v1.9 commit `ac00bfe` pushed after two earlier network stalls (`02c4703..ac00bfe`).
+- Attempt 1 failed to compile: sticky-save button invoked `@Composable saveItem()` from a click lambda (`AddEditScreen.kt:286`). Fix: `saveItem()` is now a plain function; the localized summary uses new non-composable `ValidationMessages.localizeKey(message, context)` (Context.getString) with the hoisted `localContext`; item date derives from `pickedEpochDay`.
+- Attempt 2: compile green, **27 tests passed**, but lint failed with 5 errors (`NonObservableLocale`×4 + `LocalContextGetResourceValueCall` in widget) and the test executor hit a connection timeout (infrastructure, tests themselves passed).
+- Attempt 3: `LocalLocale` unresolved in this Compose version → switched to locale-independent `uppercase()` and existing `DateFmt` in Components/InsightsCards/Widget. **Result: `:app:testDebugUnitTest` 28/28 passed · `:app:lintDebug` clean · `assembleDebug` green · `assembleRelease` green (unsigned).**
+- Lint warnings remain (55): InlinedApi POST_NOTIFICATIONS guards, widget UnusedAttribute, CredentialManagerMisuse note, PluralsCandidate suggestions, dependency-update notices (serialization 1.9.0 / Firebase BoM 34.19.0 deliberately pinned for Kotlin 2.2.10) — none block the build.
+- **Still owed:** rendered/device QA per `docs/UI_QA_CHECKLIST.md` (rotation/fold state, TalkBack, haptics feel, skeleton look, dark contrast, 1.3× font) + signed release build (keystore) + Play listing assets.
 
 
 

@@ -58,12 +58,13 @@ private fun WidgetContent(data: WidgetData) {
     val green = cp(Color(0xFF17614A))
     val red = cp(Color(0xFFB3271E))
     val context = androidx.compose.ui.platform.LocalContext.current
+    val appNameUpper = androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.app_name).uppercase()
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
     Column(
         modifier = GlanceModifier.fillMaxSize().background(cp(Color(0xFFFAF8F4))).padding(14.dp).clickable(openApp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(context.getString(com.app.myapplication.R.string.app_name).uppercase(Locale.getDefault()), style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+        Text(appNameUpper, style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
         Spacer(GlanceModifier.size(4.dp))
         Text(data.monthlyText, style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
         Text(data.subtitle, style = TextStyle(color = muted, fontSize = 12.sp))

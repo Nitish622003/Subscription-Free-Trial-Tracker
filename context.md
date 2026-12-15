@@ -66,13 +66,14 @@
 - [ ] Recruit 12+ closed-test testers (Week 3)
 - [ ] Play Console: app created, Data Safety, content rating, listing assets (icon, feature graphic, screenshots)
 
-## 8b. Build status (updated 2026-07-27 — v1.9 QA hardening (items 2+5) pushed; checkpoint build + rendered QA still pending)
+## 8b. Build status (updated 2026-07-27 — CHECKPOINT GREEN after v1.9: 28/28 tests, lint clean, debug+release; rendered/device QA still pending)
 
 ### v1.9 QA hardening (latest)
 - ✅ **State preservation:** Home search/filters/sort/agenda + lazy-list scroll saveable; Add/Edit draft fields + epoch-day date saveable (OCR/template/picker consistent); two-pane selected detail saveable; Auth fields, onboarding page, Detail delete dialog saveable.
 - ✅ **Accessibility semantics:** card merged summary + Button role, budget percent description, chart summary description, Detail loading description + Active-switch label (all localized base/es/pt-BR/hi).
 - ✅ **Tactile/motion:** LongPress haptics on card tap/Mark-paid/Snooze/toggle/Subscribe; budget bar animates (650ms); Detail loading skeleton blocks; Paywall yearly selected by default with highlighted selected card.
-- ⏳ **Still pending:** checkpoint Gradle build; rendered/device pass per `docs/UI_QA_CHECKLIST.md` (rotation/fold, TalkBack, haptic feel, skeleton look, dark contrast); native translation review; Play listing/signing/Billing/Firebase launch blockers.
+- ✅ **Checkpoint build (2026-07-27):** v1.9 pushed (`ac00bfe`); fixed composable click-lambda compile error + 5 lint locale errors → **28/28 tests, lint clean, debug+release green (unsigned)**. Known-green base through v1.9.
+- ⏳ **Still pending:** rendered/device pass per `docs/UI_QA_CHECKLIST.md` (rotation/fold, TalkBack, haptic feel, skeleton look, dark contrast); native translation review; signed release (keystore) + Play listing/Billing/Firebase launch blockers.
 
 ### Previous batches
 - ✅ **Home hero:** primary spend in tinted 22dp hero surface (displayMedium bold, accent rule, summary inside); empty state as bordered card.
