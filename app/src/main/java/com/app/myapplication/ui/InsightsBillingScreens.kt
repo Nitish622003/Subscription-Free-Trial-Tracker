@@ -42,15 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.myapplication.R
 import com.app.myapplication.domain.BudgetGuardrail
 import com.app.myapplication.domain.MoneyUtils
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private val forecastWindows = listOf(30 to R.string.forecast_next_30, 90 to R.string.forecast_next_90, 180 to R.string.forecast_next_180, 365 to R.string.forecast_next_365)
 
@@ -111,7 +110,8 @@ fun InsightsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenItem: (Long) -> U
                     }
                     if (forecast.heaviestMonthStart != null && forecast.heaviestMonthMinor > 0L) {
                         Spacer(Modifier.height(3.dp))
-                        Text(stringResource(R.string.forecast_heaviest_month, forecast.heaviestMonthStart.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())), MoneyUtils.format(forecast.heaviestMonthMinor, forecast.currencyCode)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
+                        val locale = LocalLocale.current.platformLocale
+                        Text(stringResource(R.string.forecast_heaviest_month, forecast.heaviestMonthStart.format(DateTimeFormatter.ofPattern("MMM yyyy", locale)), MoneyUtils.format(forecast.heaviestMonthMinor, forecast.currencyCode)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
                     }
                 }
             }

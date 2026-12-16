@@ -19,7 +19,7 @@ class V13NextBatchTest {
         assertEquals(1, result.items.size)
         assertTrue(result.skipped >= 2)
         val json = Backup.exportJson(result.items)
-        assertTrue(json.contains("\"version\":3"))
+        assertTrue(json.contains("\"version\":" + Backup.VERSION))
         assertTrue(json.contains("exportedAtEpochMs"))
         assertEquals(1, Backup.importJson(dup).size)
     }

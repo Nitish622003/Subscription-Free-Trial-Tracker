@@ -47,9 +47,9 @@ class V13BatchTest {
         val result = Backup.importJsonDetailed(dup)
         assertEquals(1, result.items.size)
         assertTrue(result.skipped >= 2)
-        // export stamps exportedAt + version 3
+        // export stamps exportedAt + current backup version (v4 adds optional settings)
         val json = Backup.exportJson(result.items)
-        assertTrue(json.contains("\"version\":3"))
+        assertTrue(json.contains("\"version\":" + Backup.VERSION))
         assertTrue(json.contains("exportedAtEpochMs"))
         // legacy importJson still works
         assertEquals(1, Backup.importJson(dup).size)
