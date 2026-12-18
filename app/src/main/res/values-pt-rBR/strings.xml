@@ -438,4 +438,88 @@
     <string name="calendar_dow_sat">Sá</string>
     <string name="calendar_dow_sun">Do</string>
     <string name="calendar_day_selected">Dia selecionado</string>
+    <string name="currency_more_one">e mais %1$d moeda</string>
+    <string name="currency_more_many">e mais %1$d moedas</string>
+    <plurals name="days_count">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="many">%1$d de dias</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <plurals name="days_overdue_count">
+        <item quantity="one">%1$d dia de atraso</item>
+        <item quantity="many">%1$d de dias de atraso</item>
+        <item quantity="other">%1$d dias de atraso</item>
+    </plurals>
+    <plurals name="days_in_count">
+        <item quantity="one">Em %1$d dia</item>
+        <item quantity="many">Em %1$d de dias</item>
+        <item quantity="other">Em %1$d dias</item>
+    </plurals>
+    <plurals name="charges_count">
+        <item quantity="one">%1$d cobrança</item>
+        <item quantity="many">%1$d de cobranças</item>
+        <item quantity="other">%1$d cobranças</item>
+    </plurals>
+    <plurals name="subscriptions_detected_count">
+        <item quantity="one">%1$d assinatura detectada para revisar</item>
+        <item quantity="many">%1$d de assinaturas detectadas para revisar</item>
+        <item quantity="other">%1$d assinaturas detectadas para revisar</item>
+    </plurals>
+    <plurals name="items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d de itens</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <string name="undo_action">Desfazer</string>
+    <string name="deleted_item_message">%1$s excluído</string>
+    <string name="marked_paid_message">%1$s marcado como pago</string>
+    <string name="trial_guard_title">Testes terminando em breve</string>
+    <string name="trial_guard_body">%1$s converte em %2$s. Cancele antes da cobrança.</string>
+    <string name="trial_guard_empty">Nenhum teste termina nos próximos %1$d dias.</string>
+    <string name="trial_guard_total">%1$s serão cobrados se você não fizer nada</string>
+    <string name="price_rises_title">Aumentos de preço</string>
+    <string name="price_rises_body">%1$s custa agora %2$s a mais do que quando você adicionou.</string>
+    <string name="price_rises_empty">Nenhuma mudança de preço registrada ainda.</string>
+    <string name="price_rises_total">%1$s a mais no total</string>
+    <string name="price_rises_row">%1$s a mais · %2$s</string>
+    <string name="open_label">Abrir</string>
+    <string name="calendar_repeats_title">Repetindo neste mês</string>
+    <string name="calendar_repeat_row">%1$s · %2$d× neste mês · %3$s</string>
+    <string name="widget_mark_paid">Pago</string>
+    <string name="ob_notif_title">Ativar lembretes?</string>
+    <string name="ob_notif_body">Receba um alerta às 9:00 antes de testes expirarem ou assinaturas renovarem. Altere quando quiser em Ajustes.</string>
+    <string name="ob_notif_allowed">Lembretes ativados</string>
+    <string name="theme_preview_light">Claro</string>
+    <string name="theme_preview_dark">Escuro</string>
+    <plurals name="home_trials_ending_count">
+        <item quantity="one">%1$d teste termina em 7 dias</item>
+        <item quantity="many">%1$d de testes terminam em 7 dias</item>
+        <item quantity="other">%1$d testes terminam em 7 dias</item>
+    </plurals>
+    <string name="home_trials_ending_cta">Ver em Análise</string>
+    <string name="cancelled_label">Cancelado</string>
+    <string name="filter_cancelled">Cancelados</string>
+    <string name="agenda_cancelled">Cancelados</string>
+    <string name="cancelled_item_message">%1$s cancelado</string>
+    <string name="cancelled_on_label">Cancelado em</string>
+    <string name="cancel_reason_label">Motivo</string>
+    <string name="cancel_subscription_action">Marcar como cancelado</string>
+    <string name="cancel_dialog_title">Marcar como cancelado?</string>
+    <string name="cancel_dialog_body">Os lembretes param e o item sai do seu gasto ativo. Escolha um motivo opcional para acompanhar suas economias.</string>
+    <string name="cancel_confirm_action">Marcar como cancelado</string>
+    <string name="keep_label">Manter</string>
+    <string name="cancel_reason_too_expensive">Muito caro</string>
+    <string name="cancel_reason_not_used">Não uso</string>
+    <string name="cancel_reason_trial_ended">Fim do teste</string>
+    <string name="cancel_reason_switched">Troquei de serviço</string>
+    <string name="cancel_reason_other">Outro</string>
+    <string name="cancelled_savings_title">Economizado ao cancelar</string>
+    <string name="cancelled_savings_empty">Nenhum item cancelado ainda. Marque uma assinatura como cancelada nos detalhes para acompanhar economias.</string>
+    <string name="cancelled_savings_annual">%1$s/ano evitado</string>
+    <string name="cancelled_savings_since">Economia estimada até agora: %1$s</string>
+    <plurals name="cancelled_count">
+        <item quantity="one">%1$d item cancelado</item>
+        <item quantity="many">%1$d de itens cancelados</item>
+        <item quantity="other">%1$d itens cancelados</item>
+    </plurals>
 </resources>

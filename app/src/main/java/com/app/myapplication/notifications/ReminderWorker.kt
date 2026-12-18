@@ -34,7 +34,8 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val isTrial = catName == RenewalCategory.TRIAL.name
         val costText = if (cost > 0) MoneyUtils.format(cost, currency) else ""
         val ctx = applicationContext
-        val dateText = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.getDefault()))
+        val locale = androidx.core.os.ConfigurationCompat.getLocales(ctx.resources.configuration).get(0) ?: java.util.Locale.ROOT
+        val dateText = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale))
         val title = when {
             isTrial && days == 0L -> ctx.getString(R.string.notif_trial_today, name)
             isTrial -> ctx.getString(R.string.notif_trial_in_days, name, days.coerceAtLeast(0L))

@@ -68,12 +68,46 @@ internal val DarkColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark
 )
 
+/** Central corner-radius scale so cards, buttons, heroes, and pills stay visually consistent. */
+object AppRadii {
+    val xs = 6.dp
+    val sm = 10.dp
+    val md = 14.dp
+    val lg = 18.dp
+    val xl = 22.dp
+    val hero = 26.dp
+    val pill = 999.dp
+}
+
+/** Central spacing scale for consistent vertical rhythm and screen padding. */
+object AppSpacing {
+    val xxs = 4.dp
+    val xs = 6.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val screen = 20.dp
+    val xl = 24.dp
+    val xxl = 28.dp
+}
+
+/** Shared Compose shapes derived from [AppRadii]. */
+object AppCardShapes {
+    val card = RoundedCornerShape(AppRadii.lg)
+    val elevated = RoundedCornerShape(AppRadii.xl)
+    val hero = RoundedCornerShape(AppRadii.hero)
+    val button = RoundedCornerShape(AppRadii.md)
+    val compact = RoundedCornerShape(AppRadii.sm)
+    val tile = RoundedCornerShape(16.dp)
+    val pill = RoundedCornerShape(AppRadii.pill)
+}
+
 private val RenewalShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    extraSmall = RoundedCornerShape(AppRadii.xs),
+    small = RoundedCornerShape(AppRadii.sm),
+    medium = RoundedCornerShape(AppRadii.md),
+    large = RoundedCornerShape(AppRadii.lg),
+    extraLarge = RoundedCornerShape(AppRadii.xl)
 )
 
 @Composable

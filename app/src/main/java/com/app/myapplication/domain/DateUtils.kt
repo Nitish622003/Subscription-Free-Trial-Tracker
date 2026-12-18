@@ -14,17 +14,29 @@ object DateUtils {
 
     /**
      * Advance [from] by one recurrence period.
-     * Returns null for ONE_TIME items (no next occurrence). Monthly/yearly use plusMonths/plusYears,
-     * which clamp month-end (Jan 31 + 1 month -> Feb 28/29) automatically.
+     * Returns null for ONE_TIME items (no next occurrence).
+     *
+     * Month-end clamping uses [anchorDayOfMonth] when supplied, so a Jan 31 item
+     * returns to Mar 31 instead of drifting to Mar 28, and a Feb 29 yearly item
+     * returns to Feb 29 in leap years. When no anchor is given the day-of-month of
+     * [from] is used, which preserves the previous behaviour.
      */
-    fun advance(from: LocalDate, recurrence: Recurrence, customDays: Int? = null): LocalDate? =
-        when (recurrence) {
-            Recurrence.WEEKLY -> from.plusWeeks(1)
-            Recurrence.MONTHLY -> from.plusMonths(1)
-            Recurrence.YEARLY -> from.plusYears(1)
-            Recurrence.CUSTOM_DAYS -> from.plusDays((customDays ?: 30).toLong().coerceAtLeast(1))
-            Recurrence.ONE_TIME -> null
-        }
+    fun advance(
+        from: LocalDate,
+        recurrence: Recurrence,
+        customDays: Int? = null,
+        anchorDayOfMonth: Int? = null
+    ): LocalDate? = when (recurrence) {
+        Recurrence.WEEKLY -> from.plusWeeks(1)
+        Recurrence.MONTHLY -> anchored(from.withDayOfMonth(1).plusMonths(1), anchorDayOfMonth ?: from.dayOfMonth)
+        Recurrence.YEARLY -> anchored(from.withDayOfMonth(1).plusYears(1), anchorDayOfMonth ?: from.dayOfMonth)
+        Recurrence.CUSTOM_DAYS -> from.plusDays((customDays ?: 30).toLong().coerceAtLeast(1))
+        Recurrence.ONE_TIME -> null
+    }
+
+    /** Sets the day-of-month, clamped to the target month length (Feb 29 anchor in a common year -> Feb 28). */
+    private fun anchored(firstOfMonth: LocalDate, dayOfMonth: Int): LocalDate =
+        firstOfMonth.withDayOfMonth(dayOfMonth.coerceIn(1, firstOfMonth.lengthOfMonth()))
 
     /**
      * Roll [date] forward by whole recurrence periods until it is strictly after [reference].

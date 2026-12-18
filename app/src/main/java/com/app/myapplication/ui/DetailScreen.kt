@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import com.app.myapplication.R
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.ui.theme.AppCardShapes
+import com.app.myapplication.ui.theme.AppSpacing
 
 @Composable
 fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Long) -> Unit, onOpenDuplicate: ((Long) -> Unit)? = null) {
@@ -71,6 +73,8 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
     }
     val it = item!!
     var confirmDelete by rememberSaveable(itemId) { mutableStateOf(false) }
+    var showCancelDialog by rememberSaveable(itemId) { mutableStateOf(false) }
+    var selectedReason by rememberSaveable(itemId) { mutableStateOf<String?>(null) }
     val haptics = LocalHapticFeedback.current
     var priceSummary by androidx.compose.runtime.remember(itemId) { androidx.compose.runtime.mutableStateOf<com.app.myapplication.domain.PriceChange.Summary?>(null) }
     androidx.compose.runtime.LaunchedEffect(itemId) { priceSummary = runCatching { vm.loadPriceSummary(itemId) }.getOrNull() }
@@ -101,8 +105,18 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
             stringResource(R.string.next_date_label) to "${it.nextRenewalDate.format(DateFmt)} · ${localizedRelativeLabel(DateUtils.daysUntil(it.nextRenewalDate))}",
             stringResource(R.string.started_label) to it.startDate.format(DateFmt),
             stringResource(R.string.reminder_at_label, stringResource(R.string.reminder_lead_value, it.reminderLeadDays)) to "9:00 AM",
-            stringResource(R.string.status_label) to if (it.isActive) stringResource(R.string.active_label) else stringResource(R.string.paused_label)
+            stringResource(R.string.status_label) to when {
+                it.isCancelled -> stringResource(R.string.cancelled_label)
+                it.isActive -> stringResource(R.string.active_label)
+                else -> stringResource(R.string.paused_label)
+            }
         )
+        it.cancelledAtEpochDay?.let { day ->
+            rows.add(stringResource(R.string.cancelled_on_label) to java.time.LocalDate.ofEpochDay(day).format(DateFmt))
+        }
+        it.cancelReason?.let { key ->
+            rows.add(stringResource(R.string.cancel_reason_label) to localizedCancelReasonLabel(key))
+        }
         if (!it.notes.isNullOrBlank()) rows.add(stringResource(R.string.notes_label) to it.notes!!)
         if (it.templateKey != null) rows.add(stringResource(R.string.template_label) to (it.templateKey ?: ""))
         val ps = priceSummary
@@ -113,8 +127,8 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
             rows.add(label to stringResource(R.string.price_was_now, MoneyUtils.format(ps.previousMinor, it.currencyCode), MoneyUtils.format(it.costMinor, it.currencyCode), pctText))
         }
         Card(
-            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-            shape = RoundedCornerShape(16.dp),
+            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card),
+            shape = AppCardShapes.card,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
@@ -140,29 +154,72 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
         SectionHeader(stringResource(R.string.detail_actions))
         Spacer(Modifier.height(8.dp))
         if (it.isActive) {
-            Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+            Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = AppCardShapes.button) {
                 Text(if (it.category.name == "TRIAL") stringResource(R.string.mark_trial_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 1) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_1d), style = MaterialTheme.typography.labelLarge) }
-                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 3) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.snooze_3d), style = MaterialTheme.typography.labelLarge) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(AppSpacing.sm)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 1) }, modifier = Modifier.weight(1f).height(48.dp), shape = AppCardShapes.button) { Text(stringResource(R.string.snooze_1d), style = MaterialTheme.typography.labelLarge) }
+                androidx.compose.material3.FilledTonalButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.snooze(it, 3) }, modifier = Modifier.weight(1f).height(48.dp), shape = AppCardShapes.button) { Text(stringResource(R.string.snooze_3d), style = MaterialTheme.typography.labelLarge) }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(AppSpacing.xs))
             Text(stringResource(R.string.snooze_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
         }
-        OutlinedButton(onClick = { onEdit(it.id) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) { Text(stringResource(R.string.edit_label), style = MaterialTheme.typography.labelLarge) }
-        Spacer(Modifier.height(6.dp))
+        if (!it.isCancelled) {
+            OutlinedButton(
+                onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); selectedReason = null; showCancelDialog = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = AppCardShapes.button
+            ) { Text(stringResource(R.string.cancel_subscription_action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) }
+            Spacer(Modifier.height(AppSpacing.xs))
+        }
+        OutlinedButton(onClick = { onEdit(it.id) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = AppCardShapes.button) { Text(stringResource(R.string.edit_label), style = MaterialTheme.typography.labelLarge) }
+        Spacer(Modifier.height(AppSpacing.xs))
         OutlinedButton(
             onClick = { vm.duplicate(it, onOpenDuplicate) },
             modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(14.dp)
+            shape = AppCardShapes.button
         ) { Text(stringResource(R.string.duplicate_action), style = MaterialTheme.typography.labelLarge) }
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.delete_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
         }
+    }
+    if (showCancelDialog) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text(stringResource(R.string.cancel_dialog_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.cancel_dialog_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                    ) {
+                        com.app.myapplication.domain.CancellationSavings.ALL_REASONS.forEach { reasonKey ->
+                            androidx.compose.material3.FilterChip(
+                                selected = selectedReason == reasonKey,
+                                onClick = { selectedReason = if (selectedReason == reasonKey) null else reasonKey },
+                                label = { Text(localizedCancelReasonLabel(reasonKey)) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.cancel(it, selectedReason)
+                        showCancelDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+                ) { Text(stringResource(R.string.cancel_confirm_action)) }
+            },
+            dismissButton = { TextButton(onClick = { showCancelDialog = false }) { Text(stringResource(R.string.keep_label)) } }
+        )
     }
     if (confirmDelete) {
         AlertDialog(

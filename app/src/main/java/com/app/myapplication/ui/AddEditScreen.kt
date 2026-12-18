@@ -285,7 +285,7 @@ fun AddEditScreen(vm: AppViewModel, existing: RenewalItem?, onDone: () -> Unit, 
         }
         Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Button(onClick = { saveItem() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text(if (existing == null) stringResource(R.string.save_reminder) else stringResource(R.string.save_changes), style = MaterialTheme.typography.labelLarge) }
+                Button(onClick = { saveItem() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) { Text(if (existing == null) stringResource(R.string.save_reminder) else stringResource(R.string.save_changes), style = MaterialTheme.typography.labelLarge) }
             }
         }
     }

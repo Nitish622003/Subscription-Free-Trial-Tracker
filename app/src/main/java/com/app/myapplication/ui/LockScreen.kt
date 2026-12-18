@@ -67,7 +67,7 @@ fun LockScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = com.app.myapplication.ui.theme.AppCardShapes.button
             ) { Text(stringResource(R.string.app_lock_biometric), style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.height(16.dp))
         }
@@ -104,7 +104,7 @@ fun LockScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = com.app.myapplication.ui.theme.AppCardShapes.button
             ) { Text(stringResource(R.string.app_lock_unlock), style = MaterialTheme.typography.labelLarge) }
         } else if (!biometricOk) {
             TextButton(onClick = onUnlocked, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.continue_label)) }

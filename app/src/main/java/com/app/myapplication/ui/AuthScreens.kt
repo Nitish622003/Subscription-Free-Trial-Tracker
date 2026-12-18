@@ -113,7 +113,7 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
                 busy = true
                 vm.signIn(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
             }
-        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) {
             if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.auth_signin))
         }
         Spacer(Modifier.height(8.dp))
@@ -127,7 +127,7 @@ fun SignInScreen(vm: AppViewModel, onSignUp: () -> Unit, onForgot: () -> Unit, o
                     vm.signInWithGoogle { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = com.app.myapplication.ui.theme.AppCardShapes.button
             ) { Text(stringResource(R.string.auth_continue_google), style = MaterialTheme.typography.labelLarge) }
         }
     }
@@ -172,7 +172,7 @@ fun SignUpScreen(vm: AppViewModel, onBackToSignIn: () -> Unit, onDone: () -> Uni
                 busy = true
                 vm.signUp(email, password) { r -> busy = false; when (r) { is AuthResult.Success -> onDone(); is AuthResult.Failure -> serverError = r.message } }
             }
-        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) {
             if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.create_account_title))
         }
         Spacer(Modifier.height(8.dp))
@@ -210,7 +210,7 @@ fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 busy = true
                 vm.sendPasswordReset(email) { r -> busy = false; when (r) { is AuthResult.Success -> { sentTo = r.user.email ?: email; showDialog = true }; is AuthResult.Failure -> serverError = r.message } }
             }
-        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) {
             if (busy) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.height(20.dp)) else Text(stringResource(R.string.send_reset_link))
         }
     }

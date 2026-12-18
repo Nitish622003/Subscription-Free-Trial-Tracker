@@ -18,7 +18,7 @@ class Converters {
     @TypeConverter fun categoryToString(v: RenewalCategory): String = v.name
 }
 
-@Database(entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class], version = 3, exportSchema = false)
+@Database(entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class], version = 4, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun renewalDao(): RenewalDao
@@ -68,13 +68,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: cancellation date and reason key on renewal_items. */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE renewal_items ADD COLUMN cancelledAtEpochDay INTEGER")
+                db.execSQL("ALTER TABLE renewal_items ADD COLUMN cancelReason TEXT")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "renewal_tracker.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(dropAllTables = true).build()
                     .also { INSTANCE = it }
             }

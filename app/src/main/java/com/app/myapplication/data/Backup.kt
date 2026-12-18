@@ -6,7 +6,7 @@ import com.app.myapplication.domain.Validation
 import java.time.LocalDate
 
 object Backup {
-    const val VERSION = 4
+    const val VERSION = 5
     const val MAX_IMPORT_CHARS = 5_000_000
     const val MAX_IMPORT_ITEMS = 5000
     private const val MAX_NAME_CHARS = 120
@@ -48,6 +48,9 @@ object Backup {
             // v2 additions (optional on import, so v1 backups still load)
             if (it.clientId.isNotEmpty()) append(",\"clientId\":\"").append(esc(it.clientId)).append("\"")
             if (it.updatedAtEpochMs != 0L) append(",\"updatedAtEpochMs\":").append(it.updatedAtEpochMs)
+            // v5 additions (optional on import, so v1-v4 backups still load)
+            if (it.cancelledAtEpochDay != null) append(",\"cancelledAtEpochDay\":").append(it.cancelledAtEpochDay)
+            if (it.cancelReason != null) append(",\"cancelReason\":\"").append(esc(it.cancelReason)).append("\"")
             append(",\"exportedAtEpochMs\":").append(System.currentTimeMillis())
             append("}")
         }
@@ -108,7 +111,10 @@ object Backup {
                 val dupKey = name.lowercase() + "|" + costRaw + "|" + nextRaw + "|" + cur
                 if (!seenKeys.add(dupKey)) { skipped++; i = j + 1; continue }
                 if (out.size >= MAX_IMPORT_ITEMS) break
-                out.add(RenewalItem(name = name, category = runCatching { RenewalCategory.valueOf(str("category") ?: "OTHER") }.getOrElse { RenewalCategory.OTHER }, costMinor = costRaw, currencyCode = cur, startEpochDay = start, nextRenewalEpochDay = nextRaw, recurrence = runCatching { Recurrence.valueOf(str("recurrence") ?: "ONE_TIME") }.getOrElse { Recurrence.ONE_TIME }, customDays = custom, reminderLeadDays = lead, isActive = bool("isActive", true), notes = notes, templateKey = tpl, clientId = (str("clientId") ?: "").take(128), updatedAtEpochMs = num("updatedAtEpochMs") ?: 0L))
+                val cancelledAt = num("cancelledAtEpochDay")?.takeIf { it in 0..maxAbsurd }
+                val reasonRaw = str("cancelReason")
+                val cancelReason = if (cancelledAt != null) reasonRaw?.takeIf { it in com.app.myapplication.domain.CancellationSavings.ALL_REASONS } else null
+                out.add(RenewalItem(name = name, category = runCatching { RenewalCategory.valueOf(str("category") ?: "OTHER") }.getOrElse { RenewalCategory.OTHER }, costMinor = costRaw, currencyCode = cur, startEpochDay = start, nextRenewalEpochDay = nextRaw, recurrence = runCatching { Recurrence.valueOf(str("recurrence") ?: "ONE_TIME") }.getOrElse { Recurrence.ONE_TIME }, customDays = custom, reminderLeadDays = lead, isActive = if (cancelledAt != null) false else bool("isActive", true), notes = notes, templateKey = tpl, clientId = (str("clientId") ?: "").take(128), updatedAtEpochMs = num("updatedAtEpochMs") ?: 0L, cancelledAtEpochDay = cancelledAt, cancelReason = cancelReason))
                 i = j + 1
             } else i++
         }

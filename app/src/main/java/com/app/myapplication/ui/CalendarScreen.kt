@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -56,13 +58,13 @@ import com.app.myapplication.R
 import com.app.myapplication.domain.CalendarOccurrences
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.ui.theme.AppCardShapes
+import com.app.myapplication.ui.theme.AppSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-val CalendarMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 
 @Composable
 fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () -> Unit = {}) {
@@ -70,6 +72,11 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
     var monthEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toEpochDay()) }
     var selectedEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     val month = YearMonth.from(LocalDate.ofEpochDay(monthEpochDay))
+    val calendarMonthFmt = rememberDateFormatter("MMMM yyyy")
+    // Fraction through the displayed month, used as a subtle progress hint in the header.
+    val monthProgress = androidx.compose.runtime.remember(month) {
+        ((month.lengthOfMonth().toFloat()) / 31f).coerceIn(0.35f, 1f)
+    }
     val selected = LocalDate.ofEpochDay(selectedEpochDay)
     val today = remember { LocalDate.now() }
     val summary = remember(items, month) { CalendarOccurrences.summarize(items, month) }
@@ -86,8 +93,8 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
     val selectedOccurrences = summary.byDay[selected].orEmpty()
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = AppSpacing.screen, end = AppSpacing.screen, top = AppSpacing.md, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
             Column {
@@ -96,8 +103,24 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                 Text(stringResource(R.string.calendar_paused_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
                 Surface(
-                    Modifier.fillMaxWidth().softCard(),
-                    shape = RoundedCornerShape(22.dp),
+                    Modifier.fillMaxWidth().softCard()
+                        .pointerInput(month) {
+                            var accumulated = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { accumulated = 0f },
+                                onDragEnd = {
+                                    val threshold = size.width * 0.25f
+                                    if (accumulated <= -threshold) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        monthEpochDay = month.plusMonths(1).atDay(1).toEpochDay()
+                                    } else if (accumulated >= threshold) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        monthEpochDay = month.minusMonths(1).atDay(1).toEpochDay()
+                                    }
+                                }
+                            ) { _, dragAmount -> accumulated += dragAmount }
+                        },
+                    shape = AppCardShapes.elevated,
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
@@ -106,8 +129,8 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.calendar_prev_month))
                             }
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(month.atDay(1).format(CalendarMonthFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                val totalsText = summary.totalMinorByCurrency.entries.sortedByDescending { it.value }.joinToString(" · ") { (currency, minor) -> MoneyUtils.format(minor, currency) }
+                                Text(month.atDay(1).format(calendarMonthFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                val totalsText = compactCurrencyTotals(summary.totalMinorByCurrency)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     if (totalsText.isBlank()) stringResource(R.string.calendar_no_paid) else stringResource(R.string.calendar_month_total, totalsText),
@@ -118,6 +141,14 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                             IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = month.plusMonths(1).atDay(1).toEpochDay() }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.calendar_next_month))
                             }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.fillMaxWidth(monthProgress).height(3.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary)
+                            )
                         }
                         Spacer(Modifier.height(8.dp))
                         TextButtonCalendarToday(onToday = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = today.withDayOfMonth(1).toEpochDay(); selectedEpochDay = today.toEpochDay() })
@@ -164,21 +195,49 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                 }
             }
         }
+        if (summary.repeats.isNotEmpty()) {
+            item {
+                Column {
+                    SectionHeader(stringResource(R.string.calendar_repeats_title))
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), AppCardShapes.card),
+                        shape = AppCardShapes.card,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                            summary.repeats.forEach { repeat ->
+                                val totalText = if (repeat.totalMinor > 0L) {
+                                    MoneyUtils.format(repeat.totalMinor, repeat.item.currencyCode)
+                                } else {
+                                    stringResource(R.string.free_label)
+                                }
+                                Text(
+                                    stringResource(R.string.calendar_repeat_row, repeat.item.name, repeat.count, totalText),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             Column {
                 SectionHeader(stringResource(R.string.calendar_day_selected))
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppSpacing.sm))
                 val dayTotal = selectedOccurrences.filter { it.item.costMinor > 0L }.groupBy { it.item.currencyCode }.mapValues { (_, list) -> list.sumOf { it.item.costMinor } }
-                val dayTotalText = dayTotal.entries.sortedByDescending { it.value }.joinToString(" · ") { (currency, minor) -> MoneyUtils.format(minor, currency) }
+                val dayTotalText = compactCurrencyTotals(dayTotal)
                 Text(selected.format(DateFmt) + if (dayTotalText.isNotBlank()) " · " + dayTotalText else "", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppSpacing.sm))
                 if (selectedOccurrences.isEmpty()) {
                     Surface(
-                        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
-                        shape = RoundedCornerShape(18.dp),
+                        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), AppCardShapes.card),
+                        shape = AppCardShapes.card,
                         color = MaterialTheme.colorScheme.surface
                     ) {
-                        Text(stringResource(R.string.calendar_empty_day), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.calendar_empty_day), Modifier.padding(AppSpacing.lg), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

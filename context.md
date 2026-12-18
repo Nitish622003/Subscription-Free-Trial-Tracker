@@ -26,6 +26,7 @@
 | Sync | Deferred to v1.2 (Firestore) | Auth-only in v1.1; merge rules modelled in `sync/` but `NoOpSyncEngine` default |
 | Auth UX | **Guest-first** — app usable signed-out; sign-in prompted from Settings | D1-A: no install friction |
 | Auto-import | **Notification Listener (opt-in, draft-only) + Receipt OCR (ML Kit)**; manual entry stays | D3-A/D5: nothing auto-saves; user confirms drafts |
+| Crash reporting | **No third-party crash SDK in v1**; rely on Play Console Android Vitals + local QA logs | Privacy-first stance, zero extra Data Safety collection beyond Auth email |
 | Language | English v1; es/pt-BR/de/hi later if traction | Global but staged |
 
 ## 4. Hard constraints

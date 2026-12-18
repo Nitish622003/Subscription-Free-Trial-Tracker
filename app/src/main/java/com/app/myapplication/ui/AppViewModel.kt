@@ -51,9 +51,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val message = MutableStateFlow<String?>(null)
     fun clearMessage() { message.value = null }
 
+    /** One-shot undo prompt. UI resolves the localized text and calls [undo] or [dismissUndo]. */
+    enum class UndoKind { DELETED, MARKED_PAID, CANCELLED }
+    data class UndoPrompt(val kind: UndoKind, val name: String, val restore: RenewalItem)
+    val undoPrompt = MutableStateFlow<UndoPrompt?>(null)
+    fun dismissUndo() { undoPrompt.value = null }
+    fun undo() {
+        val prompt = undoPrompt.value ?: return
+        undoPrompt.value = null
+        viewModelScope.launch {
+            repo.restore(prompt.restore, recordPriceHistory = prompt.kind == UndoKind.DELETED)
+            message.value = null
+        }
+    }
+
     fun save(item: RenewalItem) { viewModelScope.launch { repo.add(item); message.value = "Added ${item.name}" } }
     fun update(item: RenewalItem) { viewModelScope.launch { repo.update(item); message.value = "Saved" } }
-    fun delete(item: RenewalItem) { viewModelScope.launch { repo.delete(item); message.value = "Deleted ${item.name}" } }
+    fun delete(item: RenewalItem) {
+        viewModelScope.launch {
+            repo.delete(item)
+            undoPrompt.value = UndoPrompt(UndoKind.DELETED, item.name, item)
+        }
+    }
     fun duplicate(item: RenewalItem, onAdded: ((Long) -> Unit)? = null) {
         viewModelScope.launch {
             if (!canAdd()) { message.value = "Free limit reached"; return@launch }
@@ -62,8 +81,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onAdded?.invoke(id)
         }
     }
-    fun markPaid(item: RenewalItem) { viewModelScope.launch { repo.markPaid(item) } }
+    fun markPaid(item: RenewalItem) {
+        viewModelScope.launch {
+            repo.markPaid(item)
+            undoPrompt.value = UndoPrompt(UndoKind.MARKED_PAID, item.name, item)
+        }
+    }
     fun toggleActive(item: RenewalItem) { viewModelScope.launch { repo.setActive(item, !item.isActive) } }
+    fun cancel(item: RenewalItem, reasonKey: String? = null) {
+        viewModelScope.launch {
+            repo.cancel(item, reasonKey)
+            undoPrompt.value = UndoPrompt(UndoKind.CANCELLED, item.name, item)
+        }
+    }
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
     fun importFromJson(text: String) {
         viewModelScope.launch {

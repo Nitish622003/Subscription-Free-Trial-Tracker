@@ -94,8 +94,8 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
 
         if (isPremium) {
             Card(
-                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-                shape = RoundedCornerShape(16.dp),
+                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, com.app.myapplication.ui.theme.AppCardShapes.card),
+                shape = com.app.myapplication.ui.theme.AppCardShapes.card,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
@@ -111,8 +111,8 @@ fun PaywallScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
         } else if (products.isEmpty()) {
             Card(
-                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-                shape = RoundedCornerShape(16.dp),
+                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, com.app.myapplication.ui.theme.AppCardShapes.card),
+                shape = com.app.myapplication.ui.theme.AppCardShapes.card,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -196,8 +196,8 @@ private fun PlanCard(product: ProductDetails, busy: Boolean, selected: Boolean =
     val borderWidth = if (selected) 2.dp else 1.dp
     val containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
     Card(
-        Modifier.fillMaxWidth().border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
+        Modifier.fillMaxWidth().border(borderWidth, borderColor, com.app.myapplication.ui.theme.AppCardShapes.card),
+        shape = com.app.myapplication.ui.theme.AppCardShapes.card,
         elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 0.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {

@@ -50,8 +50,8 @@ fun BudgetForecastCard(vm: AppViewModel) {
         SectionHeader(stringResource(R.string.budget_section))
         Spacer(Modifier.height(10.dp))
         Card(
-            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-            shape = RoundedCornerShape(16.dp),
+            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, com.app.myapplication.ui.theme.AppCardShapes.card),
+            shape = com.app.myapplication.ui.theme.AppCardShapes.card,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {

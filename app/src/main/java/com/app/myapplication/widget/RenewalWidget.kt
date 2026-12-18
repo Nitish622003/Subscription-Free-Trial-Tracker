@@ -11,7 +11,9 @@ import androidx.glance.GlanceModifier
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
@@ -36,16 +38,15 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import com.app.myapplication.notifications.MarkPaidReceiver
 import com.app.myapplication.ui.theme.darkScheme
 import com.app.myapplication.ui.theme.lightScheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean)
-data class WidgetPalette(val background: Color, val surface: Color, val ink: Color, val muted: Color, val primary: Color, val outline: Color, val urgent: Color)
+data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean, val markPaidLabel: String)
+data class WidgetPalette(val background: Color, val surface: Color, val ink: Color, val muted: Color, val primary: Color, val onPrimary: Color, val outline: Color, val urgent: Color)
 data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>, val emptyText: String, val palette: WidgetPalette)
-
-private val WidgetDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
 class RenewalWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -82,21 +83,35 @@ private fun WidgetContent(data: WidgetData) {
                     Spacer(GlanceModifier.size(2.dp))
                 }
                 Row(
-                    GlanceModifier.fillMaxWidth().padding(vertical = 5.dp)
-                        .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra("item_id", row.id))),
+                    GlanceModifier.fillMaxWidth().padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium), modifier = GlanceModifier.defaultWeight())
-                    Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 12.sp))
+                    Column(
+                        modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra("item_id", row.id)))
+                    ) {
+                        Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                        Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 11.sp))
+                    }
                     Spacer(GlanceModifier.size(8.dp))
                     Text(row.amountText, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                    Spacer(GlanceModifier.size(8.dp))
+                    val markPaidIntent = Intent(context, MarkPaidReceiver::class.java)
+                        .setAction("com.app.myapplication.ACTION_MARK_PAID")
+                        .putExtra("item_id", row.id)
+                    Text(
+                        row.markPaidLabel,
+                        style = TextStyle(color = cp(data.palette.onPrimary), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        modifier = GlanceModifier
+                            .background(green)
+                            .cornerRadius(8.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .clickable(actionSendBroadcast(markPaidIntent))
+                    )
                 }
             }
         }
     }
 }
-
-private fun GlanceModifier.defaultWeight(): GlanceModifier = this
 
 
 
@@ -117,6 +132,7 @@ private suspend fun widgetPalette(context: Context): WidgetPalette {
         ink = scheme.onBackground,
         muted = scheme.onSurfaceVariant,
         primary = scheme.primary,
+        onPrimary = scheme.onPrimary,
         outline = scheme.outlineVariant,
         urgent = scheme.error
     )
@@ -130,7 +146,9 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
     val primary = totals.firstOrNull()
     val monthlyText = if (primary != null) MoneyUtils.format(primary.monthlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_month_suffix) else context.getString(com.app.myapplication.R.string.widget_no_spend)
     val subtitle = if (primary != null) primary.currencyCode + " · " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_year_suffix) else context.getString(com.app.myapplication.R.string.widget_add_sub)
-    val fmt = WidgetDateFmt
+    val locale = androidx.core.os.ConfigurationCompat.getLocales(context.resources.configuration).get(0) ?: Locale.ROOT
+    val fmt = DateTimeFormatter.ofPattern("d MMM", locale)
+    val paidLabel = context.getString(com.app.myapplication.R.string.widget_mark_paid)
     val rows = active.sortedWith(compareBy({ it.nextRenewalEpochDay }, { it.name })).take(3).map { item ->
         val date = java.time.LocalDate.ofEpochDay(item.nextRenewalEpochDay)
         val days = DateUtils.daysUntil(date, LocalDate.now())
@@ -139,7 +157,8 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
             name = item.name,
             amountText = if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else context.getString(com.app.myapplication.R.string.widget_free),
             whenText = DateUtils.relativeLabel(days) + " · " + date.format(fmt),
-            urgent = days in 0..2
+            urgent = days in 0..2,
+            markPaidLabel = paidLabel
         )
     }
     return WidgetData(monthlyText, subtitle, rows, context.getString(com.app.myapplication.R.string.widget_upcoming_empty), widgetPalette(context))

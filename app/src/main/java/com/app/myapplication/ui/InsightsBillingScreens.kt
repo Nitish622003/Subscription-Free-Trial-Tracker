@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.app.myapplication.R
 import com.app.myapplication.domain.BudgetGuardrail
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.ui.theme.AppCardShapes
+import com.app.myapplication.ui.theme.AppSpacing
 import java.time.format.DateTimeFormatter
 
 private val forecastWindows = listOf(30 to R.string.forecast_next_30, 90 to R.string.forecast_next_90, 180 to R.string.forecast_next_180, 365 to R.string.forecast_next_365)
@@ -82,24 +84,24 @@ fun InsightsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenItem: (Long) -> U
         val forecast = BudgetGuardrail.forecast(items, days = days)
         if (forecast == null || forecast.eventCount == 0) {
             Surface(
-                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
+                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card),
+                shape = AppCardShapes.card,
                 color = MaterialTheme.colorScheme.surface
             ) {
-                Text(stringResource(R.string.forecast_empty_window), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.forecast_empty_window), Modifier.padding(AppSpacing.lg), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             Surface(
-                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), RoundedCornerShape(22.dp)),
-                shape = RoundedCornerShape(22.dp),
+                Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), AppCardShapes.hero),
+                shape = AppCardShapes.hero,
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Box(Modifier.size(width = 34.dp, height = 4.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary))
+                Column(Modifier.padding(horizontal = 18.dp, vertical = AppSpacing.lg)) {
+                    Box(Modifier.size(width = 34.dp, height = 4.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary))
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.forecast_due, MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.forecast_charges, forecast.eventCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
+                    Text(localizedChargesLabel(forecast.eventCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
                     if (forecast.firstName != null && forecast.firstDate != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.forecast_first_charge, forecast.firstName, forecast.firstDate.format(DateFmt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
@@ -116,7 +118,13 @@ fun InsightsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenItem: (Long) -> U
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
+        TrialGuardSection(vm, onOpenItem = onOpenItem)
+        Spacer(Modifier.height(20.dp))
+        PriceRisesSection(vm, onOpenItem = onOpenItem)
+        Spacer(Modifier.height(20.dp))
+        CancellationSavingsSection(vm)
+        Spacer(Modifier.height(20.dp))
         StatsSection(vm)
         Spacer(Modifier.height(24.dp))
     }
@@ -138,8 +146,8 @@ fun BillingScreen(vm: AppViewModel, onBack: () -> Unit, onOpenPaywall: () -> Uni
         Text(stringResource(R.string.billing_section), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Card(
-            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-            shape = RoundedCornerShape(16.dp),
+            Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card),
+            shape = AppCardShapes.card,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
         ) {

@@ -1,5 +1,10 @@
 package com.app.myapplication.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -32,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +49,8 @@ import com.app.myapplication.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
@@ -53,6 +61,16 @@ import java.time.LocalDate
 fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var notifGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifGranted = granted
+    }
     val pages = listOf(
         Triple(stringResource(R.string.ob1_title), stringResource(R.string.ob1_body), stringResource(R.string.ob_bullet_1)),
         Triple(stringResource(R.string.ob2_title), stringResource(R.string.ob2_body), stringResource(R.string.ob_bullet_2)),
@@ -93,7 +111,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth().clayHero(),
-                shape = RoundedCornerShape(26.dp),
+                shape = com.app.myapplication.ui.theme.AppCardShapes.hero,
                 color = androidx.compose.ui.graphics.Color.Transparent
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -109,6 +127,39 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             }
             }
         }
+        if (page == pages.lastIndex && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, com.app.myapplication.ui.theme.AppCardShapes.card),
+                shape = com.app.myapplication.ui.theme.AppCardShapes.card,
+                color = if (notifGranted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        if (notifGranted) stringResource(R.string.ob_notif_allowed) else stringResource(R.string.ob_notif_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (notifGranted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!notifGranted) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.ob_notif_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(stringResource(R.string.allow_notifications), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             pages.indices.forEach { i ->
@@ -118,10 +169,10 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
         if (page != pages.lastIndex) {
-            Button(onClick = { page++ }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.ob_next), style = MaterialTheme.typography.labelLarge) }
+            Button(onClick = { page++ }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) { Text(stringResource(R.string.ob_next), style = MaterialTheme.typography.labelLarge) }
             TextButton(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.ob_skip)) }
         } else {
-            Button(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.ob_start), style = MaterialTheme.typography.labelLarge) }
+            Button(onClick = { scope.launch { vm.settings.setOnboardingDone(true) }; onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = com.app.myapplication.ui.theme.AppCardShapes.button) { Text(stringResource(R.string.ob_start), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

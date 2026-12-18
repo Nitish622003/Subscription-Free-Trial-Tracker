@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.app.myapplication.ui.theme.AppCardShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -72,17 +73,17 @@ fun Modifier.clayHero(): Modifier {
                     scheme.primaryContainer.copy(alpha = 0.82f)
                 )
             ),
-            RoundedCornerShape(26.dp)
+            AppCardShapes.hero
         )
-        .border(1.dp, scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(26.dp))
+        .border(1.dp, scheme.primary.copy(alpha = 0.22f), AppCardShapes.hero)
 }
 
 @Composable
 fun Modifier.softCard(): Modifier {
     val scheme = MaterialTheme.colorScheme
     return this
-        .background(scheme.surface, RoundedCornerShape(22.dp))
-        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+        .background(scheme.surface, AppCardShapes.elevated)
+        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), AppCardShapes.elevated)
 }
 
 @Composable
@@ -101,11 +102,11 @@ fun SkeletonCard(modifier: Modifier = Modifier) {
     Column(
         modifier
             .shimmer(shimmer)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface, AppCardShapes.elevated)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), AppCardShapes.elevated)
             .padding(18.dp)
     ) {
-        Box(Modifier.size(50.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)))
+        Box(Modifier.size(50.dp).background(MaterialTheme.colorScheme.surfaceVariant, AppCardShapes.tile))
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth(0.7f).height(18.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(9.dp)))
         Spacer(Modifier.height(8.dp))

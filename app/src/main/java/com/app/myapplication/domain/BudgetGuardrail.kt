@@ -68,7 +68,7 @@ object BudgetGuardrail {
             var guard = 0
             while (!date.isAfter(today.plusDays(windowDays.toLong())) && guard < 400) {
                 if (!date.isBefore(today)) events += date to item
-                val next = DateUtils.advance(date, item.recurrence, item.customDays) ?: break
+                val next = RenewalAnchor.advance(item, date) ?: break
                 date = next
                 guard++
             }

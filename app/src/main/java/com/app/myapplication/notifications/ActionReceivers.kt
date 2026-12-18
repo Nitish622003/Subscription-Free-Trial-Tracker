@@ -5,7 +5,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import com.app.myapplication.data.AppDatabase
-import com.app.myapplication.domain.DateUtils
+import com.app.myapplication.domain.RenewalAnchor
+import com.app.myapplication.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,14 +20,17 @@ class MarkPaidReceiver : BroadcastReceiver() {
             try {
                 val dao = AppDatabase.getInstance(context).renewalDao()
                 val item = dao.getById(id)
-                if (item != null && item.recurrence.name != "ONE_TIME") {
-                    val next = DateUtils.rollForward(item.nextRenewalDate, item.recurrence, item.customDays)
-                    val advanced = if (next == item.nextRenewalDate) {
-                        DateUtils.advance(item.nextRenewalDate, item.recurrence, item.customDays) ?: next
-                    } else next
-                    val updated = item.copy(nextRenewalEpochDay = advanced.toEpochDay())
+                if (item != null) {
+                    // Same anchoring rules as the in-app path so both stay in sync.
+                    val advanced = RenewalAnchor.advance(item, item.nextRenewalDate)
+                    val updated = if (advanced == null) {
+                        item.copy(isActive = false)
+                    } else {
+                        item.copy(nextRenewalEpochDay = RenewalAnchor.rollForward(item, advanced).toEpochDay())
+                    }
                     dao.update(updated)
-                    ReminderScheduler.schedule(context, updated)
+                    if (updated.isActive) ReminderScheduler.schedule(context, updated) else ReminderScheduler.cancel(context, updated.id)
+                    updateAllWidgets(context)
                 }
                 NotificationManagerCompat.from(context).cancel(id.toInt())
             } finally { pending.finish() }

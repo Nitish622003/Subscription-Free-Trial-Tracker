@@ -1,12 +1,11 @@
 package com.app.myapplication.data
 
 import android.content.Context
-import com.app.myapplication.domain.DateUtils
+import com.app.myapplication.domain.RenewalAnchor
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.notifications.ReminderScheduler
 import com.app.myapplication.widget.updateAllWidgets
 import kotlinx.coroutines.flow.Flow
-import java.time.LocalDate
 
 class RenewalRepository(
     context: Context,
@@ -58,15 +57,52 @@ class RenewalRepository(
         updateAllWidgets(appContext)
     }
     suspend fun delete(item: RenewalItem) { dao.delete(item); priceHistoryDao.deleteForItem(item.id); ReminderScheduler.cancel(appContext, item.id); updateAllWidgets(appContext) }
+    /** Writes [item] back verbatim under its existing id, used by undo after delete or mark paid. */
+    suspend fun restore(item: RenewalItem, recordPriceHistory: Boolean = false) {
+        dao.insertWithId(item)
+        if (recordPriceHistory) {
+            priceHistoryDao.insert(
+                PriceHistoryItem(
+                    itemId = item.id,
+                    costMinor = item.costMinor,
+                    currencyCode = item.currencyCode,
+                    recordedAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        }
+        if (item.isActive) ReminderScheduler.schedule(appContext, item) else ReminderScheduler.cancel(appContext, item.id)
+        updateAllWidgets(appContext)
+    }
     suspend fun deleteById(id: Long) { dao.deleteById(id); priceHistoryDao.deleteForItem(id); ReminderScheduler.cancel(appContext, id); updateAllWidgets(appContext) }
     suspend fun setActive(item: RenewalItem, active: Boolean) {
-        val updated = if (active) item.copy(isActive = true, nextRenewalEpochDay = DateUtils.rollForward(item.nextRenewalDate, item.recurrence, item.customDays).toEpochDay()) else item.copy(isActive = false)
+        val updated = if (active) {
+            item.copy(
+                isActive = true,
+                cancelledAtEpochDay = null,
+                cancelReason = null,
+                nextRenewalEpochDay = RenewalAnchor.rollForward(item, item.nextRenewalDate).toEpochDay()
+            )
+        } else {
+            item.copy(isActive = false)
+        }
         dao.update(updated); if (active) ReminderScheduler.schedule(appContext, updated) else ReminderScheduler.cancel(appContext, item.id)
         updateAllWidgets(appContext)
     }
+    suspend fun cancel(item: RenewalItem, reasonKey: String?) {
+        val safeReason = reasonKey?.takeIf { it in com.app.myapplication.domain.CancellationSavings.ALL_REASONS }
+        val updated = item.copy(
+            isActive = false,
+            cancelledAtEpochDay = java.time.LocalDate.now().toEpochDay(),
+            cancelReason = safeReason,
+            updatedAtEpochMs = System.currentTimeMillis()
+        )
+        dao.update(updated)
+        ReminderScheduler.cancel(appContext, item.id)
+        updateAllWidgets(appContext)
+    }
     suspend fun markPaid(item: RenewalItem) {
-        val advanced = DateUtils.advance(item.nextRenewalDate, item.recurrence, item.customDays)
-        val updated = if (advanced == null) item.copy(isActive = false) else item.copy(nextRenewalEpochDay = DateUtils.rollForward(advanced, item.recurrence, item.customDays).toEpochDay())
+        val advanced = RenewalAnchor.advance(item, item.nextRenewalDate)
+        val updated = if (advanced == null) item.copy(isActive = false) else item.copy(nextRenewalEpochDay = RenewalAnchor.rollForward(item, advanced).toEpochDay())
         dao.update(updated); if (updated.isActive) ReminderScheduler.schedule(appContext, updated) else ReminderScheduler.cancel(appContext, item.id)
         updateAllWidgets(appContext)
     }

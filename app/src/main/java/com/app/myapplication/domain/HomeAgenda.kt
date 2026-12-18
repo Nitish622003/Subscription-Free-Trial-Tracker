@@ -4,7 +4,7 @@ import com.app.myapplication.data.RenewalItem
 import java.time.LocalDate
 
 /** Status filter used by the Home list/agenda. */
-enum class HomeStatusFilter { ALL, ACTIVE, PAUSED }
+enum class HomeStatusFilter { ALL, ACTIVE, PAUSED, CANCELLED }
 
 /** Ordering choices for the flat Home list. Agenda sections always remain date-ordered. */
 enum class HomeSort { DATE, NAME, COST_HIGH_TO_LOW, COST_LOW_TO_HIGH }
@@ -26,9 +26,10 @@ data class HomeQuery(
             item.category.label.contains(q, ignoreCase = true) ||
             item.currencyCode.contains(q, ignoreCase = true)
         val matchesStatus = when (status) {
-            HomeStatusFilter.ALL -> true
+            HomeStatusFilter.ALL -> !item.isCancelled
             HomeStatusFilter.ACTIVE -> item.isActive
-            HomeStatusFilter.PAUSED -> !item.isActive
+            HomeStatusFilter.PAUSED -> !item.isActive && !item.isCancelled
+            HomeStatusFilter.CANCELLED -> item.isCancelled
         }
         val matchesCategory = categories.isEmpty() || item.category in categories
         return matchesText && matchesStatus && matchesCategory
@@ -41,7 +42,8 @@ enum class AgendaSection(val title: String) {
     NEXT_7_DAYS("Next 7 days"),
     NEXT_30_DAYS("Next 30 days"),
     LATER("Later"),
-    PAUSED("Paused")
+    PAUSED("Paused"),
+    CANCELLED("Cancelled")
 }
 
 data class AgendaGroup(val section: AgendaSection, val items: List<RenewalItem>)
@@ -62,6 +64,7 @@ object HomeAgenda {
     fun apply(items: List<RenewalItem>, query: HomeQuery): List<RenewalItem> = sort(filter(items, query), query.sort)
 
     fun sectionFor(item: RenewalItem, today: LocalDate): AgendaSection {
+        if (item.isCancelled) return AgendaSection.CANCELLED
         if (!item.isActive) return AgendaSection.PAUSED
         val days = DateUtils.daysUntil(LocalDate.ofEpochDay(item.nextRenewalEpochDay), today)
         return when {

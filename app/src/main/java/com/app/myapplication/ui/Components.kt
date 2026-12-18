@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,12 +56,27 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.ui.theme.AppCardShapes
 import com.app.myapplication.ui.theme.MyApplicationTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-val DateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+/**
+ * Locale aware date formatter. Derived from the observable configuration so it follows
+ * system language changes without an app restart (lint NonObservableLocale safe).
+ */
+@Composable
+fun rememberDateFormatter(pattern: String = "d MMM yyyy"): DateTimeFormatter {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val locale = androidx.core.os.ConfigurationCompat.getLocales(configuration).get(0)
+        ?: java.util.Locale.ROOT
+    return androidx.compose.runtime.remember(locale, pattern) { DateTimeFormatter.ofPattern(pattern, locale) }
+}
+
+/** Date formatter that tracks the current locale. Must be read from a composable scope. */
+val DateFmt: DateTimeFormatter
+    @Composable get() = rememberDateFormatter()
 
 @Composable
 fun RenewalCategory.localizedLabel(): String = stringResource(
@@ -86,10 +102,29 @@ fun Recurrence.localizedLabel(): String = stringResource(
 
 @Composable
 fun localizedRelativeLabel(days: Long): String = when {
-    days < 0 -> if (days == -1L) stringResource(R.string.rel_overdue_one) else stringResource(R.string.rel_overdue_many, -days)
+    days < 0 -> pluralStringResource(R.plurals.days_overdue_count, (-days).toInt(), (-days).toInt())
     days == 0L -> stringResource(R.string.rel_today)
     days == 1L -> stringResource(R.string.rel_tomorrow)
-    else -> stringResource(R.string.rel_in_days, days)
+    else -> pluralStringResource(R.plurals.days_in_count, days.toInt(), days.toInt())
+}
+
+@Composable
+fun localizedDaysLabel(days: Int): String = pluralStringResource(R.plurals.days_count, days, days)
+
+@Composable
+fun localizedItemsLabel(count: Int): String = pluralStringResource(R.plurals.items_count, count, count)
+
+@Composable
+fun localizedChargesLabel(count: Int): String = pluralStringResource(R.plurals.charges_count, count, count)
+
+/** Compact per currency totals: first two entries, then "and N more". Keeps headers from wrapping. */
+@Composable
+fun compactCurrencyTotals(totals: Map<String, Long>, maxShown: Int = 2): String {
+    if (totals.isEmpty()) return ""
+    val sorted = totals.entries.sortedByDescending { it.value }
+    val shown = sorted.take(maxShown).joinToString(" · ") { (currency, minor) -> MoneyUtils.format(minor, currency) }
+    val rest = sorted.size - maxShown
+    return if (rest <= 0) shown else shown + " " + if (rest == 1) stringResource(R.string.currency_more_one, rest) else stringResource(R.string.currency_more_many, rest)
 }
 
 internal fun categoryColors(scheme: ColorScheme, category: RenewalCategory): Pair<Color, Color> = when (category) {
@@ -124,9 +159,11 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val pillFg: Color
     val pillText: String
     val pausedLabel = stringResource(R.string.paused_label)
+    val cancelledLabel = stringResource(R.string.cancelled_label)
+    val inactiveLabel = if (item.isCancelled) cancelledLabel else pausedLabel
     val recurrenceText = item.recurrence.localizedLabel()
     if (!item.isActive) {
-        pillBg = scheme.surface; pillFg = scheme.onSurfaceVariant; pillText = pausedLabel
+        pillBg = scheme.surface; pillFg = scheme.onSurfaceVariant; pillText = inactiveLabel
     } else if (days <= 2) {
         pillBg = scheme.errorContainer; pillFg = scheme.onErrorContainer; pillText = localizedRelativeLabel(days)
     } else if (days <= 7) {
@@ -137,7 +174,7 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val meta = buildString {
         append(recurrenceText)
         if (item.costMinor > 0) append(" · ").append(item.currencyCode)
-        if (!item.isActive) append(" · ").append(pausedLabel)
+        if (!item.isActive) append(" · ").append(inactiveLabel)
     }
     val urgentBorder = if (item.isActive && days in 0..2) scheme.error else scheme.outlineVariant
     val urgentWidth = if (item.isActive && days in 0..2) 1.5.dp else 1.dp
@@ -150,15 +187,15 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     Card(
         onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
         interactionSource = interactionSource,
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale }.shadow(cardElevation, RoundedCornerShape(18.dp), ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, RoundedCornerShape(18.dp)).semantics { contentDescription = cardDescription; role = Role.Button },
-        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale }.shadow(cardElevation, AppCardShapes.elevated, ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, AppCardShapes.elevated).semantics { contentDescription = cardDescription; role = Role.Button },
+        shape = AppCardShapes.elevated,
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation, pressedElevation = cardElevation),
         colors = CardDefaults.cardColors(containerColor = container)
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(50.dp).background(tileBg, RoundedCornerShape(16.dp)),
+                    Modifier.size(50.dp).background(tileBg, AppCardShapes.tile),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -209,7 +246,7 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 18.dp, height = 3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp)))
+        Box(Modifier.size(width = 18.dp, height = 3.dp).background(MaterialTheme.colorScheme.primary, AppCardShapes.pill))
         Spacer(Modifier.size(8.dp))
         Text(
             text.uppercase(),
@@ -241,7 +278,7 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
             Button(
                 onClick = onAction,
                 modifier = Modifier.height(48.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = AppCardShapes.button
             ) { Text(actionLabel, style = MaterialTheme.typography.labelLarge) }
         }
     }

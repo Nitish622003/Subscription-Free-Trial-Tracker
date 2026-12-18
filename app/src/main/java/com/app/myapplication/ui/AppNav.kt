@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
@@ -90,8 +89,31 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
     }
     val start = if (!onboarded) OnboardingRoute else HomeRoute
     val glassState = rememberGlassState()
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    val undoPrompt by vm.undoPrompt.collectAsState()
+    val undoName = undoPrompt?.name.orEmpty()
+    val deletedMessage = stringResource(R.string.deleted_item_message, undoName)
+    val markedMessage = stringResource(R.string.marked_paid_message, undoName)
+    val cancelledMessage = stringResource(R.string.cancelled_item_message, undoName)
+    val undoLabel = stringResource(R.string.undo_action)
+    LaunchedEffect(undoPrompt) {
+        val prompt = undoPrompt ?: return@LaunchedEffect
+        val message = when (prompt.kind) {
+            AppViewModel.UndoKind.DELETED -> deletedMessage
+            AppViewModel.UndoKind.MARKED_PAID -> markedMessage
+            AppViewModel.UndoKind.CANCELLED -> cancelledMessage
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Long
+        )
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undo() else vm.dismissUndo()
+    }
     val hideChrome = route.contains("Onboarding") || route.contains("Add") || route.contains("Edit") || route.contains("SignIn") || route.contains("SignUp") || route.contains("Forgot") || route.contains("Drafts") || route.contains("Paywall") || route.contains("Billing")
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (hideChrome || useTwoPane) return@Scaffold
             Column {
@@ -130,7 +152,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             }
         },
         floatingActionButton = {
-            if (route.contains("Home")) FloatingActionButton(onClick = { nav.navigate(AddRoute) }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+            if (route.contains("Home")) FloatingActionButton(onClick = { nav.navigate(AddRoute) }, shape = com.app.myapplication.ui.theme.AppCardShapes.tile, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item_desc))
             }
         }
@@ -159,7 +181,7 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
             // targetRoute drives the transition; pane visibility below reads the live route.
             @Suppress("UNUSED_EXPRESSION") targetRoute
             NavHost(navController = nav, startDestination = start, modifier = Modifier.weight(1f)) {
-            composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }) }
+            composable<HomeRoute> { HomeScreen(vm, onAdd = { nav.navigate(AddRoute) }, onOpen = { id -> if (useTwoPane) { selectedDetailId = id; showDetailPane = true } else nav.navigate(DetailRoute(id)) }, onOnboarding = { nav.navigate(OnboardingRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }, onOpenInsights = { nav.navigate(InsightsRoute) }) }
             composable<SettingsRoute> { SettingsScreen(vm, onSignIn = { nav.navigate(SignInRoute) }, onOpenDrafts = { nav.navigate(DraftsRoute) }, onOpenPaywall = { nav.navigate(PaywallRoute) }, onOpenBilling = { nav.navigate(BillingRoute) }) }
             composable<SignInRoute> { SignInScreen(vm, onSignUp = { nav.navigate(SignUpRoute) }, onForgot = { nav.navigate(ForgotRoute) }, onDone = { nav.popBackStack() }) }
             composable<SignUpRoute> { SignUpScreen(vm, onBackToSignIn = { nav.popBackStack() }, onDone = { nav.popBackStack(SignInRoute, inclusive = true) }) }

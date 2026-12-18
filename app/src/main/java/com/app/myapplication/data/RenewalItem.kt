@@ -24,9 +24,13 @@ data class RenewalItem(
     // v1.1: stable identity for sync + optimistic-concurrency timestamp. Defaulted so
     // all existing call sites / backup v1 imports keep compiling unchanged.
     val clientId: String = "",
-    val updatedAtEpochMs: Long = 0L
+    val updatedAtEpochMs: Long = 0L,
+    // v1.2 cancellation tracking (nullable so all existing call sites & v1-v4 backups stay valid).
+    val cancelledAtEpochDay: Long? = null,
+    val cancelReason: String? = null
 ) {
     val startDate: LocalDate get() = LocalDate.ofEpochDay(startEpochDay)
     val nextRenewalDate: LocalDate get() = LocalDate.ofEpochDay(nextRenewalEpochDay)
+    val isCancelled: Boolean get() = cancelledAtEpochDay != null
 }
 

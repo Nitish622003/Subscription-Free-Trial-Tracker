@@ -74,6 +74,14 @@ object ShareReport {
                     .append(MoneyUtils.format(slice.yearlyMinor, primaryCurrency, locale)).append("\n")
             }
         }
+        val savings = CancellationSavings.summarize(items, today)
+        if (savings.cancelledCount > 0 && savings.hasSavings) {
+            val savedText = savings.annualizedSavedByCurrency.entries
+                .sortedByDescending { it.value }
+                .joinToString(" · ") { (cur, minor) -> MoneyUtils.format(minor, cur, locale) }
+            sb.append("\nSaved by cancelling (").append(savings.cancelledCount).append("): ")
+                .append(savedText).append("/year\n")
+        }
         return sb.toString().trimEnd()
     }
 }

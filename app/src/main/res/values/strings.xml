@@ -440,4 +440,80 @@
     <string name="calendar_dow_sat">Sa</string>
     <string name="calendar_dow_sun">Su</string>
     <string name="calendar_day_selected">Selected day</string>
+    <string name="currency_more_one">and %1$d more currency</string>
+    <string name="currency_more_many">and %1$d more currencies</string>
+    <plurals name="days_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="days_overdue_count">
+        <item quantity="one">%1$d day overdue</item>
+        <item quantity="other">%1$d days overdue</item>
+    </plurals>
+    <plurals name="days_in_count">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <plurals name="charges_count">
+        <item quantity="one">%1$d charge</item>
+        <item quantity="other">%1$d charges</item>
+    </plurals>
+    <plurals name="subscriptions_detected_count">
+        <item quantity="one">%1$d detected subscription to review</item>
+        <item quantity="other">%1$d detected subscriptions to review</item>
+    </plurals>
+    <plurals name="items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="undo_action">Undo</string>
+    <string name="deleted_item_message">Deleted %1$s</string>
+    <string name="marked_paid_message">Marked %1$s paid</string>
+    <string name="trial_guard_title">Trials ending soon</string>
+    <string name="trial_guard_body">%1$s converts in %2$s. Cancel before it charges you.</string>
+    <string name="trial_guard_empty">No trials ending in the next %1$d days.</string>
+    <string name="trial_guard_total">%1$s will be charged if you do nothing</string>
+    <string name="price_rises_title">Price rises</string>
+    <string name="price_rises_body">%1$s now costs %2$s more than when you added it.</string>
+    <string name="price_rises_empty">No price changes recorded yet.</string>
+    <string name="price_rises_total">Up %1$s in total</string>
+    <string name="price_rises_row">%1$s more · %2$s</string>
+    <string name="open_label">Open</string>
+    <string name="calendar_repeats_title">Repeating this month</string>
+    <string name="calendar_repeat_row">%1$s · %2$d× this month · %3$s</string>
+    <string name="widget_mark_paid">Paid</string>
+    <string name="ob_notif_title">Turn on reminders?</string>
+    <string name="ob_notif_body">Get a 9:00 AM alert before free trials convert or subscriptions renew. Change anytime in Settings.</string>
+    <string name="ob_notif_allowed">Reminders enabled</string>
+    <string name="theme_preview_light">Light</string>
+    <string name="theme_preview_dark">Dark</string>
+    <plurals name="home_trials_ending_count">
+        <item quantity="one">%1$d free trial ending in 7 days</item>
+        <item quantity="other">%1$d free trials ending in 7 days</item>
+    </plurals>
+    <string name="home_trials_ending_cta">Review in Insights</string>
+    <string name="cancelled_label">Cancelled</string>
+    <string name="filter_cancelled">Cancelled</string>
+    <string name="agenda_cancelled">Cancelled</string>
+    <string name="cancelled_item_message">Cancelled %1$s</string>
+    <string name="cancelled_on_label">Cancelled on</string>
+    <string name="cancel_reason_label">Reason</string>
+    <string name="cancel_subscription_action">Mark cancelled</string>
+    <string name="cancel_dialog_title">Mark as cancelled?</string>
+    <string name="cancel_dialog_body">Reminders stop and this item moves out of your active spend. Pick an optional reason to track savings.</string>
+    <string name="cancel_confirm_action">Mark cancelled</string>
+    <string name="keep_label">Keep</string>
+    <string name="cancel_reason_too_expensive">Too expensive</string>
+    <string name="cancel_reason_not_used">Not using it</string>
+    <string name="cancel_reason_trial_ended">Trial ended</string>
+    <string name="cancel_reason_switched">Switched service</string>
+    <string name="cancel_reason_other">Other</string>
+    <string name="cancelled_savings_title">Saved by cancelling</string>
+    <string name="cancelled_savings_empty">No cancelled items yet. Mark a subscription cancelled from its detail screen to track savings.</string>
+    <string name="cancelled_savings_annual">%1$s/year avoided</string>
+    <string name="cancelled_savings_since">Estimated saved so far: %1$s</string>
+    <plurals name="cancelled_count">
+        <item quantity="one">%1$d cancelled item</item>
+        <item quantity="other">%1$d cancelled items</item>
+    </plurals>
 </resources>

@@ -9,10 +9,18 @@ object CalendarOccurrences {
 
     data class Occurrence(val date: LocalDate, val item: RenewalItem)
 
+    /** Summary of an item that fires more than once in a calendar month (e.g. weekly items). */
+    data class ItemMonthSummary(
+        val item: RenewalItem,
+        val count: Int,
+        val totalMinor: Long
+    )
+
     data class MonthSummary(
         val month: YearMonth,
         val byDay: Map<LocalDate, List<Occurrence>>,
-        val totalMinorByCurrency: Map<String, Long>
+        val totalMinorByCurrency: Map<String, Long>,
+        val repeats: List<ItemMonthSummary> = emptyList()
     )
 
     fun occurrencesInMonth(items: List<RenewalItem>, month: YearMonth): List<Occurrence> {
@@ -22,6 +30,7 @@ object CalendarOccurrences {
         for (item in items) {
             if (!item.isActive) continue
             val anchor = LocalDate.ofEpochDay(item.nextRenewalEpochDay)
+            val anchorDay = RenewalAnchor.anchorDay(item)
             when (item.recurrence) {
                 Recurrence.ONE_TIME -> {
                     if (!anchor.isBefore(start) && !anchor.isAfter(end)) out += Occurrence(anchor, item)
@@ -43,13 +52,13 @@ object CalendarOccurrences {
                 Recurrence.MONTHLY -> {
                     var date = anchor
                     while (date.isBefore(start)) {
-                        val next = date.plusMonths(1)
+                        val next = DateUtils.advance(date, Recurrence.MONTHLY, anchorDayOfMonth = anchorDay) ?: break
                         if (next == date) break
                         date = next
                     }
                     while (!date.isAfter(end)) {
                         if (!date.isBefore(start)) out += Occurrence(date, item)
-                        val next = date.plusMonths(1)
+                        val next = DateUtils.advance(date, Recurrence.MONTHLY, anchorDayOfMonth = anchorDay) ?: break
                         if (next == date) break
                         date = next
                     }
@@ -61,7 +70,8 @@ object CalendarOccurrences {
                         if (candidateYear > year) year = candidateYear
                     }
                     while (true) {
-                        val d = runCatching { anchor.withYear(year) }.getOrElse { anchor.with(java.time.temporal.TemporalAdjusters.lastDayOfMonth()).withYear(year) }
+                        val firstOfTargetMonth = LocalDate.of(year, anchor.month, 1)
+                        val d = firstOfTargetMonth.withDayOfMonth(anchorDay.coerceIn(1, firstOfTargetMonth.lengthOfMonth()))
                         if (d.isAfter(end) && year > end.year) break
                         if (!d.isBefore(start) && !d.isAfter(end)) out += Occurrence(d, item)
                         year++
@@ -77,6 +87,18 @@ object CalendarOccurrences {
         val occ = occurrencesInMonth(items, month)
         val byDay = occ.groupBy { it.date }
         val totals = occ.filter { it.item.costMinor > 0L }.groupBy { it.item.currencyCode }.mapValues { (_, list) -> list.sumOf { it.item.costMinor } }
-        return MonthSummary(month, byDay, totals)
+        val repeats = occ.groupBy { it.item.id }
+            .values
+            .filter { it.size >= 2 }
+            .map { group ->
+                val sample = group.first().item
+                ItemMonthSummary(
+                    item = sample,
+                    count = group.size,
+                    totalMinor = if (sample.costMinor > 0L) sample.costMinor * group.size else 0L
+                )
+            }
+            .sortedWith(compareByDescending<ItemMonthSummary> { it.totalMinor }.thenBy { it.item.name.lowercase() })
+        return MonthSummary(month, byDay, totals, repeats)
     }
 }

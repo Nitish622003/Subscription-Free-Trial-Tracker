@@ -64,10 +64,12 @@ import com.app.myapplication.domain.HomeStatusFilter
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.premium.FreePremiumManager
+import com.app.myapplication.ui.theme.AppCardShapes
+import com.app.myapplication.ui.theme.AppSpacing
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOnboarding: () -> Unit, onOpenDrafts: () -> Unit = {}) {
+fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOnboarding: () -> Unit, onOpenDrafts: () -> Unit = {}, onOpenInsights: () -> Unit = {}) {
     val items by vm.items.collectAsState()
     val totals by vm.totals.collectAsState()
     val draftCount by vm.pendingDraftCount.collectAsState()
@@ -99,7 +101,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = AppSpacing.screen, end = AppSpacing.screen, top = AppSpacing.screen, bottom = 96.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -130,9 +132,29 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                         Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.size(10.dp))
                         Text(
-                            if (draftCount == 1) stringResource(R.string.detected_one) else stringResource(R.string.detected_many, draftCount),
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.subscriptions_detected_count, draftCount, draftCount),
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                }
+            }
+            val trialWarnings = com.app.myapplication.domain.TrialGuard.trialsEndingSoon(items, withinDays = 7)
+            if (trialWarnings.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Surface(onClick = onOpenInsights, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.size(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                androidx.compose.ui.res.pluralStringResource(R.plurals.home_trials_ending_count, trialWarnings.size, trialWarnings.size),
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                stringResource(R.string.home_trials_ending_cta),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
                     }
                 }
             }
@@ -147,7 +169,12 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 )
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    listOf(HomeStatusFilter.ALL to R.string.filter_all, HomeStatusFilter.ACTIVE to R.string.filter_active, HomeStatusFilter.PAUSED to R.string.filter_paused).forEach { (value, labelRes) ->
+                    listOf(
+                        HomeStatusFilter.ALL to R.string.filter_all,
+                        HomeStatusFilter.ACTIVE to R.string.filter_active,
+                        HomeStatusFilter.PAUSED to R.string.filter_paused,
+                        HomeStatusFilter.CANCELLED to R.string.filter_cancelled
+                    ).forEach { (value, labelRes) ->
                         androidx.compose.material3.FilterChip(
                             selected = statusFilter == value, onClick = { statusName = value.name }, label = { Text(stringResource(labelRes)) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -225,21 +252,21 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
             Spacer(Modifier.height(10.dp))
             if (totals.isEmpty()) {
                 Surface(
-                    Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
-                    shape = RoundedCornerShape(18.dp),
+                    Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card),
+                    shape = AppCardShapes.card,
                     color = MaterialTheme.colorScheme.surface
                 ) {
-                    Text(stringResource(R.string.totals_empty_hint), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.totals_empty_hint), Modifier.padding(AppSpacing.lg), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 val primary = totals.first()
                 Surface(
                     Modifier.fillMaxWidth().clayHero(),
-                    shape = RoundedCornerShape(26.dp),
+                    shape = AppCardShapes.hero,
                     color = androidx.compose.ui.graphics.Color.Transparent
                 ) {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        Box(Modifier.size(width = 34.dp, height = 4.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary))
+                    Column(Modifier.padding(horizontal = AppSpacing.screen, vertical = 18.dp)) {
+                        Box(Modifier.size(width = 34.dp, height = 4.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary))
                         Spacer(Modifier.height(10.dp))
                         Text(MoneyUtils.format(primary.monthlyMinor, primary.currencyCode), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Spacer(Modifier.height(4.dp))
@@ -319,5 +346,6 @@ private fun agendaSectionTitle(section: com.app.myapplication.domain.AgendaSecti
         com.app.myapplication.domain.AgendaSection.NEXT_30_DAYS -> R.string.agenda_next30
         com.app.myapplication.domain.AgendaSection.LATER -> R.string.agenda_later
         com.app.myapplication.domain.AgendaSection.PAUSED -> R.string.agenda_paused
+        com.app.myapplication.domain.AgendaSection.CANCELLED -> R.string.agenda_cancelled
     }
 )

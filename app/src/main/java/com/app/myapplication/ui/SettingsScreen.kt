@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import com.app.myapplication.ui.theme.AppCardShapes
 import com.app.myapplication.ui.theme.blurb
+import com.app.myapplication.ui.theme.darkScheme
 import com.app.myapplication.ui.theme.label
+import com.app.myapplication.ui.theme.lightScheme
 import com.app.myapplication.ui.theme.swatches
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -158,7 +161,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.account_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 if (authUser == null) {
                     Text(stringResource(com.app.myapplication.R.string.not_signed_in), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -183,7 +186,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.premium_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Text(if (isPremium) stringResource(com.app.myapplication.R.string.premium_settings_active) else stringResource(com.app.myapplication.R.string.premium_settings_free), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (isPremium) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
@@ -198,7 +201,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.security_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -228,7 +231,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.defaults_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
         Text(stringResource(com.app.myapplication.R.string.appearance_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
@@ -278,24 +281,38 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             }
         }
         Spacer(Modifier.height(14.dp))
-        // Live preview mini card in the selected palette
+        // Live side-by-side light & dark preview cards in the selected palette
         run {
-            val sw = selectedAppTheme.swatches()
-            Surface(
-                modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).background(sw.container, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(22.dp).background(sw.primary, RoundedCornerShape(999.dp)))
+            val light = selectedAppTheme.lightScheme()
+            val dark = selectedAppTheme.darkScheme()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(
+                    stringResource(com.app.myapplication.R.string.theme_preview_light) to light,
+                    stringResource(com.app.myapplication.R.string.theme_preview_dark) to dark
+                ).forEach { (modeLabel, previewScheme) ->
+                    Surface(
+                        modifier = Modifier.weight(1f).border(1.dp, previewScheme.outlineVariant, AppCardShapes.card),
+                        shape = AppCardShapes.card,
+                        color = previewScheme.background
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(28.dp).background(previewScheme.primaryContainer, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(14.dp).background(previewScheme.primary, RoundedCornerShape(999.dp)))
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Text(modeLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = previewScheme.onBackground, maxLines = 1)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Surface(shape = RoundedCornerShape(10.dp), color = previewScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(8.dp)) {
+                                    Text(selectedAppTheme.label(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = previewScheme.onSurface, maxLines = 1)
+                                    Spacer(Modifier.height(4.dp))
+                                    Box(Modifier.size(width = 40.dp, height = 6.dp).background(previewScheme.tertiary, RoundedCornerShape(999.dp)))
+                                }
+                            }
+                        }
                     }
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(selectedAppTheme.label(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(selectedAppTheme.blurb(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Box(Modifier.size(width = 44.dp, height = 10.dp).background(sw.tertiary, RoundedCornerShape(999.dp)))
                 }
             }
         }
@@ -351,7 +368,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.notifications_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -371,7 +388,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
         Spacer(Modifier.height(28.dp))
         SectionHeader(stringResource(com.app.myapplication.R.string.detection_section))
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -396,7 +413,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
                 if (draftCount > 0) {
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = onOpenDrafts, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) {
-                        Text(if (draftCount == 1) stringResource(com.app.myapplication.R.string.review_one) else stringResource(com.app.myapplication.R.string.review_many, draftCount), style = MaterialTheme.typography.labelLarge)
+                        Text(androidx.compose.ui.res.pluralStringResource(com.app.myapplication.R.plurals.subscriptions_detected_count, draftCount, draftCount), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -406,7 +423,7 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
             SectionHeader(stringResource(com.app.myapplication.R.string.backup_section))
         }
         Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
         Text(stringResource(com.app.myapplication.R.string.backup_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))

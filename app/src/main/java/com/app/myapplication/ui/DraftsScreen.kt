@@ -66,8 +66,8 @@ fun DraftsScreen(vm: AppViewModel, onBack: () -> Unit) {
 @Composable
 private fun DraftCard(draft: DetectedDraft, onAdd: () -> Unit, onDismiss: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
+        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, com.app.myapplication.ui.theme.AppCardShapes.card),
+        shape = com.app.myapplication.ui.theme.AppCardShapes.card,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {

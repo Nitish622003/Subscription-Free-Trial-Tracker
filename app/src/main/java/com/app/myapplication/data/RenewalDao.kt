@@ -27,6 +27,10 @@ interface RenewalDao {
     @Insert
     suspend fun insert(item: RenewalItem): Long
 
+    /** Re-inserts a row keeping its original id, used by undo after delete. */
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertWithId(item: RenewalItem): Long
+
     @Update
     suspend fun update(item: RenewalItem)
 
