@@ -50,18 +50,37 @@ private fun textStyle(
     letterSpacing = letterSpacing.sp
 )
 
+/** Tabular-numeral styles for aligned currency figures across cards and hero summaries. */
+val MoneyTextStyle: TextStyle = TextStyle(
+    fontFamily = AppFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 18.sp,
+    lineHeight = 22.sp,
+    letterSpacing = (-0.4).sp,
+    fontFeatureSettings = "tnum"
+)
+
+val HeroMoneyTextStyle: TextStyle = TextStyle(
+    fontFamily = DisplayFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 38.sp,
+    lineHeight = 44.sp,
+    letterSpacing = (-0.8).sp,
+    fontFeatureSettings = "tnum"
+)
+
 val Typography = Typography(
-    displaySmall = textStyle(34, 40, FontWeight.SemiBold, -0.3f, DisplayFontFamily),
-    headlineLarge = textStyle(30, 38, FontWeight.SemiBold, -0.3f, DisplayFontFamily),
+    displaySmall = textStyle(34, 40, FontWeight.SemiBold, -0.4f, DisplayFontFamily),
+    headlineLarge = textStyle(30, 38, FontWeight.SemiBold, -0.35f, DisplayFontFamily),
     headlineMedium = textStyle(26, 34, FontWeight.Bold, -0.3f, DisplayFontFamily),
     headlineSmall = textStyle(22, 29, FontWeight.SemiBold, -0.2f, DisplayFontFamily),
-    titleLarge = textStyle(20, 26, FontWeight.SemiBold, -0.2f, DisplayFontFamily),
-    titleMedium = textStyle(16, 22, FontWeight.SemiBold),
+    titleLarge = textStyle(18, 24, FontWeight.SemiBold, -0.2f, AppFontFamily),
+    titleMedium = textStyle(16, 22, FontWeight.SemiBold, -0.1f, AppFontFamily),
     titleSmall = textStyle(14, 20, FontWeight.SemiBold),
     bodyLarge = textStyle(16, 24),
     bodyMedium = textStyle(14, 21),
     bodySmall = textStyle(13, 18),
     labelLarge = textStyle(14, 20, FontWeight.SemiBold),
-    labelMedium = textStyle(12, 16, FontWeight.Medium, 0.4f),
-    labelSmall = textStyle(11, 16, FontWeight.Medium, 0.6f)
+    labelMedium = textStyle(12, 16, FontWeight.Medium, 0.3f),
+    labelSmall = textStyle(11, 15, FontWeight.Medium, 0.5f)
 )

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Side-by-side label for the ui-refactor debug build. Remove with applicationIdSuffix before merging. -->
+    <string name="app_name">Renewals New</string>
+</resources>

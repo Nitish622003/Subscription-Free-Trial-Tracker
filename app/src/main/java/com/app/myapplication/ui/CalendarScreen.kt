@@ -124,38 +124,56 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = month.minusMonths(1).atDay(1).toEpochDay() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.calendar_prev_month))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = AppCardShapes.card,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = month.minusMonths(1).atDay(1).toEpochDay() }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.calendar_prev_month))
+                                }
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(month.atDay(1).format(calendarMonthFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    val totalsText = compactCurrencyTotals(summary.totalMinorByCurrency)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        if (totalsText.isBlank()) stringResource(R.string.calendar_no_paid) else stringResource(R.string.calendar_month_total, totalsText),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = month.plusMonths(1).atDay(1).toEpochDay() }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.calendar_next_month))
+                                }
                             }
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(month.atDay(1).format(calendarMonthFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                val totalsText = compactCurrencyTotals(summary.totalMinorByCurrency)
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    if (totalsText.isBlank()) stringResource(R.string.calendar_no_paid) else stringResource(R.string.calendar_month_total, totalsText),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.weight(1f).height(3.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth(monthProgress).height(3.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary)
                                 )
                             }
-                            IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = month.plusMonths(1).atDay(1).toEpochDay() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.calendar_next_month))
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            androidx.compose.foundation.layout.Box(
-                                Modifier.fillMaxWidth(monthProgress).height(3.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.primary)
-                            )
+                            Spacer(Modifier.size(10.dp))
+                            TextButtonCalendarToday(onToday = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = today.withDayOfMonth(1).toEpochDay(); selectedEpochDay = today.toEpochDay() })
                         }
                         Spacer(Modifier.height(8.dp))
-                        TextButtonCalendarToday(onToday = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); monthEpochDay = today.withDayOfMonth(1).toEpochDay(); selectedEpochDay = today.toEpochDay() })
-                        Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth()) {
                             dowLabels.forEach { label ->
-                                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Text(
+                                    label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
                             }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -187,7 +205,9 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                         }
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.error))
+                            Box(Modifier.size(7.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary))
+                            Spacer(Modifier.size(6.dp))
+                            Box(Modifier.size(7.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.error))
                             Spacer(Modifier.size(6.dp))
                             Text(stringResource(R.string.calendar_urgent_dot), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -205,18 +225,27 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
                         shape = AppCardShapes.card,
                         color = MaterialTheme.colorScheme.surface
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                            summary.repeats.forEach { repeat ->
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            summary.repeats.forEachIndexed { idx, repeat ->
                                 val totalText = if (repeat.totalMinor > 0L) {
                                     MoneyUtils.format(repeat.totalMinor, repeat.item.currencyCode)
                                 } else {
                                     stringResource(R.string.free_label)
                                 }
-                                Text(
-                                    stringResource(R.string.calendar_repeat_row, repeat.item.name, repeat.count, totalText),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        stringResource(R.string.calendar_repeat_row, repeat.item.name, repeat.count, totalText),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (idx != summary.repeats.lastIndex) {
+                                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                }
                             }
                         }
                     }
@@ -262,8 +291,18 @@ fun CalendarScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onOpenInsights: () 
 
 @Composable
 private fun TextButtonCalendarToday(onToday: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onToday, modifier = Modifier.height(48.dp)) {
-        Text(stringResource(R.string.calendar_today), style = MaterialTheme.typography.labelLarge)
+    Surface(
+        onClick = onToday,
+        shape = AppCardShapes.pill,
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Text(
+            stringResource(R.string.calendar_today),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }
 
@@ -275,7 +314,7 @@ private fun CalendarDayCell(date: LocalDate, today: LocalDate, selected: Boolean
     val hasUrgent = occurrences.any { it.item.isActive && DateUtils.daysUntil(it.date, today) in 0..2 }
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(targetValue = if (isPressed) 0.92f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "dayPress")
+    val scale by animateFloatAsState(targetValue = if (isPressed) 0.90f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "dayPress")
     val dayTotal = occurrences.filter { it.item.costMinor > 0L }.sumOf { it.item.costMinor }
     val currency = occurrences.firstOrNull()?.item?.currencyCode
     val desc = buildString {
@@ -286,7 +325,7 @@ private fun CalendarDayCell(date: LocalDate, today: LocalDate, selected: Boolean
     }
     val bg = when {
         selected -> scheme.primary
-        isToday -> scheme.primaryContainer
+        isToday -> scheme.primaryContainer.copy(alpha = 0.6f)
         else -> androidx.compose.ui.graphics.Color.Transparent
     }
     val fg = when {
@@ -294,12 +333,20 @@ private fun CalendarDayCell(date: LocalDate, today: LocalDate, selected: Boolean
         isToday -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
+    val cellBorder = when {
+        isToday && !selected -> scheme.primary.copy(alpha = 0.7f)
+        else -> androidx.compose.ui.graphics.Color.Transparent
+    }
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        modifier = modifier.aspectRatio(1f).padding(2.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier = modifier
+            .aspectRatio(1f)
+            .padding(2.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .border(1.25.dp, cellBorder, AppCardShapes.button)
             .semantics { contentDescription = desc; role = Role.Button; this.selected = selected },
-        shape = RoundedCornerShape(14.dp),
+        shape = AppCardShapes.button,
         color = bg
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -308,11 +355,12 @@ private fun CalendarDayCell(date: LocalDate, today: LocalDate, selected: Boolean
                 Spacer(Modifier.height(3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (hasUrgent) {
-                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(999.dp)).background(scheme.error))
-                    } else if (hasAny) {
-                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(999.dp)).background(if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.primary))
-                    } else {
-                        Spacer(Modifier.size(7.dp))
+                        Box(Modifier.size(6.dp).clip(AppCardShapes.pill).background(if (selected) scheme.onPrimary else scheme.error))
+                    }
+                    if (hasAny && !hasUrgent) {
+                        Box(Modifier.size(6.dp).clip(AppCardShapes.pill).background(if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.primary))
+                    } else if (!hasAny) {
+                        Spacer(Modifier.size(6.dp))
                     }
                 }
             }

@@ -66,6 +66,7 @@ import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.premium.FreePremiumManager
 import com.app.myapplication.ui.theme.AppCardShapes
 import com.app.myapplication.ui.theme.AppSpacing
+import com.app.myapplication.ui.theme.HeroMoneyTextStyle
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -260,17 +261,74 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 }
             } else {
                 val primary = totals.first()
+                val scheme = MaterialTheme.colorScheme
                 Surface(
                     Modifier.fillMaxWidth().clayHero(),
                     shape = AppCardShapes.hero,
                     color = androidx.compose.ui.graphics.Color.Transparent
                 ) {
-                    Column(Modifier.padding(horizontal = AppSpacing.screen, vertical = 18.dp)) {
-                        Box(Modifier.size(width = 34.dp, height = 4.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary))
-                        Spacer(Modifier.height(10.dp))
-                        Text(MoneyUtils.format(primary.monthlyMinor, primary.currencyCode), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Spacer(Modifier.height(4.dp))
-                        Text(stringResource(R.string.home_summary_line, primary.currencyCode, MoneyUtils.format(primary.yearlyMinor, primary.currencyCode), MoneyUtils.format(primary.next30DaysMinor, primary.currencyCode), primary.activeCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
+                    Column(Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.screen)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(width = 32.dp, height = 4.dp).clip(AppCardShapes.pill).background(scheme.primary))
+                            Spacer(Modifier.weight(1f))
+                            Surface(shape = AppCardShapes.pill, color = scheme.surface.copy(alpha = 0.65f)) {
+                                Text(
+                                    primary.currencyCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            MoneyUtils.format(primary.monthlyMinor, primary.currencyCode),
+                            style = HeroMoneyTextStyle,
+                            color = scheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(AppSpacing.sm)
+                        ) {
+                            Surface(
+                                Modifier.weight(1f),
+                                shape = AppCardShapes.compact,
+                                color = scheme.surface.copy(alpha = 0.58f)
+                            ) {
+                                Text(
+                                    stringResource(R.string.stats_per_year, MoneyUtils.format(primary.yearlyMinor, primary.currencyCode)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                            Surface(
+                                Modifier.weight(1f),
+                                shape = AppCardShapes.compact,
+                                color = scheme.surface.copy(alpha = 0.58f)
+                            ) {
+                                Text(
+                                    stringResource(R.string.stats_next30, MoneyUtils.format(primary.next30DaysMinor, primary.currencyCode)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            localizedItemsLabel(primary.activeCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.78f)
+                        )
                     }
                 }
                 totals.drop(1).forEach { t ->
@@ -286,12 +344,23 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit, onOn
                 }
             }
             if (next != null) {
+                val nextDays = DateUtils.daysUntil(next.nextRenewalDate)
+                val dotColor = if (nextDays in 0..2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface, AppCardShapes.card)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f), AppCardShapes.card)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(8.dp).clip(AppCardShapes.pill).background(dotColor))
+                    Spacer(Modifier.size(10.dp))
                     Text(stringResource(R.string.next_prefix), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(next.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val amt = if (next.costMinor > 0) MoneyUtils.format(next.costMinor, next.currencyCode) else stringResource(R.string.free_label)
-                    Text(" — ${localizedRelativeLabel(DateUtils.daysUntil(next.nextRenewalDate))}, ${next.nextRenewalDate.format(DateFmt)} · $amt", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(" — ${localizedRelativeLabel(nextDays)}, ${next.nextRenewalDate.format(DateFmt)} · $amt", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

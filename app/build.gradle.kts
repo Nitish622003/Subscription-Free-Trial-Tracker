@@ -44,6 +44,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Side-by-side install against main (com.nitish.renewals) during UI refactor.
+            // Remove this block before merging ui-refactor back into main.
+            applicationIdSuffix = ".refactor"
+        }
         release {
             if (keystorePropsFile.exists()) signingConfig = signingConfigs.getByName("release")
             optimization {
@@ -61,6 +66,16 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                listOf("roborazzi.test.record", "roborazzi.test.verify", "roborazzi.test.compare").forEach { key ->
+                    System.getProperty(key)?.let { test.systemProperty(key, it) }
+                }
+            }
+        }
     }
 }
 
@@ -105,6 +120,15 @@ dependencies {
     // re-add `implementation(libs.googleid)` after a Kotlin 2.4 upgrade.
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

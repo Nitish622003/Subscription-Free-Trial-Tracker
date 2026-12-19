@@ -136,24 +136,50 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
     val density = LocalDensity.current
     Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 20.dp, vertical = 20.dp)) {
         Text(stringResource(com.app.myapplication.R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(com.app.myapplication.R.string.settings_summary_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                stringResource(com.app.myapplication.R.string.account_section) to "account",
-                stringResource(com.app.myapplication.R.string.premium_section) to "premium",
-                stringResource(com.app.myapplication.R.string.security_section) to "security",
-                stringResource(com.app.myapplication.R.string.defaults_section) to "defaults",
-                stringResource(com.app.myapplication.R.string.notifications_section) to "notifications",
-                stringResource(com.app.myapplication.R.string.backup_section) to "backup"
-            ).forEach { (label, key) ->
-                androidx.compose.material3.FilterChip(
-                    selected = false,
-                    onClick = { val y = sectionOffsets[key] ?: 0; scope.launch { scrollState.animateScrollTo(maxOf(0, y)) } },
-                    label = { Text(label) },
-                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)
+        Surface(
+            modifier = Modifier.fillMaxWidth().clayHero(),
+            shape = AppCardShapes.hero,
+            color = androidx.compose.ui.graphics.Color.Transparent
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(com.app.myapplication.R.string.settings_summary_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(com.app.myapplication.R.string.settings_summary_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                )
+                Spacer(Modifier.height(12.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        stringResource(com.app.myapplication.R.string.account_section) to "account",
+                        stringResource(com.app.myapplication.R.string.premium_section) to "premium",
+                        stringResource(com.app.myapplication.R.string.security_section) to "security",
+                        stringResource(com.app.myapplication.R.string.defaults_section) to "defaults",
+                        stringResource(com.app.myapplication.R.string.notifications_section) to "notifications",
+                        stringResource(com.app.myapplication.R.string.backup_section) to "backup"
+                    ).forEach { (label, key) ->
+                        Surface(
+                            onClick = { val y = sectionOffsets[key] ?: 0; scope.launch { scrollState.animateScrollTo(maxOf(0, y)) } },
+                            shape = AppCardShapes.pill,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(24.dp))

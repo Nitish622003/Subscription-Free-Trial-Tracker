@@ -8,9 +8,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -20,7 +23,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,9 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.myapplication.R
+import com.app.myapplication.ui.theme.AppCardShapes
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -116,43 +123,73 @@ fun RenewalApp(vm: AppViewModel = viewModel(), deepLinkItemId: Long? = null, onD
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (hideChrome || useTwoPane) return@Scaffold
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.glassBar(glassState)) {
-                    val colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
+            val scheme = MaterialTheme.colorScheme
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                NavigationBar(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = AppCardShapes.hero,
+                            ambientColor = scheme.onSurface.copy(alpha = 0.12f),
+                            spotColor = scheme.onSurface.copy(alpha = 0.16f)
+                        )
+                        .clip(AppCardShapes.hero)
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), AppCardShapes.hero)
+                        .glassBar(glassState)
+                ) {
+                    val colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = scheme.onPrimaryContainer,
+                        selectedTextColor = scheme.primary,
+                        unselectedIconColor = scheme.onSurfaceVariant,
+                        unselectedTextColor = scheme.onSurfaceVariant,
+                        indicatorColor = scheme.primaryContainer
+                    )
                     NavigationBarItem(
                         selected = route.contains("Home"),
                         onClick = { nav.navigate(HomeRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.home_title)) },
-                        label = { Text(stringResource(R.string.home_title), style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(R.string.home_title), style = MaterialTheme.typography.labelMedium, fontWeight = if (route.contains("Home")) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) },
                         colors = colors
                     )
                     NavigationBarItem(
                         selected = route.contains("Insights"),
                         onClick = { nav.navigate(InsightsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.insights_route)) },
-                        label = { Text(stringResource(R.string.insights_route), style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(R.string.insights_route), style = MaterialTheme.typography.labelMedium, fontWeight = if (route.contains("Insights")) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) },
                         colors = colors
                     )
                     NavigationBarItem(
                         selected = route.contains("Calendar"),
                         onClick = { nav.navigate(CalendarRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.calendar_route)) },
-                        label = { Text(stringResource(R.string.calendar_route), style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(R.string.calendar_route), style = MaterialTheme.typography.labelMedium, fontWeight = if (route.contains("Calendar")) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) },
                         colors = colors
                     )
                     NavigationBarItem(
                         selected = route.contains("Settings"),
                         onClick = { nav.navigate(SettingsRoute) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title)) },
-                        label = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.labelMedium, fontWeight = if (route.contains("Settings")) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) },
                         colors = colors
                     )
                 }
             }
         },
         floatingActionButton = {
-            if (route.contains("Home")) FloatingActionButton(onClick = { nav.navigate(AddRoute) }, shape = com.app.myapplication.ui.theme.AppCardShapes.tile, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+            if (route.contains("Home")) FloatingActionButton(
+                onClick = { nav.navigate(AddRoute) },
+                shape = AppCardShapes.tile,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp, pressedElevation = 2.dp)
+            ) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item_desc))
             }
         }

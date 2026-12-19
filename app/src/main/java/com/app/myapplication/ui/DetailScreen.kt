@@ -52,6 +52,7 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.ui.theme.AppCardShapes
 import com.app.myapplication.ui.theme.AppSpacing
+import com.app.myapplication.ui.theme.HeroMoneyTextStyle
 
 @Composable
 fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Long) -> Unit, onOpenDuplicate: ((Long) -> Unit)? = null) {
@@ -85,21 +86,70 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
             Spacer(Modifier.weight(1f))
             CategoryPill(it.category)
         }
+        Spacer(Modifier.height(14.dp))
+        val scheme = MaterialTheme.colorScheme
+        val (tileBg, tileFg) = categoryColors(scheme, it.category)
+        val daysLeft = DateUtils.daysUntil(it.nextRenewalDate)
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth().clayHero(),
+            shape = AppCardShapes.hero,
+            color = androidx.compose.ui.graphics.Color.Transparent
+        ) {
+            Column(Modifier.padding(AppSpacing.screen)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .background(tileBg, AppCardShapes.tile)
+                            .border(1.dp, tileFg.copy(alpha = 0.16f), AppCardShapes.tile),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            it.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = tileFg,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.size(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(it.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            it.recurrence.localizedLabel() + if (it.recurrence.name == "CUSTOM_DAYS") " " + stringResource(R.string.custom_days_suffix, it.customDays ?: 0) else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.78f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        if (it.costMinor > 0) MoneyUtils.format(it.costMinor, it.currencyCode) else stringResource(R.string.free_label),
+                        style = HeroMoneyTextStyle.copy(fontSize = androidx.compose.ui.unit.TextUnit(34f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                        color = scheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val statusBadgeText = when {
+                        it.isCancelled -> stringResource(R.string.cancelled_label)
+                        !it.isActive -> stringResource(R.string.paused_label)
+                        else -> localizedRelativeLabel(daysLeft)
+                    }
+                    val badgeBg = if (it.isActive && daysLeft in 0..2) scheme.errorContainer else scheme.surface.copy(alpha = 0.65f)
+                    val badgeFg = if (it.isActive && daysLeft in 0..2) scheme.onErrorContainer else scheme.onPrimaryContainer
+                    androidx.compose.material3.Surface(shape = AppCardShapes.pill, color = badgeBg) {
+                        Text(
+                            statusBadgeText,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
-        Text(it.recurrence.localizedLabel(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(it.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        if (it.costMinor > 0) {
-            Text(MoneyUtils.format(it.costMinor, it.currencyCode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(10.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CategoryPill(it.category)
-            Spacer(Modifier.size(8.dp))
-            Text(it.recurrence.localizedLabel() + if (it.recurrence.name == "CUSTOM_DAYS") " " + stringResource(R.string.custom_days_suffix, it.customDays ?: 0) else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(20.dp))
         val rows = mutableListOf(
             stringResource(R.string.cost_label) to if (it.costMinor > 0) MoneyUtils.format(it.costMinor, it.currencyCode) else stringResource(R.string.free_label),
             stringResource(R.string.next_date_label) to "${it.nextRenewalDate.format(DateFmt)} · ${localizedRelativeLabel(DateUtils.daysUntil(it.nextRenewalDate))}",
@@ -142,19 +192,25 @@ fun DetailScreen(vm: AppViewModel, itemId: Long, onBack: () -> Unit, onEdit: (Lo
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.active_switch_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (it.isActive) stringResource(R.string.reminders_on_body) else stringResource(R.string.paused_no_reminders_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = it.isActive, onCheckedChange = { selected -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleActive(it.copy(isActive = !selected)) }, modifier = Modifier.semantics { contentDescription = activeSwitchDesc }, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
-        }
         Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card),
+            shape = AppCardShapes.card,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.active_switch_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (it.isActive) stringResource(R.string.reminders_on_body) else stringResource(R.string.paused_no_reminders_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = it.isActive, onCheckedChange = { selected -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleActive(it.copy(isActive = !selected)) }, modifier = Modifier.semantics { contentDescription = activeSwitchDesc }, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         SectionHeader(stringResource(R.string.detail_actions))
         Spacer(Modifier.height(8.dp))
         if (it.isActive) {
-            Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = AppCardShapes.button) {
+            Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.markPaid(it) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = AppCardShapes.button) {
                 Text(if (it.category.name == "TRIAL") stringResource(R.string.mark_trial_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(10.dp))

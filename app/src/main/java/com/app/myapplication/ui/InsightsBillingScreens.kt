@@ -46,11 +46,13 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.domain.BudgetGuardrail
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.ui.theme.AppCardShapes
 import com.app.myapplication.ui.theme.AppSpacing
+import com.app.myapplication.ui.theme.HeroMoneyTextStyle
 import java.time.format.DateTimeFormatter
 
 private val forecastWindows = listOf(30 to R.string.forecast_next_30, 90 to R.string.forecast_next_90, 180 to R.string.forecast_next_180, 365 to R.string.forecast_next_365)
@@ -99,7 +101,7 @@ fun InsightsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenItem: (Long) -> U
                 Column(Modifier.padding(horizontal = 18.dp, vertical = AppSpacing.lg)) {
                     Box(Modifier.size(width = 34.dp, height = 4.dp).clip(AppCardShapes.pill).background(MaterialTheme.colorScheme.primary))
                     Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.forecast_due, MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(stringResource(R.string.forecast_due, MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)), style = HeroMoneyTextStyle.copy(fontSize = 32.sp), color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.height(4.dp))
                     Text(localizedChargesLabel(forecast.eventCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
                     if (forecast.firstName != null && forecast.firstDate != null) {

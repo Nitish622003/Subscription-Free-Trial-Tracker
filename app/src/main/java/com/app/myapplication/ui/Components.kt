@@ -57,6 +57,7 @@ import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.ui.theme.AppCardShapes
+import com.app.myapplication.ui.theme.MoneyTextStyle
 import com.app.myapplication.ui.theme.MyApplicationTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -153,7 +154,7 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
     val scheme = MaterialTheme.colorScheme
     val days = DateUtils.daysUntil(item.nextRenewalDate)
     val (tileBg, tileFg) = categoryColors(scheme, item.category)
-    val container = if (!item.isActive) scheme.surfaceVariant else scheme.surface
+    val container = if (!item.isActive) scheme.surfaceVariant.copy(alpha = 0.65f) else scheme.surface
     val nameColor = if (!item.isActive) scheme.onSurfaceVariant else scheme.onSurface
     val pillBg: Color
     val pillFg: Color
@@ -176,66 +177,153 @@ fun RenewalCard(item: RenewalItem, onClick: () -> Unit, onMarkPaid: (() -> Unit)
         if (item.costMinor > 0) append(" · ").append(item.currencyCode)
         if (!item.isActive) append(" · ").append(inactiveLabel)
     }
-    val urgentBorder = if (item.isActive && days in 0..2) scheme.error else scheme.outlineVariant
-    val urgentWidth = if (item.isActive && days in 0..2) 1.5.dp else 1.dp
+    val accentStripeColor: Color? = when {
+        !item.isActive -> null
+        days in 0..2 -> scheme.error
+        days in 3..7 -> scheme.tertiary
+        else -> null
+    }
+    val cardBorderColor = when {
+        item.isActive && days in 0..2 -> scheme.error.copy(alpha = 0.35f)
+        !item.isActive -> scheme.outlineVariant.copy(alpha = 0.6f)
+        else -> scheme.outlineVariant.copy(alpha = 0.85f)
+    }
     val cardElevation = if (item.isActive) 2.dp else 0.dp
     val haptics = LocalHapticFeedback.current
     val cardDescription = stringResource(R.string.a11y_card_summary, item.name, localizedRelativeLabel(days), if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else stringResource(R.string.free_label))
     val interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(targetValue = if (isPressed) 0.985f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "cardPress")
+    val pressScale by animateFloatAsState(targetValue = if (isPressed) 0.982f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "cardPress")
     Card(
         onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
         interactionSource = interactionSource,
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale }.shadow(cardElevation, AppCardShapes.elevated, ambientColor = scheme.onSurface.copy(alpha = 0.08f), spotColor = scheme.onSurface.copy(alpha = 0.08f)).border(urgentWidth, urgentBorder, AppCardShapes.elevated).semantics { contentDescription = cardDescription; role = Role.Button },
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .shadow(cardElevation, AppCardShapes.elevated, ambientColor = scheme.onSurface.copy(alpha = 0.06f), spotColor = scheme.onSurface.copy(alpha = 0.08f))
+            .border(1.dp, cardBorderColor, AppCardShapes.elevated)
+            .semantics { contentDescription = cardDescription; role = Role.Button },
         shape = AppCardShapes.elevated,
-        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation, pressedElevation = cardElevation),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = container)
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (accentStripeColor != null) {
                 Box(
-                    Modifier.size(50.dp).background(tileBg, AppCardShapes.tile),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (!item.isActive) scheme.onSurfaceVariant else tileFg,
-                        fontWeight = FontWeight.Bold
+                    Modifier
+                        .padding(start = 6.dp, top = 16.dp, bottom = 16.dp)
+                        .size(width = 4.dp, height = 56.dp)
+                        .background(accentStripeColor, AppCardShapes.pill)
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(
+                        start = if (accentStripeColor != null) 12.dp else 18.dp,
+                        end = 18.dp,
+                        top = 15.dp,
+                        bottom = 14.dp
                     )
-                }
-                Spacer(Modifier.size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = nameColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(3.dp))
-                    Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.size(12.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    if (item.costMinor > 0) {
-                        Text(MoneyUtils.format(item.costMinor, item.currencyCode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (item.isActive) scheme.primary else nameColor, maxLines = 1)
-                        Text(item.currencyCode, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                    } else {
-                        Text(stringResource(R.string.free_label), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .background(if (!item.isActive) scheme.surfaceVariant else tileBg, AppCardShapes.tile)
+                            .border(1.dp, if (!item.isActive) scheme.outlineVariant.copy(alpha = 0.5f) else tileFg.copy(alpha = 0.14f), AppCardShapes.tile),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (!item.isActive) scheme.onSurfaceVariant else tileFg,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.size(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.name,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = nameColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            meta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.size(10.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (item.costMinor > 0) {
+                            Text(
+                                MoneyUtils.format(item.costMinor, item.currencyCode),
+                                style = MoneyTextStyle,
+                                color = if (item.isActive) scheme.onSurface else scheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                item.currencyCode,
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
+                                color = scheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            Surface(shape = AppCardShapes.pill, color = scheme.primaryContainer.copy(alpha = 0.7f)) {
+                                Text(
+                                    stringResource(R.string.free_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
-                    Text(pillText, style = MaterialTheme.typography.labelMedium, color = pillFg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                Text(item.nextRenewalDate.format(DateFmt), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                if (onMarkPaid != null && item.isActive) {
-                    Spacer(Modifier.size(10.dp))
-                    FilledTonalButton(
-                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMarkPaid() },
-                        modifier = Modifier.height(48.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-                    ) {
-                        Text(if (item.category == RenewalCategory.TRIAL) stringResource(R.string.mark_ended) else stringResource(R.string.mark_paid), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = AppCardShapes.pill, color = pillBg) {
+                        Text(
+                            pillText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = pillFg,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        item.nextRenewalDate.format(DateFmt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                    if (onMarkPaid != null && item.isActive) {
+                        Spacer(Modifier.size(10.dp))
+                        FilledTonalButton(
+                            onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMarkPaid() },
+                            modifier = Modifier.height(36.dp),
+                            shape = AppCardShapes.compact,
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                containerColor = scheme.primaryContainer,
+                                contentColor = scheme.onPrimaryContainer
+                            ),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                if (item.category == RenewalCategory.TRIAL) stringResource(R.string.mark_ended) else stringResource(R.string.mark_paid),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
                     }
                 }
             }
@@ -258,26 +346,43 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun EmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            Modifier.size(76.dp).clayHero(),
+            Modifier
+                .size(104.dp)
+                .background(scheme.primaryContainer.copy(alpha = 0.42f), AppCardShapes.pill)
+                .border(1.dp, scheme.primary.copy(alpha = 0.14f), AppCardShapes.pill),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .background(scheme.primaryContainer, AppCardShapes.pill)
+                    .border(1.dp, scheme.primary.copy(alpha = 0.22f), AppCardShapes.pill),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Notifications,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
         }
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(22.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = scheme.onBackground)
         Spacer(Modifier.height(8.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onAction,
-                modifier = Modifier.height(48.dp).fillMaxWidth(),
+                modifier = Modifier.height(52.dp).fillMaxWidth(),
                 shape = AppCardShapes.button
             ) { Text(actionLabel, style = MaterialTheme.typography.labelLarge) }
         }
