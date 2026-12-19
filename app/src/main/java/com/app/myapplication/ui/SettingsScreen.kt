@@ -463,6 +463,60 @@ fun SettingsScreen(vm: AppViewModel, onSignIn: () -> Unit = {}, onOpenDrafts: ()
         if (status.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(status, style = MaterialTheme.typography.bodyMedium) }
             }
         }
+        Spacer(Modifier.height(28.dp))
+        androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { sectionOffsets["diagnostics"] = it.positionInParent().y.toInt() }) {
+            SectionHeader(stringResource(com.app.myapplication.R.string.diagnostics_section))
+        }
+        Spacer(Modifier.height(10.dp))
+        val crashStore = remember(context) { com.app.myapplication.crash.CrashStore(context) }
+        var crashEntry by remember { mutableStateOf(crashStore.latest()) }
+        val crashSubject = stringResource(com.app.myapplication.R.string.crash_share_subject)
+        val crashChooser = stringResource(com.app.myapplication.R.string.crash_share_chooser)
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppCardShapes.card), shape = AppCardShapes.card, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(if (crashEntry == null) com.app.myapplication.R.string.crash_none_title else com.app.myapplication.R.string.crash_found_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(if (crashEntry == null) com.app.myapplication.R.string.crash_none_body else com.app.myapplication.R.string.crash_found_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val entry = crashEntry
+                if (entry != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "${entry.throwableType}${entry.message?.let { ": " + it.take(120) } ?: ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 3
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = {
+                            val body = com.app.myapplication.crash.CrashFormat.render(entry)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, crashSubject)
+                                putExtra(Intent.EXTRA_TEXT, body)
+                            }
+                            context.startActivity(Intent.createChooser(intent, crashChooser))
+                        }, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp)) {
+                            Text(stringResource(com.app.myapplication.R.string.crash_share_action), style = MaterialTheme.typography.labelLarge)
+                        }
+                        OutlinedButton(onClick = {
+                            crashStore.clear()
+                            crashEntry = null
+                        }, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp)) {
+                            Text(stringResource(com.app.myapplication.R.string.crash_clear_action), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
         val msg by vm.message.collectAsState()
         if (msg != null) Text(msg ?: "", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(28.dp))

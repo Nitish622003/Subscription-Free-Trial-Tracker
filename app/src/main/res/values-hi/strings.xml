@@ -514,4 +514,14 @@
         <item quantity="one">%1$d रद्द आइटम</item>
         <item quantity="other">%1$d रद्द आइटम</item>
     </plurals>
+
+    <string name="diagnostics_section">डायग्नोस्टिक्स</string>
+    <string name="crash_none_title">कोई क्रैश दर्ज नहीं</string>
+    <string name="crash_none_body">अगर ऐप क्रैश होगा, रिपोर्ट सिर्फ़ इस डिवाइस पर रहेगी। कुछ भी अपने आप अपलोड नहीं होता।</string>
+    <string name="crash_found_title">पिछला क्रैश दर्ज</string>
+    <string name="crash_found_body">सिर्फ़ इस डिवाइस पर सहेजा गया। मदद चाहिए तभी साझा करें।</string>
+    <string name="crash_share_action">क्रैश रिपोर्ट साझा करें</string>
+    <string name="crash_clear_action">साफ़ करें</string>
+    <string name="crash_share_chooser">क्रैश रिपोर्ट साझा करें</string>
+    <string name="crash_share_subject">Renewals क्रैश रिपोर्ट</string>
 </resources>

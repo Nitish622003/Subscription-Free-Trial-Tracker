@@ -522,4 +522,14 @@
         <item quantity="many">%1$d de itens cancelados</item>
         <item quantity="other">%1$d itens cancelados</item>
     </plurals>
+
+    <string name="diagnostics_section">Diagnóstico</string>
+    <string name="crash_none_title">Nenhuma falha registrada</string>
+    <string name="crash_none_body">Se o app falhar, o relatório fica apenas neste dispositivo. Nada é enviado automaticamente.</string>
+    <string name="crash_found_title">Última falha registrada</string>
+    <string name="crash_found_body">Salvo apenas neste dispositivo. Compartilhe somente se quiser ajuda para depurar.</string>
+    <string name="crash_share_action">Compartilhar relatório</string>
+    <string name="crash_clear_action">Limpar</string>
+    <string name="crash_share_chooser">Compartilhar relatório de falha</string>
+    <string name="crash_share_subject">Relatório de falha do Renewals</string>
 </resources>
