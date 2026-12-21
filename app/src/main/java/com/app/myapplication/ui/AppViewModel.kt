@@ -1,4 +1,4 @@
-package com.app.myapplication.ui
+﻿package com.app.myapplication.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -9,6 +9,8 @@ import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.auth.AuthUser
 import com.app.myapplication.data.Backup
 import com.app.myapplication.data.DetectedDraft
+import com.app.myapplication.data.FormDraft
+import com.app.myapplication.data.FormDraftCodec
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.RenewalRepository
 import com.app.myapplication.data.SettingsRepository
@@ -20,7 +22,7 @@ import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.premium.BillingManager
-import com.app.myapplication.premium.FreePremiumManager
+import com.app.myapplication.security.PinHasher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +35,6 @@ import java.time.LocalDate
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val repo = RenewalRepository(app)
     val settings = SettingsRepository(app)
-    val premium = FreePremiumManager()
     val billing = BillingManager(app)
     val auth: AuthRepository = AuthFactory.create(app)
 
@@ -48,7 +49,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         repo.observePendingDrafts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val pendingDraftCount: StateFlow<Int> =
         repo.observePendingDraftCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-    val message = MutableStateFlow<String?>(null)
+
+    /** One-shot localized feedback. UI resolves through [UiMessage.localized]. */
+    val message = MutableStateFlow<UiMessage?>(null)
     fun clearMessage() { message.value = null }
 
     /** One-shot undo prompt. UI resolves the localized text and calls [undo] or [dismissUndo]. */
@@ -65,8 +68,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun save(item: RenewalItem) { viewModelScope.launch { repo.add(item); message.value = "Added ${item.name}" } }
-    fun update(item: RenewalItem) { viewModelScope.launch { repo.update(item); message.value = "Saved" } }
+    fun save(item: RenewalItem) { viewModelScope.launch { repo.add(item); message.value = UiMessage.Added(item.name) } }
+    fun update(item: RenewalItem) { viewModelScope.launch { repo.update(item); message.value = UiMessage.Saved } }
     fun delete(item: RenewalItem) {
         viewModelScope.launch {
             repo.delete(item)
@@ -75,9 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun duplicate(item: RenewalItem, onAdded: ((Long) -> Unit)? = null) {
         viewModelScope.launch {
-            if (!canAdd()) { message.value = "Free limit reached"; return@launch }
+            if (!canAdd()) { message.value = UiMessage.FreeLimit; return@launch }
             val id = repo.duplicate(item)
-            message.value = "Duplicated ${item.name}"
+            message.value = UiMessage.Duplicated(item.name)
             onAdded?.invoke(id)
         }
     }
@@ -95,20 +98,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
-    fun importFromJson(text: String) {
+
+    fun importFromJson(text: String, onComplete: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             runCatching { Backup.importJsonDetailed(text) }
                 .onSuccess { result ->
                     result.settings?.let { settings.applyBackupSettings(it) }
                     repo.importAll(result.items)
-                    message.value = if (result.skipped > 0)
-                        "Import complete (${result.items.size} items, ${result.skipped} skipped)"
-                    else
-                        "Import complete (${result.items.size} items)"
+                    message.value = UiMessage.ImportComplete(result.items.size, result.skipped)
+                    onComplete(true)
                 }
-                .onFailure { message.value = "Import failed: ${it.message}" }
+                .onFailure {
+                    message.value = UiMessage.ImportFailed
+                    onComplete(false)
+                }
         }
     }
+
     suspend fun exportJson(): String = Backup.exportJson(repo.exportAll(), settings.currentBackupSettings())
     suspend fun exportCsv(): String = CsvExport.export(repo.exportAll())
     fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
@@ -156,7 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun confirmDraft(draft: DetectedDraft) {
         viewModelScope.launch {
-            if (!canAdd()) { message.value = "Free limit reached"; return@launch }
+            if (!canAdd()) { message.value = UiMessage.FreeLimit; return@launch }
             val lead = settings.defaultLeadDays.first()
             val rawName = draft.parsedName?.trim().takeIf { !it.isNullOrBlank() } ?: "Subscription"
             val name = Validation.cleanName(rawName).take(Validation.MAX_NAME_LEN).ifBlank { "Subscription" }
@@ -181,7 +187,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             repo.add(item)
             repo.setDraftStatus(draft.id, "confirmed")
-            message.value = "Added $name"
+            message.value = UiMessage.Added(name)
         }
     }
 
@@ -197,11 +203,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAppLockWithPin(enabled: Boolean, pin: String?) {
         viewModelScope.launch {
-            settings.setAppLock(enabled, if (enabled && !pin.isNullOrBlank()) com.app.myapplication.security.PinHasher.hashPin(pin) else "")
+            settings.setAppLock(enabled, if (enabled && !pin.isNullOrBlank()) PinHasher.hashPin(pin) else "")
         }
     }
 
-    fun verifyPin(pin: String): Boolean = com.app.myapplication.security.PinHasher.verify(pin, pinHash.value)
+    fun verifyPin(pin: String): Boolean {
+        val stored = pinHash.value
+        val ok = PinHasher.verify(pin, stored)
+        if (ok && PinHasher.needsUpgrade(stored)) {
+            // Transparently strengthen a legacy SHA-256 PIN after a successful unlock.
+            viewModelScope.launch { settings.setAppLock(true, PinHasher.hashPin(pin)) }
+        }
+        return ok
+    }
+
+    // Convenience setters used by the Theme Studio and settings sections.
+    fun setThemeMode(mode: String) { viewModelScope.launch { settings.setThemeMode(mode); com.app.myapplication.widget.updateAllWidgets(getApplication()) } }
+    fun setAppThemeKey(key: String) { viewModelScope.launch { settings.setAppThemeKey(key); com.app.myapplication.widget.updateAllWidgets(getApplication()) } }
+    fun setAccentKey(key: String) { viewModelScope.launch { settings.setAccentKey(key); com.app.myapplication.widget.updateAllWidgets(getApplication()) } }
+    fun setSurfaceEffectKey(key: String) { viewModelScope.launch { settings.setSurfaceEffectKey(key) } }
+
+    // In-progress Add/Edit form drafts. Writes happen in viewModelScope so a draft still lands
+    // when the screen leaves composition (back press, tab switch or the app being closed).
+    fun saveFormDraft(draft: FormDraft) {
+        viewModelScope.launch { settings.setFormDraftJson(FormDraftCodec.encode(draft)) }
+    }
+
+    fun discardFormDraft() {
+        viewModelScope.launch { settings.setFormDraftJson(null) }
+    }
+
+    suspend fun loadFormDraft(): FormDraft? = FormDraftCodec.decode(settings.formDraftJson.first())
 
     init {
         viewModelScope.launch { repo.rescheduleAll() }

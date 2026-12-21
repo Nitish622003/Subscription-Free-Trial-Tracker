@@ -248,3 +248,34 @@ Every write path funnels through `domain/Validation`: Add/Edit form (inline per-
 | Stub mistaken for secure auth | Demo badges in UI, docs, release gate = Firebase swap |
 | False-positive drafts | Keyword+allowlist gates, 10-min dedupe, confirm-before-save |
 | Kotlin/Firebase version skew | BoM 34.19.0 pinned; bump Kotlin+BoM together only |
+
+---
+
+## Part 5 - v2.3 UI architecture (2026-12-20)
+
+### Layers
+
+- `ui/design/` - the design system, split into `theme/` (pure tokens and registries), `effects/` (glass, aurora backdrop, interactions), `components/` (inputs, buttons, labels, surfaces), `charts/` and `icons/`. Nothing here imports a screen.
+- `ui/screens/` - one file per feature area (Home, Detail, AddEdit, Calendar, Insights, Settings, Auth, Paywall, Billing, Drafts, Onboarding, Lock) plus `RenewalCards.kt` for shared rows.
+- `ui/shell/` - `Routes.kt` (typed `@Serializable` destinations + `DestinationSpec`) and `RenewalShell.kt` (NavHost, dock/rail, two-pane, snackbar/undo host). Screens never inspect route strings.
+- `MainActivity` owns process-level concerns: edge-to-edge, settings collection, lock gate/re-lock, deep links.
+
+### Token flow
+
+`SettingsRepository` (DataStore) -> `MainActivity` -> `RenewalsTheme(themeKey, accentKey, dark)` -> `LocalAppTokens` for Compose. Non-Compose surfaces (Glance widget, notification worker) call the pure `ThemeRegistry.tokens(themeKey, accentKey, dark)` so every surface resolves the same palette without Android resources.
+
+### Adaptive shell
+
+- Window width breakpoints: <600dp phone dock, 600-840dp rail, >=840dp rail + list-detail.
+- One detail source: on wide screens selecting a row sets a pane id and `DetailRoute` is not duplicated; on phones the same `DetailScreen` is pushed as a route.
+- Top-level navigation uses `popUpTo(startDestination){saveState}` + `launchSingleTop` + `restoreState`; selection is derived from `NavDestination.hasRoute<T>()`.
+
+### Performance & motion
+
+- Haze blur is reserved for chrome (dock, top bars, hero banners, sheets); long lists use solid token-colored cards.
+- The AGSL aurora shader is API 33+ behind `@RequiresApi` helpers with a layered radial-gradient fallback; `reducedMotion` disables spatial animation and chart reveals.
+
+### Localization boundary
+
+- `AppViewModel` emits `UiMessage` / `UndoPrompt` / `BillingEvent` objects; composables resolve them to string resources (`uiMessageStringRes`, `localizedAuthError`, `localizedBillingEvent`). The ViewModel never stores English UI copy.
+

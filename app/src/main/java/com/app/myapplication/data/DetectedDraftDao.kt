@@ -22,6 +22,11 @@ interface DetectedDraftDao {
     @Query("DELETE FROM detected_drafts WHERE id = :id")
     suspend fun delete(id: Long)
 
+    /** Legacy content+window dedupe (kept for compatibility with earlier callers). */
     @Query("SELECT COUNT(*) FROM detected_drafts WHERE title = :title AND text = :text AND status = 'pending' AND createdAtEpochMs >= :sinceMs")
     suspend fun existsSimilar(title: String, text: String, sinceMs: Long): Int
+
+    /** Dedupe also distinguishes the source package so two providers with identical copy both surface. */
+    @Query("SELECT COUNT(*) FROM detected_drafts WHERE title = :title AND text = :text AND sourcePackage = :sourcePackage AND status = 'pending' AND createdAtEpochMs >= :sinceMs")
+    suspend fun existsSimilarFromSource(title: String, text: String, sourcePackage: String, sinceMs: Long): Int
 }

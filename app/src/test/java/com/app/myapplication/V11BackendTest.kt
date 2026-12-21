@@ -1,4 +1,4 @@
-package com.app.myapplication
+﻿package com.app.myapplication
 
 import com.app.myapplication.data.Backup
 import com.app.myapplication.data.PriceHistoryItem
@@ -92,5 +92,4 @@ class V11BackendTest {
         assertEquals(1, SyncMerge.liveRecords(merged).size)
     }
 
-    internal val endMarker = true
 }

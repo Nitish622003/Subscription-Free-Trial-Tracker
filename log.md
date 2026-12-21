@@ -1,4 +1,4 @@
-# Build Log — Subscription & Free-Trial Tracker ("Renewals")
+﻿# Build Log — Subscription & Free-Trial Tracker ("Renewals")
 
 > Working title / app name: **Renewals** (Play Store name check still TODO before upload).
 > Rule: **every task gets an entry here before the next task starts.**
@@ -636,3 +636,210 @@ User said go ahead after the theme completeness batch. This batch adds the one v
 
 
 
+
+## 2026-12-20 - v2.3 full UI overhaul (design system, shell, every screen rebuilt)
+
+### Design system (new `ui/design/`)
+- 8 persisted theme keys kept (`sage`, `ocean`, `clay`, `forest`, `sand`, `midnight`, `rose`, `mono`) but rebuilt as 5 visual families: Aurora Glass, Electric Cobalt, Porcelain Editorial, Editorial Glass and Editorial Mono. Each family drives its own type pairing, corner scale and tracking, with hand-tuned light and dark palettes.
+- Accent Swap: 11 accents (`default`, mint, cyan, cobalt, violet, magenta, rose, coral, amber, lime, mono) override primary/secondary/tertiary/hero/glow/aurora/chart while keeping the theme's surfaces. `ThemeRegistry` is pure (no Compose) so the app, widget and notification worker resolve identical tokens.
+- Typography: Instrument Serif (editorial display), Bricolage Grotesque (Aurora/Cobalt display), Manrope (UI body + tabular money). Shapes, spacing, motion tokens and a reduced-motion flag round out the system.
+- Effects kit: aurora mesh backdrop (AGSL shader on API 33+, layered radial-gradient fallback below), Haze-backed glass surfaces/dock/top bar/sheet, hero gradients, noise overlay, press-scale, animated amounts, success burst, shimmer.
+- Component + chart + icon kits replace every legacy helper: buttons, inputs, chips/pills, list rows, shells, empty states, skeletons, dialogs, forecast area chart, donut, bars, budget gauge, sparkline.
+
+### Shell & navigation (new `ui/shell/`)
+- Typed `@Serializable` routes with a destination metadata model (top level, dock visibility, add action, pane behaviour) - no `route.contains(...)` anywhere.
+- Phone: floating glass pill dock with 4 tabs and a central add button, morphing selection indicator, hidden for full-screen routes and when the IME is open.
+- Tablet/foldable: floating glass rail plus list-detail layout from a single detail source (`DetailRoute` selects the pane id instead of rendering a second detail copy).
+- Real enter/exit/pop transitions honoring reduced motion, saved tab state via `popUpTo(start){saveState}`/`restoreState`, snackbar host with localized messages and undo prompts.
+
+### Screens (all rebuilt under `ui/screens/`)
+- `MainActivity`: edge-to-edge, collects theme mode/theme/accent from settings, lock gate with lifecycle re-lock after a 15s grace period, deep-link `item_id` plumbing (initial intent + `onNewIntent`).
+- Home, Detail, Add/Edit, Calendar, Insights, Settings/Theme Studio, Auth (sign in/up/forgot), Paywall, Billing, Drafts, Onboarding, Lock - every legacy feature preserved (filters/sort/agenda, price history, snooze/cancel with reasons, OCR add, backup/CSV/import, notification + listener access, budget, app lock PIN, billing restore/purchase, trial guard, price rises, cancellation savings, forecast 30/90/180/365).
+- Settings now shows 8 live two-tone theme previews and 11 accent swatches; theme, accent and mode changes propagate to the widget as well.
+- Notification permission and listener access re-check on `ON_RESUME` instead of only once.
+
+### Widget, notifications, resources
+- Widget rebuilt on `ThemeRegistry` (theme + accent + dark mode), shows "+N more" rows, localized strings only.
+- Widget preview layout and colors updated to the new palette; unused Fraunces/Plus Jakarta fonts removed.
+- Strings: 516 keys across en/es/hi/pt-BR verified in sync (8 plurals each); no hardcoded English left in the new UI.
+
+### Correctness fixes folded in
+- WorkManager on-demand initialization via `RenewalsApplication : Configuration.Provider` (removes a real crash when rescheduling reminders on startup/save).
+- Unique notification tag/request code per item (no Long->Int truncation collisions).
+- Room schema export + explicit migration list, price-history and detected-draft DAO flows, repository stamping/notification/widget hooks, backup v6 with accent while v1-v5 still import, sync cancellation state preserved, billing event flow, OCR bitmap downscaling + recognizer abstraction, validation and backup hardening.
+
+### Verification
+- `./gradlew :app:compileDebugKotlin`, `:app:testDebugUnitTest` (59 tests - the original 48 plus 12 new ones for accent swap, backup v6/v1-v5, UiMessage/auth/billing mapping, notification identity, forecast buckets, sync cancellation, templates/currencies and Home queries, minus the deleted template placeholder), `:app:assembleDebug` and `:app:lintDebug` all green on JDK 17.
+- Emulator (Medium_Phone_API_37.0) visual pass: onboarding, Home light/dark with items, Insights forecast + stats, Calendar, Settings + Theme Studio light/dark, Detail dark, Add/Edit. Screenshots saved in `docs/screenshots/`.
+
+## 2026-12-20 - v2.3.x UI polish (universal font, spacing pass, selectable surface effects)
+
+### Typography
+- Switched the whole app to one soothing universal family: **Plus Jakarta Sans** (variable + italic, `res/font/plusjakartavariable` + `plusjakarta_italic_variable`). `Type.kt` now builds a single `PlusJakartaFamily`; `appTypographyFor(family)` ignores the theme family and returns the same Jakarta scale with generous line heights (~1.35–1.5x). Removed `usesBricolageDisplay`; the earlier Manrope/Bricolage/Instrument Serif files are no longer referenced.
+
+### Surface effect axis (independent of theme)
+- Added `SurfaceEffectId` in `AppThemeId.kt`: `glass` (default), `solid`, `soft`, `tinted`, `neumorphic`, `outline` with localized `nameRes`/`blurbRes`; `SurfaceEffectDefaults` (`DEFAULT`, `KEYS`, `sanitize`) in `SettingsRepository.kt`; DataStore key `ui_effect`.
+- `AppViewModel.setSurfaceEffectKey`, `MainActivity` collects `effectKey` and passes it to `RenewalsTheme(themeKey, accentKey, effectKey, ...)`, which provides `LocalSurfaceEffect` / `AppTheme.effect`.
+- `Glass.kt` now renders per effect via `glassSurface()`: Glass uses Haze blur with low-alpha gradient tints, sheen and a luminous rim; Solid uses an opaque gradient + hairline; Soft adds elevated shadows + top light; Tinted uses a theme-washed gradient + primary rim; Neumorphic draws dual light/shade shadows and an embossed rim; Outline uses a flat fill + 1.5dp ink border + offset shadow. `glassSurface` accepts `hazeState = null` fallback and custom shapes. `GlassCard`/chrome all route through it, and `AuroraBackdrop` boosts/settles vividness per effect (with `glassLift` for Glass).
+- Settings gained surface-effect preview cards with localized strings in `values`, `values-es`, `values-hi`, `values-pt-rBR`.
+- Backup bumped to v7: export writes sanitized `surfaceEffectKey`, import sanitizes with fallback `glass`, and v1–v6 still import (defaulting to `glass`). New tests in `V23OverhaulTest.kt`: `surfaceEffectKeysStayInSyncAcrossLayers`, `backupV7RoundTripsSettingsAccentAndEffect`, older-backup assertion updated.
+
+### Spacing and component polish
+- Established `Spacing` scale 4/8/12/16/20/24/32/40dp, uniform `CardContentPadding` (H20/V18) and `DenseCardPadding` (H16/V14) in `Dimens.kt`; applied across every screen and chrome.
+- Fixed tight line spacing via the new typography line heights; increased gaps between card titles and bodies, section headings, list sections (16dp), icons/tiles and adjacent text (8–12dp), docks/tabs/rail items (4dp), snackbars, buttons and form rows.
+- Replaced ad-hoc 2/3/5/6/10dp gaps/paddings with spacing tokens across Settings, Home, Detail, Calendar, Insights, Add/Edit, Paywall, Drafts, Onboarding, Auth, Lock, Renewals cards, Charts, Buttons, Inputs, Labels, Surfaces, Glass chrome and RenewalShell.
+- Converted remaining flat nested panels to effect-aware `glassSurface` (Drafts parsed preview, Insights warning rows, Add/Edit picker, Paywall plan card); text now sits inside consistent safe insets away from rounded borders.
+
+### Verification
+- `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` green on JDK 17; 62 unit tests, 0 failures; compile warnings limited to the pre-existing AddEditScreen always-true condition.
+- Emulator (Medium_Phone_API_37.0) QA: Settings surface-effect picker; all 6 effects x light/dark on Aurora Mint Home captured in `docs/screenshots/effect_<name>_home_<mode>.png`; `surface_effect_settings_light.png`; persisted prefs confirmed `ui_effect` independent of `app_theme_key` and `theme_mode`.
+- Still open: physical phone matrix, tablet two-pane, font scale 1.3x+, widget/notifications, native translation review.
+
+### Still open
+- Physical phone install over `com.nitish.renewals` and the full 9 themes x 6 effects x light/dark visual matrix; tablet two-pane pass; widget host + notification posting checks; native review of es/hi/pt-BR translations.
+
+
+## 2026-12-20 - Native-system theme (Cupertino) added
+
+- New ninth theme `cupertino` (family `SYSTEM_GLASS`) recreating a native iOS-style interface on Android. The eight existing theme keys are untouched; `cupertino` is accepted by SettingsRepository and Backup v6 and falls back safely on older builds.
+- Palette follows Apple's published HIG reference values (June 2025 system colour update): system blue #0088FF light / #0091FF dark, grouped backgrounds #F2F2F7 / #000000, elevated cells #FFFFFF / #1C1C1E, secondary #8E8E93 / #98989F, separators #C6C6C8 / #38383A, plus iOS system green/orange/purple/pink for categories and charts.
+- Typography: platform sans with the exact SF text-style sizes, leading and tracking (Large Title 34/41 +0.4, Title 1 28/34 +0.38, Title 2 22/28 -0.26, Title 3 20/25 -0.45, Headline/Body 17/22 -0.43, Callout 16/21 -0.31, Subheadline 15/20 -0.23, Footnote 13/18 -0.08, Caption 12/16, Caption 2 11/13) and tabular money.
+- Shapes: corner scale 0.66 so grouped cells land near iOS radii while the pill stays a pill.
+- Family-aware component variants (only active for SYSTEM_GLASS):
+  - Bottom tab bar replaces the floating pill dock: full-width blurred bar, hairline top separator, 5 flat items with 24dp glyphs and 10pt labels, blue selected tint, safe-area padding.
+  - Top bar: 44dp centred navigation bar with blue back chevron and hairline separator instead of the floating glass pill.
+  - Alert: 270dp wide, 14dp radius, centred title/message, hairline-separated stacked buttons, blue actions and red destructive labels.
+  - Switch: 51x31 pill with white 27dp thumb and system green track.
+  - List rows: grouped cell style with compact 29dp glyph, secondary line, trailing status/mark-paid text and a chevron.
+  - Surfaces: content cards are flat grouped surfaces with hairline borders; blur is reserved for the bar layer, matching Apple's Liquid Glass guidance.
+- Home reminder banner switches to a plain grouped card with a red bell and blue text actions for this family instead of the error-container fill.
+- Verified on emulator in both Light and Dark: Home, Settings/Theme Studio (segmented control, theme grid, accent swatches), Detail, cancel alert, tab bar. 61 unit tests green (added theme-key registry sync + Cupertino backup round trip).
+
+## 2026-12-20 - v2.3.x physical phone QA (Samsung SM-F127G, Android 13 / API 33)
+
+### Device
+- SM-F127G, 720x1600, physical density 300, density override 320 (360dp width), system font scale 1.1, en-GB. Debug APK installed over the existing `com.nitish.renewals` with `adb install -r`; data and preferences preserved.
+
+### Verified on the phone
+- All 9 themes x light/dark with Glass: Aurora Mint, Cobalt Current, Ember Clay, Alpine Glass, Solar Sand, Violet Nebula, Rose Quartz, Mono Ink, Cupertino (`phone_home_<theme>_<mode>_glass.png`); dock labels complete and prefs checked after each switch.
+- All 6 surface effects x light/dark on Cobalt Current (Glass via `phone_home_ocean_{light,dark}_glass.png`; Solid/Soft/Tinted/Neumorphic/Outline via `phone_effect_<effect>_home_<mode>.png`); `ui_effect` persisted independently from `app_theme_key` and `theme_mode`.
+- Settings surface-effect picker light/dark, Theme Studio dark, Settings top light (`phone_surface_effect_settings_{light,dark}.png`, `phone_theme_studio_dark.png`, `phone_settings_ocean_light.png`).
+- Font scale 1.3x and 2.0x on Home, Settings, Add/Edit and Detail (`phone_fontscale_*`); floating dock labels auto-size and stay unellipsized at 1.1x/1.3x/2.0x.
+- Large display size (density 280, ~411dp wide) Home + Settings (`phone_displaysize_large_{home,settings}_light.png`).
+- es / hi / pt-BR spot checks: Home dock + Settings Surface effect section (`phone_locale_{es,hi,ptbr}_{home,surface}_light.png`).
+- Backup v7 export and import round trip on device: exported JSON included `surfaceEffectKey`; import restored theme/mode/effect and items (`phone_import_success_light.png`, `phone_import_home_after_light.png`). Existing behavior noted: import strips identity and appends items, so importing onto a populated list duplicated the QA items.
+- Reminder notification posted by forcing the WorkManager job (`cmd jobscheduler run -f com.nitish.renewals <id>`): `dumpsys notification --noredact` confirmed tag `renewal_reminder_1`, channel `renewal_reminders` (IMPORTANCE_HIGH, system sound), accent colour `#1D4ED8` (ocean light primary), title "Netflix renews in 7 days", body "Upcoming charge: £15.49 on 27 Dec 2026.", icon `ic_stat_reminder` and actions "Mark paid" / "Snooze 1 day".
+- Build: `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (62 tests, 0 failures), `:app:assembleDebug` and `:app:lintDebug` all green on JDK 17.
+
+### Defects found on phone and fixed
+- **Backup import failed on Android (ICU regex):** `Backup.importJsonDetailed` used unescaped `]`/`}` in `"items"\s*:\s*\[(.*)]\s*}` and `"settings"\s*:\s*\{([^}]*)}`. These patterns compile on the JVM (unit tests passed) but Android's ICU regex throws `PatternSyntaxException`, surfacing as "Import failed. The backup file is not valid." Escaped as `\\[(.*)\\]\\s*\\}` and `\\{([^}]*)\\}`; verified by a real export/import on the phone.
+- **Import success shown eagerly:** Settings set the import-complete status before parsing finished. `AppViewModel.importFromJson` now takes `onComplete: (Boolean) -> Unit`; Settings sets localized import-complete/import-failed status from the callback.
+- **Dock labels ellipsized at 360dp:** non-Cupertino phone dock clipped "Renewals/Insights/Calendar/Settings" to "Ren.../Insig.../Cale.../Setti..." even at default font scale 1.1x. Reduced outer horizontal margin from 20dp to 12dp, added compact 11sp tab label style with dp-capped 16dp line height, merged semantics for accessibility, compact pill padding via Spacing tokens, and `TextAutoSize.StepBased(minFontSize = 5.5.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)`; iOS tab items auto-size 7-12sp. Re-verified with full labels at 1.1x/1.3x/2.0x and localized dock labels.
+- **Invalid font binaries:** the bundled Plus Jakarta `.ttf` resources were HTML pages from a failed download rather than font files. Replaced with genuine Plus Jakarta Sans variable and italic TTFs from the upstream OFL release; verified sfnt headers in the built APK and rendered typography on the phone.
+
+### Phone state restored after QA
+- All QA items deleted through the app (Home empty again); theme ocean, mode light, effect Glass; `POST_NOTIFICATIONS` revoked; exported backup file removed from `/sdcard/Download` and posted test notification cleared; system `font_scale=1.1`, density override `320`, app locale `[]`. Note: import leaves default-valued keys `currency_code=GBP`, `default_lead_days=2`, `accent_key=default` in DataStore (same values as defaults; `ui_effect=glass` now explicit).
+
+### Still open
+- API < 31 blur fallback and reduced-motion mode (no API <= 30 device); TalkBack pass; widget host add on a physical launcher; tablet/foldable two-pane; Paywall/Play Billing; auth stub and app-lock device flows; live notification-action tap from the shade (intents confirmed in dumpsys only); native-speaker review of es/hi/pt-BR translations.
+
+## 2026-12-20 - Post-QA text-fit fixes and phone-offline wrap-up
+
+### Defects fixed (pre-fix phone captures showed truncated text at 360dp)
+- **Buttons (not effect-specific):** fixed 15sp single-line labels ellipsized at 360dp and 1.1x+. `AppButton` labels now use `TextAutoSize.StepBased(9.sp -> labelLarge, 0.5sp steps)` with single line, no wrap.
+- **Settings:** Backup actions are stacked full-width buttons (Export backup / Import backup / Export CSV); notification and detection actions use a `FlowRow` of compact auto-sizing buttons so full labels wrap to two lines; budget Save/Clear stack full-width. Theme and Surface-effect choice cards in a row share height (`Row(Modifier.height(IntrinsicSize.Min))` + `weight(1f).fillMaxHeight()`), hints wrap fully (no `maxLines`), titles auto-size 9.5–13sp with ellipsis. Accent swatch cells widened 60→64dp with auto-sized (8.5–12sp) centred labels; `accent_default` shortened in all four locales (`Default` / `Por defecto` / `डिफ़ॉल्ट` / `Padrão`); ES/PT `custom_entry_action` -> "Entrada manual".
+- **Add/Edit:** quick-add hero buttons stack vertically when `fontScale >= 1.2f` (side-by-side below, weighted) with compact auto-sizing buttons; template grid rows share equal height; template card title/meta allow two lines instead of single-line truncation. Fixed warning condition (`existing != null && existing.costMinor == 0L`).
+- **Detail:** info-card rows use 40/60 label/value weights, and stack label-above-value with left-aligned SemiBold value when `fontScale >= 1.5f`.
+- **Top bars:** `GlassTopBar` and `IosTopBar` titles auto-size (9sp -> titleLarge, 0.5sp steps, single line) so long localized/large-scale titles do not collapse to one letter plus ellipsis.
+
+### Verification
+- Final build green on JDK 17: `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (62 tests, 0 failures), `:app:assembleDebug` (APK 66,333,341 bytes, rebuilt after removing the unused Bricolage/Instrument Serif/Manrope TTFs), `:app:lintDebug` (BUILD SUCCESSFUL).
+- Emulator (Medium_Phone_API_37.0, 720x1600 @ 320dpi = 360dp), final APK installed: Backup stacked full labels, Notifications/Detection FlowRow full labels, budget stacked full labels, surface-effect tiles and accent labels seen on the phone build and emulator; Add/Edit quick-add full labels (side-by-side 1.1x, stacked 1.3x/2.0x) and two-line templates; Detail info rows at 1.1x/1.3x. Final 2.0x Detail stacked rows + top-bar title auto-size compiled/linted/installed; visual confirmation and the es/hi/pt-BR post-fix smoke check were interrupted because the session was wrapped up.
+- Temporary QA captures (`inspect_*.png`) removed from `docs/screenshots/`.
+
+### Blocked / carried forward
+- Physical phone RZ8RA1ZQTTM went offline around 17:45 at 4% battery and did not return; post-fix phone recaptures were not possible. Affected `phone_*.png` files (Settings backup/notifications/budget/surface tiles, locale surface shots, 1.3x/2.0x Add/Edit/Detail/Settings) remain pre-fix and should be recaptured when a phone is reconnected. Earlier restoration on the phone (empty list, ocean/light/glass, font scale 1.1, density override 320, app locale `[]`, `POST_NOTIFICATIONS` revoked, QA files/jobs removed) was verified before it dropped; restoring `screen_off_timeout` from 1800000 to 600000 and a final open-app check remain pending.
+- Unverified flows unchanged: API < 31 blur fallback, reduced motion, TalkBack, widget host add, tablet two-pane, Paywall/Billing, auth/lock, live notification-action tap, native translation review.
+
+## 2026-12-20 - Accent-aware text, calm aurora, Home dropdowns, Settings hub, reminder presets
+
+### Changes
+- **Contrast-first accent tokens:** `ColorMath.kt` gained `contrastRatio`, `ensureContrast` and `ensureContrastAll` (binary search toward black/white). `ThemeTokens.toTokens` now safens `muted` (>= 4.6:1 on background, surface, surfaceHigh) and `onHeroMuted` (>= 4.6:1 on heroStart/heroEnd). `withAccent` tints `surfaceHigh`, `inset`, ink (`onBackground`/`onSurface`, >= 7:1), `muted` (>= 4.6:1), `outline`, `outlineSoft`, `onHeroMuted`, `glassBorder` and `shadowTint`, and blends aurora stops toward the accent + canvas; `background` and `surface` stay identical to the base palette (light-mode accent test still passes). `onHeroMuted` is now contrast-safened against the hero gradient as well.
+- **Calmer aurora:** `toTokens` pulls aurora stops toward the canvas (30% dark / 36% light) and clamps intensity to 0.78x (max 0.46). `AuroraBackdrop` AGSL blobs are wider (radii 0.70-0.82, accent glows 0.44/0.40), drift at roughly half the amplitude, animate over 44s (was 26s), and accent glows render at 0.52x opacity; `effectBoost` for Glass is 1.12 (was 1.55), `glassLift` 0.05 (was 0.14), overall cap 0.62 (was 0.96); fallback blob alpha 0.74/0.62 (was 0.92/0.74); `HeroSurface` glow alphas 0.24/0.18 (was 0.42/0.32).
+- **Glass readability:** `glassSurface` GLASS tint overlay now `(tintAlpha * 0.80 dark / 0.68 light).coerceIn(0.34, 0.64)` (was `0.62/0.46` in `0.18..0.44`); blur fallback alpha 0.90/0.88; light top sheen 0.20 (was 0.34). Search field container/placeholder and unselected chips are more opaque.
+- **Home filters:** new reusable `AppDropdown` and `AppToggleTile` (`SelectTile`) in `Inputs.kt` with token-styled M3 `DropdownMenu`, checkmark for selection, 60dp min-height triggers and auto-sizing values. Home's three horizontally scrolling chip rows were replaced by a 2x2 grid: Status, Sort, Category dropdowns + Agenda toggle.
+- **Reminder presets:** new `LeadDaysPicker` chip row (On the day, 1, 2, 3, 5, 7, 14, 30 days, plus any legacy custom value) with live 9:00 AM preview text. Used in Settings > Defaults (saves immediately, shows saved status) and Add/Edit (replaces the 0-30 slider; validation and persistence unchanged).
+- **Settings hub:** `SettingsScreen` is now a compact hub (Account, Premium, Security, Appearance, Defaults, Notifications, Backup) with live state summaries; each opens a focused sub-page with a glass top bar back button and system back handling. Appearance page holds mode/theme/accent/surface effect; Defaults holds currency, reminder presets and budget; existing dialogs, PIN setup, notification permission and backup launchers were preserved. Removed scroll-spy anchors, section offsets and the jump chip row.
+- **Strings:** added 9 localized resources per locale (`filter_view_label`, `lead_on_day`, `lead_picker_hint`, `lead_preview_today`, plurals `lead_preview_days`, `state_on`, `state_off`, `backup_hub_body`) and rewrote `settings_summary_body`; `lead_preview_days` carries `one`/`many`/`other` for es/pt-BR. Each locale now has 539 strings + 9 plurals (548 resources).
+
+### Verification
+- `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (62 tests, 0 failures), `:app:assembleDebug`, `:app:lintDebug` green on JDK 17 after the final plural fix (APK 66,337,277 bytes, 20-12-2026 20:32:17; lint `MissingQuantity` warnings resolved). KSP required clearing `app/build/kspCaches` + `app/build/kotlin` and stopping the daemon to escape a classpath-snapshot mismatch after the first run.
+- **Visual check blocked:** APK installed on `emulator-5554`, but the emulator was thrashing after an Android system "Updating..." pass (system_server ~238% CPU, memory 3.65/4.0 GB with swap, nexuslauncher also ANRing); launch stalled on the splash screen and ANR'd. A reboot was attempted and adb went offline permanently. No screenshots for this round were captured; physical phone RZ8RA1ZQTTM is still offline. Screen-level verification of the new Home grid, Settings hub/sub-pages and reminder chips remains pending on a healthy device; token math, backup keys and state logic are covered by the 62 unit tests and build/lint.
+
+### Still open
+- Physical-device visual pass for this round (Home dropdowns, Settings hub + sub-pages, Defaults reminder presets, Add/Edit picker, softened aurora/glass at 1.1x-2.0x, es/hi/pt-BR strings).
+- Previous open items: API < 31 blur fallback, reduced motion, TalkBack, widget host add, tablet two-pane, Paywall/Billing, auth/lock, live notification-action tap, native translation review, phone `screen_off_timeout` restore and final open-app check.
+
+
+## 2026-12-21 - Rework round 2: calendar circle, interactive charts, form drafts, OCR, dock polish
+
+### Changes
+- **Calendar day cell:** `CalendarDayCell` is now a true circle instead of a rounded square: the outer target is `aspectRatio(1f)` + `clip(CircleShape)` with an unbounded ripple, and the face is a single centered circle (padded by `Spacing.xs`) carrying the selected fill or a same-size today ring. Day number + status dot are centered inside it, so the selected/today shape stays even at every row width.
+- **Interactive charts:** `ForecastChart` gained tap/drag inspection - a dashed vertical guide, a highlighted point and a live date-range + amount readout replace the static axis labels while touching (resets on release); `CategoryDonutChart` hit-tests taps by angle/radius, thickens the selected arc, dims the others and swaps the center slot for the slice label + share until tapped again. Both keep their authored accessibility descriptions.
+- **Dock highlight:** `DockTab` no longer scales/clips the whole icon+label column into an 18dp rounded rectangle. The selection is a fixed 44x28dp full capsule behind the icon only, with the label below it, animated tint and no layout-dependent blob. Labels stay auto-sized and non-ellipsized.
+- **Bottom clearance:** new `dockClearanceWithInsets()` in `Dimens.kt` adds the live navigation-bar inset to `Layout.dockClearance`; Home, Calendar, Insights, Detail, Settings and Add/Edit content paddings use it, so the last row never hides under the floating dock + system bar. `EmptyState` was compacted (96dp icon, 16dp gap, `Spacing.lg` vertical padding) so its CTA clears the dock on first paint.
+- **Custom date picker:** new `AppDatePickerDialog` (`ui/design/components/DatePicker.kt`) replaces the stock Material3 `DatePickerDialog` in Add/Edit: token surface + outline, month header with chevrons, locale week-start weekday row, 6-week grid with round day targets (selected fill, today ring), dimmed out-of-month days, localized month/day descriptions and Cancel/OK buttons.
+- **Automatic form drafts:** new `FormDraft` + `FormDraftCodec` (`data/FormDraft.kt`) persisted as JSON in DataStore (`form_draft_json`). Add/Edit restores a matching draft on open with a localized "Unsaved draft restored" banner + Discard action, saves debounced edits (500ms) and again on back/dispose from `viewModelScope`, and clears the draft after a successful save. Separate from the notification-based `DetectedDraft`.
+- **OCR accuracy:** `OcrParser` rewritten with real Unicode currency symbols (USD/EUR/GBP/INR/JPY/KRW/RUB/TRY/UAH/THB/VND plus US$/AU$/CA$/HK$/NZ$/S$/R$ variants) and ISO codes. It masks dates, times and card numbers before amount matching, scores amounts by receipt words (grand total/amount due/charged positive; tax/VAT/discount/card/qty negative), prefers the last amount on multi-amount total lines, rejects years and implausible values, and parses both `1,299.00` and `1299,00`. Merchant-name selection skips receipt/invoice/total noise; dates support ISO, dd/mm (with mm/dd fallback), `Aug 26, 2026` and `26 Aug 2026` with renewal-word scoring and card-expiry rejection.
+- **Scan notice:** the receipt-review banner now auto-dismisses after 7s and has a Dismiss action instead of staying forever.
+- **Reminder section:** the 9:00 AM lead preview sits in a subtle rounded surface with a bell icon rather than a bare line of text.
+- **Bolder text:** `Type.kt` body/caption/title weights moved up one step (body Normal -> Medium, titles Medium -> SemiBold, labels SemiBold -> Bold) while keeping the same family and line heights.
+
+### Verification
+- `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (72 tests, 0 failures; 10 new in `FormDraftOcrTest`), `:app:assembleDebug` (APK 66,338,345 bytes, 21-12-2026 01:32:50) and `:app:lintDebug` green on JDK 17.
+- KSP classpath-snapshot mismatch recurred repeatedly; clearing `app/build/kspCaches` (and stopping the daemon) before a build is the reliable workaround.
+- Emulator `Medium_Phone_API_37.0` was fully stopped and cold-booted, then the app was uninstalled/reinstalled fresh and launched (onboarding -> Home) without crashes. Screenshots: fresh onboarding and empty Home with the new dock capsule.
+
+### Still open
+- Full visual matrix on the fresh install (calendar circle, chart interaction, date picker, draft banner, 1.3x/2.0x, es/hi/pt-BR) beyond the launch/Home smoke check.
+- Previous open items: API < 31 blur fallback, reduced motion, TalkBack, widget host add, tablet two-pane, Paywall/Billing, auth/lock, live notification-action tap, native translation review.
+
+### Follow-up - forecast card cleanup (2026-12-21)
+- Removed the "First / Largest / Heaviest month" text lines from the Insights forecast hero; it now shows only the amount due, charge count, graph and legend.
+- `ForecastChart` accepts `ForecastSeries` and draws one colored line per subscription type (category color contrast-clamped against the hero surface) with a wrapping legend; `InsightsScreen` builds the series from per-category forecast buckets sharing one `today` with the total. The aggregate line is skipped when series are present; the area fill, peak dot, reveal and tap/drag readout remain.
+- Verified on the emulator (Spotify item, dark theme): card renders `$11.99 due`, `1 charge`, mint line, axis dates and a "Subscription" legend without overflow. `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (72 tests) and `:app:lintDebug` green; `:app:assembleDebug` rebuilt.
+
+### Follow-up - category legend truncation (2026-12-21)
+- The "Yearly spend by category" card ellipsized legend labels ("Subscripti"). `CategorySpendRow` labels (Home) and the Insights donut legend now auto-size down instead of truncating, the Home donut shrank 96 -> 88dp and its gap `md` -> `sm`. Verified on the emulator with a Spotify item: "Subscription  $11.99" renders in full. `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (72 tests), `:app:assembleDebug` and `:app:lintDebug` green.
+
+### Follow-up - spacing and centering fixes (2026-12-21)
+- Donut legends: guaranteed gap between label and amount (`CategorySpendRow` + Insights legend) instead of the label running into the amount.
+- Calendar day cell: the day number is centered on its own; the status dot is pinned to the bottom edge, so marked days no longer push the number off-center.
+- Home header: added a 4dp gap between the "Renewals" title and its subtitle.
+- Home category section: added `Spacing.sm` between "Spending by category" and its card.
+- Verified on the emulator (Home header, category card, Calendar). `:app:assembleDebug`, `:app:testDebugUnitTest` (72 tests) and `:app:lintDebug` green.
+
+## 2026-12-21 - UI.md: the UI engineering handbook
+
+### Changes
+- Added `UI.md` (1,487 lines after the same-day deep-reference expansion) as the permanent record of the UI work: architecture and theme pipeline, the independent design axes, semantic tokens, contrast automation, typography/spacing/motion/glass rules, the phase-by-phase method, 24 documented difficulties with root causes and lessons, the decisions to make at the start of a project, a procedure for adapting the method to other apps without copying the UI, the verification protocol, maintenance recipes, code-review guardrails, the documentation system, file map, glossary, anti-patterns and a definition of done. Part II adds deep dives on the token/theme engine, accent engine, surface effects/glass/aurora, typography, layout metrics, motion, component contracts, shell/navigation, every screen, the localization boundary, widget/notification theming, persistence/backup/form drafts, performance/accessibility, testing, verification practice, build-environment quirks, the full approaches catalog, the design review rubric, the variation procedure, a retrospective, a decision log and a quick index.
+- Linked it from `README.md` next to `theme.md` (visual spec) - `UI.md` is the process/lessons companion.
+
+### Notes
+- No source code changed; build/test state is unchanged from the last green run.
+
+## 2026-12-21 - Improvement round: security, reminders, search, calendar and chart polish
+
+### Applied
+- **PIN hardening:** `PinHasher` now stores `pbkdf2$<alg>$<iterations>$<salt>$<hash>` (PBKDF2, 120k iterations, 16-byte salt, 256-bit key; HMAC-SHA256 where the platform supports it, HMAC-SHA1 on older APIs). Legacy `salt:sha256` PINs still verify, and `AppViewModel.verifyPin` re-hashes them transparently after a successful unlock (`needsUpgrade`).
+- **Reminder reconciliation:** `BootReceiver` now reschedules on boot, timezone change, manual time/date change and app update (the 9:00 AM trigger is local time), not just boot.
+- **Predictive back:** enabled via `android:enableOnBackInvokedCallback="true"`.
+- **Forgiving search:** `HomeQuery` matches tokens and in-order subsequences ("spfy" finds "Spotify Premium"), case-insensitively, on name/category/currency.
+- **Interactive bars:** `MonthlyBarsChart` selects a bar on tap and swaps its month label for the formatted amount.
+- **Calendar month picker:** tapping the month title opens a year-stepper + 12-month grid dialog.
+- **Manage subscription:** active subscription/trial items get an action that opens the Play subscription-management page.
+- **Tests:** new `HardeningTest` (PBKDF2 + legacy PIN formats, money hundredths contract, 400-case fuzz of OCR/money/backup parsers, fuzzy search) and the PIN round-trip test updated to the new format. 77 tests total.
+
+### Deferred (documented backlog)
+- Payment history/archive, bulk actions/multi-select, per-item reminder time, grouped notifications, widget size/quick-add variants, user-defined templates, encrypted backups, onboarding demo data, CSV import, scheduled local backups, recent searches, month-over-month Insights trend, TalkBack pass, RTL audit, dynamic color, tablet two-pane verification.
+- Known limitation: amounts are stored as hundredths of the major unit for every currency, so 3-decimal currencies (KWD/BHD) cannot be entered with full precision. Fixing that needs an ISO-exponent data migration and a backup version bump.

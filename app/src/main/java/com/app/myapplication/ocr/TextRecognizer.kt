@@ -8,5 +8,3 @@ interface TextRecognizer {
     suspend fun recognize(bitmap: Bitmap): OcrResult
     fun close()
 }
-
-internal val textRecognizerEndMarker = true

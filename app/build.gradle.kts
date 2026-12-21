@@ -64,6 +64,11 @@ android {
     }
 }
 
+ksp {
+    // Exported Room schemas are committed under app/schemas for migration review/tests.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

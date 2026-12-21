@@ -16,5 +16,3 @@ object NoOpSyncEngine : SyncEngine {
     override suspend fun push(records: List<SyncRecord>) { /* no-op */ }
     override suspend fun pull(sinceEpochMs: Long): List<SyncRecord> = emptyList()
 }
-
-internal val syncEngineEndMarker = true

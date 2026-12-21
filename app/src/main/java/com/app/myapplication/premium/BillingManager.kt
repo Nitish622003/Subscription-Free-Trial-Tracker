@@ -2,6 +2,7 @@ package com.app.myapplication.premium
 
 import android.app.Activity
 import android.content.Context
+import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
@@ -20,6 +21,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+
+/** Connection lifecycle exposed so the paywall can render disconnected / preparing states. */
+enum class BillingConnection { DISCONNECTED, CONNECTING, READY }
+
+/** Resource-mappable billing outcomes; UI code resolves these to localized text. */
+sealed interface BillingEvent {
+    data object PurchaseActivated : BillingEvent
+    data object PurchaseCancelled : BillingEvent
+    data class PurchaseFailed(val code: Int) : BillingEvent
+    data object RestoreSuccess : BillingEvent
+    data object RestoreNone : BillingEvent
+    data object RestoreFailed : BillingEvent
+    data object NotReady : BillingEvent
+    data object PlanUnavailable : BillingEvent
+    data class LaunchFailed(val code: Int) : BillingEvent
+    data object Disconnected : BillingEvent
+}
 
 /**
  * Play Billing wrapper for the premium subscription.
@@ -45,25 +63,36 @@ class BillingManager(context: Context) : PremiumManager {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message
-    fun clearMessage() { _message.value = null }
+    private val _connection = MutableStateFlow(BillingConnection.DISCONNECTED)
+    val connection: StateFlow<BillingConnection> = _connection
+
+    private val _event = MutableStateFlow<BillingEvent?>(null)
+    val event: StateFlow<BillingEvent?> = _event
+    fun clearEvent() { _event.value = null }
 
     private var onPremiumCache: ((Boolean) -> Unit)? = null
     fun setPremiumCacheListener(listener: (Boolean) -> Unit) { onPremiumCache = listener }
 
+    /** Guards against duplicate connection/listener registration when start() is called repeatedly. */
+    private var started = false
+
     private val purchasesListener = PurchasesUpdatedListener { result, purchases ->
         scope.launch {
-            when (result.responseCode) {
-                BillingClient.BillingResponseCode.OK -> {
-                    purchases?.forEach { acknowledgeIfNeeded(it) }
-                    refreshPurchases()
-                    if (!purchases.isNullOrEmpty()) _message.value = "Premium activated. Thank you!"
+            try {
+                when (result.responseCode) {
+                    BillingClient.BillingResponseCode.OK -> {
+                        purchases?.forEach { acknowledgeIfNeeded(it) }
+                        refreshPurchasesSafe()
+                        if (!purchases.isNullOrEmpty()) _event.value = BillingEvent.PurchaseActivated
+                    }
+                    BillingClient.BillingResponseCode.USER_CANCELED -> _event.value = BillingEvent.PurchaseCancelled
+                    else -> _event.value = BillingEvent.PurchaseFailed(result.responseCode)
                 }
-                BillingClient.BillingResponseCode.USER_CANCELED -> _message.value = "Purchase cancelled."
-                else -> _message.value = "Purchase failed (" + result.responseCode + "). Please try again."
+            } catch (_: Exception) {
+                _event.value = BillingEvent.PurchaseFailed(result.responseCode)
+            } finally {
+                _busy.value = false
             }
-            _busy.value = false
         }
     }
 
@@ -72,21 +101,67 @@ class BillingManager(context: Context) : PremiumManager {
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
         .build()
 
+    private val stateListener = object : BillingClientStateListener {
+        override fun onBillingSetupFinished(result: BillingResult) {
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                _connection.value = BillingConnection.READY
+                scope.launch {
+                    try {
+                        loadProducts()
+                        refreshPurchasesSafe()
+                    } finally {
+                        _busy.value = false
+                    }
+                }
+            } else {
+                _connection.value = BillingConnection.DISCONNECTED
+                _busy.value = false
+            }
+        }
+
+        override fun onBillingServiceDisconnected() {
+            _connection.value = BillingConnection.DISCONNECTED
+            _busy.value = false
+            _event.value = BillingEvent.Disconnected
+        }
+    }
+
+    /** Idempotent: cached premium is applied immediately; connection is started at most once until reconnect(). */
     fun start(cachedPremium: Boolean) {
         _isPremium.value = cachedPremium
-        if (client.isReady) {
-            scope.launch { loadProducts(); refreshPurchases() }
+        if (started) {
+            if (client.isReady) {
+                _connection.value = BillingConnection.READY
+                scope.launch { try { loadProducts(); refreshPurchasesSafe() } finally { _busy.value = false } }
+            }
             return
         }
-        client.startConnection(object : BillingClientStateListener {
-            override fun onBillingSetupFinished(result: BillingResult) {
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    scope.launch { loadProducts(); refreshPurchases() }
-                }
-            }
+        started = true
+        connect()
+    }
 
-            override fun onBillingServiceDisconnected() { /* retry next launch/restore */ }
-        })
+    /** Explicit retry after a transient disconnect. */
+    fun reconnect() {
+        if (client.isReady) {
+            _connection.value = BillingConnection.READY
+            scope.launch { try { loadProducts(); refreshPurchasesSafe() } finally { _busy.value = false } }
+            return
+        }
+        started = true
+        connect()
+    }
+
+    private fun connect() {
+        if (client.isReady) {
+            _connection.value = BillingConnection.READY
+            scope.launch { try { loadProducts(); refreshPurchasesSafe() } finally { _busy.value = false } }
+            return
+        }
+        _connection.value = BillingConnection.CONNECTING
+        runCatching { client.startConnection(stateListener) }.onFailure {
+            _connection.value = BillingConnection.DISCONNECTED
+            _busy.value = false
+        }
     }
 
     private suspend fun loadProducts() {
@@ -95,50 +170,74 @@ class BillingManager(context: Context) : PremiumManager {
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(wanted).build()
         val result: List<ProductDetails> = suspendCancellableCoroutine { cont ->
-            client.queryProductDetailsAsync(params) { billingResult, list ->
-                val rawList: List<ProductDetails> = list.productDetailsList
-                val safe: List<ProductDetails> = if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) rawList else emptyList<ProductDetails>()
-                cont.resume(safe)
-            }
+            runCatching {
+                client.queryProductDetailsAsync(params) { billingResult, productDetailsResult ->
+                    val rawList: List<ProductDetails> = productDetailsResult.productDetailsList
+                    val safe: List<ProductDetails> =
+                        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) rawList else emptyList()
+                    if (cont.isActive) cont.resume(safe)
+                }
+            }.onFailure { if (cont.isActive) cont.resume(emptyList()) }
         }
         if (result.isNotEmpty()) _products.value = result
     }
 
-    suspend fun refreshPurchases() {
-        if (!client.isReady) return
+    /** Query outcome; false means billing could not be reached (keep cached premium, fail soft). */
+    private suspend fun refreshPurchasesSafe(): Boolean {
+        if (!client.isReady) return false
         val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
-        val result: List<Purchase> = suspendCancellableCoroutine { cont ->
-            client.queryPurchasesAsync(params) { billingResult, purchases ->
-                val safeP: List<Purchase> = if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) (purchases ?: emptyList<Purchase>()) else emptyList<Purchase>()
-                cont.resume(safeP)
+        val result: Pair<Int, List<Purchase>> = suspendCancellableCoroutine { cont ->
+            runCatching {
+                client.queryPurchasesAsync(params) { billingResult, purchases ->
+                    val safeP: List<Purchase> = purchases ?: emptyList()
+                    if (cont.isActive) cont.resume(billingResult.responseCode to safeP)
+                }
+            }.onFailure {
+                if (cont.isActive) cont.resume(BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE to emptyList())
             }
         }
+        if (result.first != BillingClient.BillingResponseCode.OK) return false
         var premium = false
-        for (p in result) {
+        for (p in result.second) {
             if (p.purchaseState == Purchase.PurchaseState.PURCHASED && p.products.any { it == PRODUCT_MONTHLY || it == PRODUCT_YEARLY }) {
                 premium = true
                 acknowledgeIfNeeded(p)
             }
         }
         setPremium(premium)
+        return true
     }
 
     fun restore() {
+        if (_busy.value) return
         if (!client.isReady) {
-            _message.value = "Billing is not ready yet. Check your connection and try again."
+            _event.value = BillingEvent.NotReady
+            // Try to repair the connection for the next attempt; cached premium stays intact.
+            if (_connection.value != BillingConnection.CONNECTING) reconnect()
             return
         }
         _busy.value = true
         scope.launch {
-            refreshPurchases()
-            _busy.value = false
-            _message.value = if (_isPremium.value) "Premium restored." else "No active premium subscription found for this account."
+            try {
+                val ok = refreshPurchasesSafe()
+                _event.value = when {
+                    !ok -> BillingEvent.RestoreFailed
+                    _isPremium.value -> BillingEvent.RestoreSuccess
+                    else -> BillingEvent.RestoreNone
+                }
+            } catch (_: Exception) {
+                _event.value = BillingEvent.RestoreFailed
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
     fun launchPurchase(activity: Activity, product: ProductDetails) {
-        val offer = product.subscriptionOfferDetails?.firstOrNull() ?: run {
-            _message.value = "This plan is not available yet."
+        if (_busy.value) return
+        val offer = product.subscriptionOfferDetails?.firstOrNull()
+        if (offer == null) {
+            _event.value = BillingEvent.PlanUnavailable
             return
         }
         val params = BillingFlowParams.newBuilder()
@@ -152,25 +251,29 @@ class BillingManager(context: Context) : PremiumManager {
             )
             .build()
         _busy.value = true
-        val result = client.launchBillingFlow(activity, params)
-        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+        val result = runCatching { client.launchBillingFlow(activity, params) }.getOrNull()
+        if (result == null || result.responseCode != BillingClient.BillingResponseCode.OK) {
             _busy.value = false
-            _message.value = "Could not start purchase (" + result.responseCode + ")."
+            _event.value = BillingEvent.LaunchFailed(result?.responseCode ?: BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE)
         }
+        // On OK, purchasesListener resolves busy and emits the outcome.
     }
 
     private suspend fun acknowledgeIfNeeded(purchase: Purchase) {
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED && !purchase.isAcknowledged) {
-            val params = com.android.billingclient.api.AcknowledgePurchaseParams.newBuilder()
+            val params = AcknowledgePurchaseParams.newBuilder()
                 .setPurchaseToken(purchase.purchaseToken)
                 .build()
             suspendCancellableCoroutine { cont ->
-                client.acknowledgePurchase(params) { cont.resume(Unit) }
+                runCatching {
+                    client.acknowledgePurchase(params) { if (cont.isActive) cont.resume(Unit) }
+                }.onFailure { if (cont.isActive) cont.resume(Unit) }
             }
         }
     }
 
     private fun setPremium(value: Boolean) {
+        if (_isPremium.value == value) return
         _isPremium.value = value
         onPremiumCache?.invoke(value)
     }

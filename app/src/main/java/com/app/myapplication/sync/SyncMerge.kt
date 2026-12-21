@@ -29,6 +29,4 @@ object SyncMerge {
         merged.filter { !it.deleted && it.item != null }
 
     fun isNewer(a: SyncRecord, b: SyncRecord): Boolean = a.updatedAtEpochMs > b.updatedAtEpochMs
-
-    internal val endMarker = true
 }

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -16,26 +17,42 @@ import androidx.work.WorkerParameters
 import com.app.myapplication.MainActivity
 import com.app.myapplication.R
 import com.app.myapplication.data.AppDatabase
+import com.app.myapplication.data.Backup
+import com.app.myapplication.data.RenewalItem
+import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.RenewalCategory
-import java.time.LocalDate
+import com.app.myapplication.domain.Validation
+import com.app.myapplication.ui.design.theme.ThemeRegistry
+import kotlinx.coroutines.flow.first
+import java.time.format.DateTimeFormatter
 
 class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getLong(ReminderScheduler.KEY_ITEM_ID, 0L)
-        val name = inputData.getString(ReminderScheduler.KEY_NAME) ?: "Renewal"
-        val cost = inputData.getLong(ReminderScheduler.KEY_COST_MINOR, 0L)
-        val currency = inputData.getString(ReminderScheduler.KEY_CURRENCY) ?: "USD"
-        val catName = inputData.getString(ReminderScheduler.KEY_CATEGORY) ?: ""
-        val dateEpoch = inputData.getLong(ReminderScheduler.KEY_DATE_EPOCH, LocalDate.now().toEpochDay())
-        val date = LocalDate.ofEpochDay(dateEpoch)
-        val days = DateUtils.daysUntil(date)
-        val isTrial = catName == RenewalCategory.TRIAL.name
-        val costText = if (cost > 0) MoneyUtils.format(cost, currency) else ""
+        if (id <= 0L) return Result.success()
         val ctx = applicationContext
+        // The database is the source of truth: stale work (deleted, paused, cancelled,
+        // snoozed or rescheduled) exits quietly instead of notifying with old payload data.
+        val item: RenewalItem = runCatching {
+            AppDatabase.getInstance(ctx).renewalDao().getById(id)
+        }.getOrNull() ?: return Result.success()
+        if (!ReminderScheduler.isSchedulable(item)) return Result.success()
+        val payloadDate = inputData.getLong(ReminderScheduler.KEY_DATE_EPOCH, item.nextRenewalEpochDay)
+        if (payloadDate != item.nextRenewalEpochDay) return Result.success()
+        if (Validation.validateName(item.name) != null) return Result.success()
+        if (Validation.validateCurrencyCode(item.currencyCode) != null) return Result.success()
+
+        val name = item.name
+        val cost = item.costMinor
+        val currency = item.currencyCode
+        val date = item.nextRenewalDate
+        val days = DateUtils.daysUntil(date)
+        val isTrial = item.category == RenewalCategory.TRIAL
+        val costText = if (cost > 0) MoneyUtils.format(cost, currency) else ""
         val locale = androidx.core.os.ConfigurationCompat.getLocales(ctx.resources.configuration).get(0) ?: java.util.Locale.ROOT
-        val dateText = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+        val dateText = date.format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
         val title = when {
             isTrial && days == 0L -> ctx.getString(R.string.notif_trial_today, name)
             isTrial -> ctx.getString(R.string.notif_trial_in_days, name, days.coerceAtLeast(0L))
@@ -47,59 +64,98 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val body = if (cost > 0) {
             if (isTrial) ctx.getString(R.string.notif_trial_convert, costText, dateText)
             else ctx.getString(R.string.notif_upcoming_charge, costText, dateText)
-        } else ctx.getString(R.string.notif_date_open, dateText)
+        } else {
+            ctx.getString(R.string.notif_date_open, dateText)
+        }
 
-        ensureChannel(applicationContext)
-        val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
+        ensureChannel(ctx)
+        val primaryArgb = runCatching { themedAccentArgb(ctx) }.getOrDefault(0xFF2FBF9B.toInt())
+
+        val openIntent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("item_id", id)
+            data = Uri.parse("renewals://item/$id/open")
         }
         val openPi = PendingIntent.getActivity(
-            applicationContext, id.toInt(), openIntent,
+            ctx, requestCode(id, 0), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val markIntent = Intent(applicationContext, MarkPaidReceiver::class.java).apply {
+        val markIntent = Intent(ctx, MarkPaidReceiver::class.java).apply {
             action = ReminderScheduler.ACTION_MARK_PAID
             putExtra("item_id", id)
+            data = Uri.parse("renewals://item/$id/mark_paid")
         }
         val markPi = PendingIntent.getBroadcast(
-            applicationContext, (id * 2).toInt(), markIntent,
+            ctx, requestCode(id, 1), markIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val snoozeIntent = Intent(applicationContext, SnoozeReceiver::class.java).apply {
+        val snoozeIntent = Intent(ctx, SnoozeReceiver::class.java).apply {
             action = ReminderScheduler.ACTION_SNOOZE
             putExtra("item_id", id)
             putExtra("snooze_days", 1)
+            data = Uri.parse("renewals://item/$id/snooze")
         }
         val snoozePi = PendingIntent.getBroadcast(
-            applicationContext, (id * 2 + 1).toInt(), snoozeIntent,
+            ctx, requestCode(id, 2), snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+        val notif = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setColor(primaryArgb)
+            .setColorized(false)
             .setAutoCancel(true)
             .setContentIntent(openPi)
             .addAction(0, ctx.getString(R.string.notif_mark_paid), markPi)
             .addAction(0, ctx.getString(R.string.notif_snooze_1d), snoozePi)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ActivityCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ActivityCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return Result.success()
-        NotificationManagerCompat.from(applicationContext).notify(id.toInt(), notif)
+        runCatching { NotificationManagerCompat.from(ctx).notify(tag(id), id.toInt(), notif) }
         return Result.success()
+    }
+
+    private suspend fun themedAccentArgb(ctx: Context): Int {
+        val settings = SettingsRepository(ctx)
+        val mode = settings.themeMode.first()
+        val dark = when (mode) {
+            SettingsRepository.THEME_DARK -> true
+            SettingsRepository.THEME_LIGHT -> false
+            else -> (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        return ThemeRegistry.primaryArgb(settings.appThemeKey.first(), settings.accentKey.first(), dark)
     }
 
     companion object {
         const val CHANNEL_ID = "renewal_reminders"
+        const val TAG_PREFIX = "renewal_reminder_"
+
+        /** Unique per item: work and notifications both key off this tag (no Long->Int id truncation). */
+        fun tag(itemId: Long): String = "$TAG_PREFIX$itemId"
+
+        /** Deterministic, well-mixed 32-bit PendingIntent request code (paired with unique data URIs). */
+        fun requestCode(itemId: Long, action: Int): Int {
+            var z = itemId xor (itemId ushr 32) xor (action.toLong() * -0x61c88647L)
+            z = (z xor (z ushr 30)) * -0x40a7b892L
+            z = (z xor (z ushr 27)) * -0x6b2fb644L
+            return (z xor (z ushr 31)).toInt()
+        }
+
+        fun cancelNotification(context: Context, itemId: Long) {
+            runCatching { NotificationManagerCompat.from(context).cancel(tag(itemId), itemId.toInt()) }
+        }
+
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_HIGH)
             channel.description = context.getString(R.string.notif_channel_desc)
+            channel.enableLights(true)
             nm.createNotificationChannel(channel)
         }
     }

@@ -18,7 +18,7 @@ class Converters {
     @TypeConverter fun categoryToString(v: RenewalCategory): String = v.name
 }
 
-@Database(entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class], version = 4, exportSchema = false)
+@Database(entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class], version = 4, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun renewalDao(): RenewalDao
@@ -76,14 +76,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Every migration path is explicit. There is intentionally no destructive fallback: an unmigrated schema fails loudly instead of erasing user data. */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "renewal_tracker.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    .fallbackToDestructiveMigration(dropAllTables = true).build()
+                ).addMigrations(*ALL_MIGRATIONS).build()
                     .also { INSTANCE = it }
             }
     }

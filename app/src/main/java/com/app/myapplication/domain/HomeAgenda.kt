@@ -22,9 +22,9 @@ data class HomeQuery(
 
     fun matches(item: RenewalItem): Boolean {
         val q = text.trim()
-        val matchesText = q.isEmpty() || item.name.contains(q, ignoreCase = true) ||
-            item.category.label.contains(q, ignoreCase = true) ||
-            item.currencyCode.contains(q, ignoreCase = true)
+        val matchesText = q.isEmpty() || fuzzyContains(item.name, q) ||
+            fuzzyContains(item.category.label, q) ||
+            fuzzyContains(item.currencyCode, q)
         val matchesStatus = when (status) {
             HomeStatusFilter.ALL -> !item.isCancelled
             HomeStatusFilter.ACTIVE -> item.isActive
@@ -33,6 +33,27 @@ data class HomeQuery(
         }
         val matchesCategory = categories.isEmpty() || item.category in categories
         return matchesText && matchesStatus && matchesCategory
+    }
+
+    /**
+     * Case-insensitive substring first, then a forgiving fallback: every whitespace-separated
+     * token must appear as a substring or as an in-order subsequence ("spfy" finds "Spotify").
+     */
+    private fun fuzzyContains(haystack: String, needle: String): Boolean {
+        if (haystack.contains(needle, ignoreCase = true)) return true
+        val h = haystack.lowercase()
+        return needle.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.all { token ->
+            h.contains(token) || token.isSubsequenceOf(h)
+        }
+    }
+
+    private fun String.isSubsequenceOf(text: String): Boolean {
+        var index = 0
+        for (ch in text) {
+            if (index < length && this[index] == ch) index++
+            if (index == length) return true
+        }
+        return index == length
     }
 }
 

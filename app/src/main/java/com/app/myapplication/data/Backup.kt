@@ -1,4 +1,4 @@
-package com.app.myapplication.data
+﻿package com.app.myapplication.data
 
 import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
@@ -6,10 +6,19 @@ import com.app.myapplication.domain.Validation
 import java.time.LocalDate
 
 object Backup {
-    const val VERSION = 5
+    /** v7 adds persisted Surface Effect key; v1-v6 files still import unchanged (defaults to glass). */
+    const val VERSION = 7
     const val MAX_IMPORT_CHARS = 5_000_000
     const val MAX_IMPORT_ITEMS = 5000
     private const val MAX_NAME_CHARS = 120
+    private const val MAX_TEMPLATE_CHARS = 80
+    const val MIN_EPOCH_DAY = 0L
+    val MAX_EPOCH_DAY: Long = LocalDate.of(9999, 12, 31).toEpochDay()
+    const val MAX_UPDATED_AT_MS = 32_503_680_000_000L // year 3000 guard for merge timestamps
+
+    private val THEME_KEYS = setOf("sage", "ocean", "clay", "forest", "sand", "midnight", "rose", "mono", "cupertino")
+    internal val SURFACE_EFFECT_KEYS = setOf("glass", "solid", "soft", "tinted", "neumorphic", "outline")
+    private val THEME_MODES = setOf("system", "light", "dark")
 
     private fun esc(s: String): String = buildString {
         for (c in s) when (c) {
@@ -19,15 +28,19 @@ object Backup {
         }
     }
 
+    internal fun isValidEpochDay(day: Long): Boolean = day in MIN_EPOCH_DAY..MAX_EPOCH_DAY
+
     fun exportJson(items: List<RenewalItem>, settings: BackupSettings? = null): String = buildString {
         append("{\"version\":").append(VERSION)
         if (settings != null) {
             append(",\"settings\":{")
             append("\"currencyCode\":\"").append(esc(settings.currencyCode)).append("\",")
-            append("\"defaultLeadDays\":").append(settings.defaultLeadDays).append(",")
-            append("\"themeMode\":\"").append(esc(settings.themeMode)).append("\",")
-            append("\"appThemeKey\":\"").append(esc(settings.appThemeKey)).append("\",")
-            append("\"monthlyBudgetMinor\":").append(settings.monthlyBudgetMinor)
+            append("\"defaultLeadDays\":").append(settings.defaultLeadDays.coerceIn(0, 30)).append(",")
+            append("\"themeMode\":\"").append(esc(settings.themeMode.takeIf { it in THEME_MODES } ?: "system")).append("\",")
+            append("\"appThemeKey\":\"").append(esc(settings.appThemeKey.takeIf { it in THEME_KEYS } ?: "sage")).append("\",")
+            append("\"accentKey\":\"").append(esc(AccentDefaults.sanitize(settings.accentKey))).append("\",")
+            append("\"surfaceEffectKey\":\"").append(esc(SurfaceEffectDefaults.sanitize(settings.surfaceEffectKey))).append("\",")
+            append("\"monthlyBudgetMinor\":").append(settings.monthlyBudgetMinor.coerceIn(0L, SettingsRepository.MAX_MONTHLY_BUDGET_MINOR))
             append("}")
         }
         append(",\"items\":[")
@@ -59,7 +72,7 @@ object Backup {
 
     /**
      * Result of a hardened import: accepted items plus how many rows were skipped
-     * (invalid/hostile/duplicate). v1/v2 files import unchanged (new fields optional).
+     * (invalid/hostile/duplicate). v1-v5 files import unchanged (new fields optional).
      */
     data class ImportResult(val items: List<RenewalItem>, val skipped: Int, val settings: BackupSettings? = null) {
         val importedCount: Int get() = items.size
@@ -69,8 +82,10 @@ object Backup {
         if (text.isBlank()) error("Invalid backup: empty file")
         if (text.length > MAX_IMPORT_CHARS) error("Backup file is too large")
         val ver = Regex("\"version\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-        require(ver <= VERSION) { "Unsupported backup version $ver" }
-        val itemsArr = Regex("\"items\"\\s*:\\s*\\[(.*)\\]\\s*\\}", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1) ?: error("Invalid backup: missing items")
+        require(ver in 1..VERSION) { "Unsupported backup version $ver" }
+        // Escape both brackets/braces: Android's ICU regex engine rejects bare `]`/`}` outside classes.
+        val itemsArr = Regex("\"items\"\\s*:\\s*\\[(.*)\\]\\s*\\}", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)
+            ?: error("Invalid backup: missing items")
         val out = mutableListOf<RenewalItem>()
         var skipped = 0
         val seenKeys = HashSet<String>()
@@ -83,6 +98,7 @@ object Backup {
                     if (escNext) escNext = false else if (c == '\\' && inStr) escNext = true else if (c == '"') inStr = !inStr else if (!inStr && c == '{') depth++ else if (!inStr && c == '}') { depth--; if (depth == 0) break }
                     j++
                 }
+                if (depth != 0) { skipped++; break }
                 val obj = itemsArr.substring(i, j + 1)
                 fun str(key: String): String? = Regex("\"" + key + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(obj)?.groupValues?.get(1)?.let { unesc(it) }
                 fun num(key: String): Long? = Regex("\"" + key + "\"\\s*:\\s*(-?\\d+)").find(obj)?.groupValues?.get(1)?.toLongOrNull()
@@ -92,29 +108,48 @@ object Backup {
                 val name = Validation.cleanName(rawName)
                 if (Validation.validateName(name) != null) { skipped++; i = j + 1; continue }
                 val nextRaw = num("nextRenewalEpochDay")
-                val startRaw = num("startEpochDay")
+                val startRaw = num("startEpochDay") ?: nextRaw
                 val costRaw = num("costMinor") ?: 0L
-                if (nextRaw == null || costRaw !in 0..Validation.MAX_COST_MINOR) { skipped++; i = j + 1; continue }
-                // Reject only truly absurd dates (negative, or >~year 9999). Legacy v1 fixtures with
-                // tiny epochDays still import. The upper bound stops hostile overflow into far future.
-                val maxAbsurd = LocalDate.of(9999, 12, 31).toEpochDay()
-                val startForCheck = startRaw ?: nextRaw
-                if (nextRaw < 0 || nextRaw > maxAbsurd || startForCheck > maxAbsurd) { skipped++; i = j + 1; continue }
-                val start = startForCheck
+                if (nextRaw == null || startRaw == null || !isValidEpochDay(nextRaw) || !isValidEpochDay(startRaw) ||
+                    costRaw !in 0L..Validation.MAX_COST_MINOR
+                ) { skipped++; i = j + 1; continue }
                 val curRaw = Validation.cleanCurrencyCode(str("currencyCode") ?: "USD")
                 val cur = if (Validation.validateCurrencyCode(curRaw) == null) curRaw else "USD"
-                val customRaw = num("customDays")?.toInt()
+                val customRaw = num("customDays")?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
                 val custom = if (Validation.validateCustomDays(customRaw) == null) customRaw else null
-                val lead = ((num("reminderLeadDays") ?: 2L).toInt()).coerceIn(0, 30)
-                val notes = Validation.cleanNotes(str("notes"))
-                val tpl = str("templateKey")?.takeIf { it.isNotBlank() && it.length <= Validation.MAX_NAME_LEN }
-                val dupKey = name.lowercase() + "|" + costRaw + "|" + nextRaw + "|" + cur
-                if (!seenKeys.add(dupKey)) { skipped++; i = j + 1; continue }
-                if (out.size >= MAX_IMPORT_ITEMS) break
-                val cancelledAt = num("cancelledAtEpochDay")?.takeIf { it in 0..maxAbsurd }
+                val lead = (num("reminderLeadDays") ?: 2L).coerceIn(0L, 30L).toInt()
+                val rawNotes = str("notes")?.take(Validation.MAX_NOTES_LEN)
+                val notes = Validation.cleanNotes(rawNotes)
+                val tpl = str("templateKey")?.takeIf { it.isNotBlank() && it.length <= MAX_TEMPLATE_CHARS && it.none(Char::isISOControl) }
+                val updatedRaw = num("updatedAtEpochMs") ?: 0L
+                val updated = updatedRaw.takeIf { it in 0L..MAX_UPDATED_AT_MS } ?: 0L
+                val cancelledRaw = num("cancelledAtEpochDay")
+                val cancelledAt = cancelledRaw?.takeIf { isValidEpochDay(it) }
                 val reasonRaw = str("cancelReason")
                 val cancelReason = if (cancelledAt != null) reasonRaw?.takeIf { it in com.app.myapplication.domain.CancellationSavings.ALL_REASONS } else null
-                out.add(RenewalItem(name = name, category = runCatching { RenewalCategory.valueOf(str("category") ?: "OTHER") }.getOrElse { RenewalCategory.OTHER }, costMinor = costRaw, currencyCode = cur, startEpochDay = start, nextRenewalEpochDay = nextRaw, recurrence = runCatching { Recurrence.valueOf(str("recurrence") ?: "ONE_TIME") }.getOrElse { Recurrence.ONE_TIME }, customDays = custom, reminderLeadDays = lead, isActive = if (cancelledAt != null) false else bool("isActive", true), notes = notes, templateKey = tpl, clientId = (str("clientId") ?: "").take(128), updatedAtEpochMs = num("updatedAtEpochMs") ?: 0L, cancelledAtEpochDay = cancelledAt, cancelReason = cancelReason))
+                val dupKey = name.lowercase() + "|" + costRaw + "|" + nextRaw + "|" + cur
+                if (!seenKeys.add(dupKey)) { skipped++; i = j + 1; continue }
+                if (out.size >= MAX_IMPORT_ITEMS) { skipped++; i = j + 1; continue }
+                out.add(
+                    RenewalItem(
+                        name = name,
+                        category = runCatching { RenewalCategory.valueOf(str("category") ?: "OTHER") }.getOrElse { RenewalCategory.OTHER },
+                        costMinor = costRaw,
+                        currencyCode = cur,
+                        startEpochDay = startRaw,
+                        nextRenewalEpochDay = nextRaw,
+                        recurrence = runCatching { Recurrence.valueOf(str("recurrence") ?: "ONE_TIME") }.getOrElse { Recurrence.ONE_TIME },
+                        customDays = custom,
+                        reminderLeadDays = lead,
+                        isActive = if (cancelledAt != null) false else bool("isActive", true),
+                        notes = notes,
+                        templateKey = tpl,
+                        clientId = (str("clientId") ?: "").filter { !it.isISOControl() }.take(128),
+                        updatedAtEpochMs = updated,
+                        cancelledAtEpochDay = cancelledAt,
+                        cancelReason = cancelReason
+                    )
+                )
                 i = j + 1
             } else i++
         }
@@ -125,15 +160,20 @@ object Backup {
             val curRaw = Validation.cleanCurrencyCode(s("currencyCode") ?: "USD")
             val currency = if (Validation.validateCurrencyCode(curRaw) == null) curRaw else "USD"
             val modeRaw = s("themeMode") ?: "system"
-            val mode = modeRaw.takeIf { it in setOf("system", "light", "dark") } ?: "system"
+            val mode = modeRaw.takeIf { it in THEME_MODES } ?: "system"
             val themeRaw = s("appThemeKey") ?: "sage"
-            val theme = themeRaw.takeIf { it in setOf("sage", "ocean", "clay", "forest", "sand", "midnight", "rose", "mono") } ?: "sage"
+            val theme = themeRaw.takeIf { it in THEME_KEYS } ?: "sage"
+            val accent = AccentDefaults.sanitize(s("accentKey"))
+            val effectRaw = s("surfaceEffectKey") ?: SurfaceEffectDefaults.DEFAULT
+            val effect = effectRaw.takeIf { it in SURFACE_EFFECT_KEYS } ?: SurfaceEffectDefaults.DEFAULT
             BackupSettings(
                 currencyCode = currency,
-                defaultLeadDays = ((n("defaultLeadDays") ?: 2L).toInt()).coerceIn(0, 30),
+                defaultLeadDays = (n("defaultLeadDays") ?: 2L).coerceIn(0L, 30L).toInt(),
                 themeMode = mode,
                 appThemeKey = theme,
-                monthlyBudgetMinor = ((n("monthlyBudgetMinor") ?: 0L)).coerceIn(0L, 999_999_999L)
+                monthlyBudgetMinor = (n("monthlyBudgetMinor") ?: 0L).coerceIn(0L, SettingsRepository.MAX_MONTHLY_BUDGET_MINOR),
+                accentKey = accent,
+                surfaceEffectKey = effect
             )
         }
         return ImportResult(out, skipped, importedSettings)
@@ -146,9 +186,20 @@ object Backup {
         var k = 0
         while (k < s.length) {
             if (s[k] == '\\' && k + 1 < s.length) {
-                when (s[k + 1]) { 'n' -> append('\n'); 'r' -> append('\r'); 't' -> append('\t'); 'u' -> { if (k + 5 < s.length) { append(s.substring(k + 2, k + 6).toIntOrNull(16)?.toChar() ?: '?'); k += 4 } }; else -> append(s[k + 1]) }
+                when (s[k + 1]) {
+                    'n' -> append('\n'); 'r' -> append('\r'); 't' -> append('\t')
+                    'u' -> {
+                        if (k + 5 < s.length) {
+                            append(s.substring(k + 2, k + 6).toIntOrNull(16)?.toChar() ?: '?')
+                            k += 4
+                        }
+                    }
+                    else -> append(s[k + 1])
+                }
                 k += 2
-            } else { append(s[k]); k++ }
+            } else {
+                append(s[k]); k++
+            }
         }
     }
 }

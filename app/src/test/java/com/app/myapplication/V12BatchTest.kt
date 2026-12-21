@@ -42,7 +42,7 @@ class V12BatchTest {
 
     @Test fun pinHasherRoundTrip() {
         val stored = PinHasher.hashPin("1234")
-        assertTrue(stored.contains(":"))
+        assertTrue(stored.startsWith("pbkdf2\$"))
         assertFalse(stored.contains("1234"))
         assertTrue(PinHasher.verify("1234", stored))
         assertFalse(PinHasher.verify("4321", stored))
@@ -51,6 +51,6 @@ class V12BatchTest {
         assertFalse(PinHasher.isValidPinFormat("12a4"))
         // Distinct salts -> distinct hashes for same PIN
         assertFalse(PinHasher.hashPin("1234") == PinHasher.hashPin("1234"))
-        assertEquals(2, PinHasher.hashPin("9999").split(":").size)
+        assertEquals(5, PinHasher.hashPin("9999").split("\$").size)
     }
 }

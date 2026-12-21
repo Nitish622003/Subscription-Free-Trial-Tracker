@@ -2,6 +2,7 @@ package com.app.myapplication.widget
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -30,23 +31,50 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.app.myapplication.MainActivity
+import com.app.myapplication.R
 import com.app.myapplication.data.AppDatabase
+import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.SpendCalculator
+import com.app.myapplication.notifications.MarkPaidReceiver
+import com.app.myapplication.ui.design.theme.ThemeRegistry
+import com.app.myapplication.ui.design.theme.toColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import com.app.myapplication.notifications.MarkPaidReceiver
-import com.app.myapplication.ui.theme.darkScheme
-import com.app.myapplication.ui.theme.lightScheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-data class WidgetRow(val id: Long, val name: String, val amountText: String, val whenText: String, val urgent: Boolean, val markPaidLabel: String)
-data class WidgetPalette(val background: Color, val surface: Color, val ink: Color, val muted: Color, val primary: Color, val onPrimary: Color, val outline: Color, val urgent: Color)
-data class WidgetData(val monthlyText: String, val subtitle: String, val rows: List<WidgetRow>, val emptyText: String, val palette: WidgetPalette)
+data class WidgetRow(
+    val id: Long,
+    val name: String,
+    val amountText: String,
+    val whenText: String,
+    val urgent: Boolean,
+    val markPaidLabel: String
+)
+
+data class WidgetPalette(
+    val background: Color,
+    val surface: Color,
+    val ink: Color,
+    val muted: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val outline: Color,
+    val urgent: Color
+)
+
+data class WidgetData(
+    val monthlyText: String,
+    val subtitle: String,
+    val rows: List<WidgetRow>,
+    val moreText: String?,
+    val emptyText: String,
+    val palette: WidgetPalette
+)
 
 class RenewalWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -60,16 +88,23 @@ private fun WidgetContent(data: WidgetData) {
     fun cp(c: Color) = ColorProvider(day = c, night = c)
     val ink = cp(data.palette.ink)
     val muted = cp(data.palette.muted)
-    val green = cp(data.palette.primary)
+    val accent = cp(data.palette.primary)
     val red = cp(data.palette.urgent)
     val context = androidx.compose.ui.platform.LocalContext.current
-    val appNameUpper = androidx.compose.ui.res.stringResource(com.app.myapplication.R.string.app_name).uppercase()
+    val appName = androidx.compose.ui.res.stringResource(R.string.app_name)
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(cp(data.palette.background)).padding(14.dp).clickable(openApp),
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(cp(data.palette.background))
+            .padding(14.dp)
+            .clickable(openApp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(appNameUpper, style = TextStyle(color = green, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+        Text(
+            appName,
+            style = TextStyle(color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        )
         Spacer(GlanceModifier.size(4.dp))
         Text(data.monthlyText, style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
         Text(data.subtitle, style = TextStyle(color = muted, fontSize = 12.sp))
@@ -79,7 +114,10 @@ private fun WidgetContent(data: WidgetData) {
         } else {
             data.rows.forEachIndexed { idx, row ->
                 if (idx > 0) {
-                    androidx.glance.layout.Box(GlanceModifier.fillMaxWidth().height(1.dp).background(cp(data.palette.outline)), content = {})
+                    androidx.glance.layout.Box(
+                        GlanceModifier.fillMaxWidth().height(1.dp).background(cp(data.palette.outline)),
+                        content = {}
+                    )
                     Spacer(GlanceModifier.size(2.dp))
                 }
                 Row(
@@ -87,7 +125,13 @@ private fun WidgetContent(data: WidgetData) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
-                        modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra("item_id", row.id)))
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .clickable(
+                                actionStartActivity(
+                                    Intent(context, MainActivity::class.java).putExtra("item_id", row.id)
+                                )
+                            )
                     ) {
                         Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                         Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 11.sp))
@@ -100,41 +144,47 @@ private fun WidgetContent(data: WidgetData) {
                         .putExtra("item_id", row.id)
                     Text(
                         row.markPaidLabel,
-                        style = TextStyle(color = cp(data.palette.onPrimary), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(
+                            color = cp(data.palette.onPrimary),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
                         modifier = GlanceModifier
-                            .background(green)
+                            .background(accent)
                             .cornerRadius(8.dp)
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .clickable(actionSendBroadcast(markPaidIntent))
                     )
                 }
             }
+            if (data.moreText != null) {
+                Spacer(GlanceModifier.size(4.dp))
+                Text(data.moreText, style = TextStyle(color = muted, fontSize = 11.sp))
+            }
         }
     }
 }
 
-
-
 private suspend fun widgetPalette(context: Context): WidgetPalette {
-    val settings = com.app.myapplication.data.SettingsRepository(context)
+    val settings = SettingsRepository(context)
     val mode = settings.themeMode.first()
-    val key = settings.appThemeKey.first()
-    val theme = com.app.myapplication.ui.theme.AppThemeId.fromKey(key)
+    val themeKey = settings.appThemeKey.first()
+    val accentKey = settings.accentKey.first()
     val dark = when (mode) {
-        com.app.myapplication.data.SettingsRepository.THEME_DARK -> true
-        com.app.myapplication.data.SettingsRepository.THEME_LIGHT -> false
-        else -> (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        SettingsRepository.THEME_DARK -> true
+        SettingsRepository.THEME_LIGHT -> false
+        else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
-    val scheme: androidx.compose.material3.ColorScheme = if (dark) theme.darkScheme() else theme.lightScheme()
+    val tokens = ThemeRegistry.tokens(themeKey, accentKey, dark)
     return WidgetPalette(
-        background = scheme.background,
-        surface = scheme.surface,
-        ink = scheme.onBackground,
-        muted = scheme.onSurfaceVariant,
-        primary = scheme.primary,
-        onPrimary = scheme.onPrimary,
-        outline = scheme.outlineVariant,
-        urgent = scheme.error
+        background = tokens.background.toColor(),
+        surface = tokens.surface.toColor(),
+        ink = tokens.onBackground.toColor(),
+        muted = tokens.muted.toColor(),
+        primary = tokens.primary.toColor(),
+        onPrimary = tokens.onPrimary.toColor(),
+        outline = tokens.outlineSoft.toColor(),
+        urgent = tokens.error.toColor()
     )
 }
 
@@ -144,24 +194,49 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
     val active = items.filter { it.isActive }
     val totals = SpendCalculator.totals(active, LocalDate.now())
     val primary = totals.firstOrNull()
-    val monthlyText = if (primary != null) MoneyUtils.format(primary.monthlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_month_suffix) else context.getString(com.app.myapplication.R.string.widget_no_spend)
-    val subtitle = if (primary != null) primary.currencyCode + " · " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(com.app.myapplication.R.string.widget_year_suffix) else context.getString(com.app.myapplication.R.string.widget_add_sub)
+    val monthlyText = if (primary != null) {
+        MoneyUtils.format(primary.monthlyMinor, primary.currencyCode) + context.getString(R.string.widget_month_suffix)
+    } else {
+        context.getString(R.string.widget_no_spend)
+    }
+    val subtitle = if (primary != null) {
+        primary.currencyCode + " \u00B7 " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(R.string.widget_year_suffix)
+    } else {
+        context.getString(R.string.widget_add_sub)
+    }
     val locale = androidx.core.os.ConfigurationCompat.getLocales(context.resources.configuration).get(0) ?: Locale.ROOT
     val fmt = DateTimeFormatter.ofPattern("d MMM", locale)
-    val paidLabel = context.getString(com.app.myapplication.R.string.widget_mark_paid)
-    val rows = active.sortedWith(compareBy({ it.nextRenewalEpochDay }, { it.name })).take(3).map { item ->
-        val date = java.time.LocalDate.ofEpochDay(item.nextRenewalEpochDay)
+    val paidLabel = context.getString(R.string.widget_mark_paid)
+    val sorted = active.sortedWith(compareBy({ it.nextRenewalEpochDay }, { it.name }))
+    val rows = sorted.take(3).map { item ->
+        val date = LocalDate.ofEpochDay(item.nextRenewalEpochDay)
         val days = DateUtils.daysUntil(date, LocalDate.now())
         WidgetRow(
             id = item.id,
             name = item.name,
-            amountText = if (item.costMinor > 0) MoneyUtils.format(item.costMinor, item.currencyCode) else context.getString(com.app.myapplication.R.string.widget_free),
-            whenText = DateUtils.relativeLabel(days) + " · " + date.format(fmt),
+            amountText = if (item.costMinor > 0) {
+                MoneyUtils.format(item.costMinor, item.currencyCode)
+            } else {
+                context.getString(R.string.widget_free)
+            },
+            whenText = DateUtils.relativeLabel(days) + " \u00B7 " + date.format(fmt),
             urgent = days in 0..2,
             markPaidLabel = paidLabel
         )
     }
-    return WidgetData(monthlyText, subtitle, rows, context.getString(com.app.myapplication.R.string.widget_upcoming_empty), widgetPalette(context))
+    val moreText = if (sorted.size > rows.size) {
+        context.getString(R.string.widget_more_rows, sorted.size - rows.size)
+    } else {
+        null
+    }
+    return WidgetData(
+        monthlyText = monthlyText,
+        subtitle = subtitle,
+        rows = rows,
+        moreText = moreText,
+        emptyText = context.getString(R.string.widget_upcoming_empty),
+        palette = widgetPalette(context)
+    )
 }
 
 suspend fun updateAllWidgets(context: Context) {

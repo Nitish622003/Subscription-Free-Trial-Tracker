@@ -2,7 +2,6 @@
 .gradle/
 **/build/
 build/
-.kotin/
 
 # Android Studio / IntelliJ
 .idea/
@@ -15,16 +14,18 @@ captures/
 # Kotlin daemon / IDE caches
 .kotlin/
 
-# Keystores & secrets — NEVER commit
+# Agent / local tooling workspaces (never shipped)
+.kilo/
+.opencode/
+
+# Keystores & secrets - NEVER commit
 *.jks
 *.keystore
 key.properties
 *.p12
 *.pem
 
-# Firebase config (contains API keys for your project; add via CI/secrets if needed)
-# NOTE: google-services.json is per-developer config. Uncomment the next line
-# for public repos once Firebase is wired up.
+# Firebase config (per-developer; add via CI secrets if needed)
 # google-services.json
 
 # JVM crash logs (auto-generated, huge, useless in git)
@@ -36,6 +37,15 @@ replay_pid*.log
 Thumbs.db
 *.log
 
-# Misc
+# Build artifacts
 *.apk
 *.aab
+*.ap_
+*.dex
+*.hprof
+
+# Screenshots / images - QA evidence only (docs/screenshots alone is 128+ MB);
+# Room schema JSON under app/schemas is text and stays tracked.
+*.png
+*.PNG
+*.apng

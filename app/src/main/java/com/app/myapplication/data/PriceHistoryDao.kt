@@ -5,7 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-typealias PriceHistoryFlow = Flow<PriceHistoryItem>
+typealias PriceHistoryFlow = Flow<List<PriceHistoryItem>>
 typealias PriceHistoryList = List<PriceHistoryItem>
 
 @Dao
@@ -31,5 +31,3 @@ interface PriceHistoryDao {
     @Query("DELETE FROM price_history")
     suspend fun deleteAll()
 }
-
-internal val priceHistoryDaoEndMarker = 1

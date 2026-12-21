@@ -1,4 +1,4 @@
-package com.app.myapplication.data
+﻿package com.app.myapplication.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -21,7 +21,9 @@ data class BackupSettings(
     val defaultLeadDays: Int,
     val themeMode: String,
     val appThemeKey: String,
-    val monthlyBudgetMinor: Long
+    val monthlyBudgetMinor: Long,
+    val accentKey: String = "default",
+    val surfaceEffectKey: String = SurfaceEffectDefaults.DEFAULT
 )
 
 class SettingsRepository(private val context: Context) {
@@ -39,7 +41,11 @@ class SettingsRepository(private val context: Context) {
     val premiumCached: Flow<Boolean> = store.data.map { it[KEY_PREMIUM_CACHED] ?: false }
     val themeMode: Flow<String> = store.data.map { it[KEY_THEME_MODE] ?: THEME_SYSTEM }
     val appThemeKey: Flow<String> = store.data.map { it[KEY_APP_THEME] ?: "sage" }
+    val accentKey: Flow<String> = store.data.map { it[KEY_ACCENT] ?: AccentDefaults.DEFAULT }
+    val surfaceEffectKey: Flow<String> = store.data.map { it[KEY_SURFACE_EFFECT] ?: SurfaceEffectDefaults.DEFAULT }
     val monthlyBudgetMinor: Flow<Long> = store.data.map { it[KEY_MONTHLY_BUDGET_MINOR] ?: 0L }
+    /** Raw JSON of the in-progress Add/Edit form, or null when there is no draft. */
+    val formDraftJson: Flow<String?> = store.data.map { it[KEY_FORM_DRAFT] }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
@@ -57,6 +63,14 @@ class SettingsRepository(private val context: Context) {
         val safe = key.takeIf { it in APP_THEME_KEYS } ?: "sage"
         store.edit { it[KEY_APP_THEME] = safe }
     }
+    suspend fun setAccentKey(key: String) {
+        val safe = key.takeIf { it in ACCENT_KEYS } ?: AccentDefaults.DEFAULT
+        store.edit { it[KEY_ACCENT] = safe }
+    }
+    suspend fun setSurfaceEffectKey(key: String) {
+        val safe = key.takeIf { it in SURFACE_EFFECT_KEYS } ?: SurfaceEffectDefaults.DEFAULT
+        store.edit { it[KEY_SURFACE_EFFECT] = safe }
+    }
     suspend fun setMonthlyBudgetMinor(minor: Long) {
         val safe = minor.coerceIn(0L, MAX_MONTHLY_BUDGET_MINOR)
         store.edit { prefs -> if (safe <= 0L) prefs.remove(KEY_MONTHLY_BUDGET_MINOR) else prefs[KEY_MONTHLY_BUDGET_MINOR] = safe }
@@ -64,12 +78,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSignedInEmail(email: String?) {
         store.edit { prefs -> if (email.isNullOrBlank()) prefs.remove(KEY_SIGNED_IN_EMAIL) else prefs[KEY_SIGNED_IN_EMAIL] = email }
     }
+    suspend fun setFormDraftJson(json: String?) {
+        store.edit { prefs -> if (json.isNullOrBlank()) prefs.remove(KEY_FORM_DRAFT) else prefs[KEY_FORM_DRAFT] = json }
+    }
     suspend fun applyBackupSettings(settings: BackupSettings) {
         store.edit { prefs ->
             prefs[KEY_CURRENCY] = settings.currencyCode
             prefs[KEY_LEAD] = settings.defaultLeadDays
             prefs[KEY_THEME_MODE] = settings.themeMode
             prefs[KEY_APP_THEME] = settings.appThemeKey
+            prefs[KEY_ACCENT] = settings.accentKey.takeIf { it in ACCENT_KEYS } ?: AccentDefaults.DEFAULT
+            prefs[KEY_SURFACE_EFFECT] = SurfaceEffectDefaults.sanitize(settings.surfaceEffectKey)
             if (settings.monthlyBudgetMinor > 0L) prefs[KEY_MONTHLY_BUDGET_MINOR] = settings.monthlyBudgetMinor else prefs.remove(KEY_MONTHLY_BUDGET_MINOR)
         }
     }
@@ -78,7 +97,9 @@ class SettingsRepository(private val context: Context) {
         defaultLeadDays = defaultLeadDays.firstValue(),
         themeMode = themeMode.firstValue(),
         appThemeKey = appThemeKey.firstValue(),
-        monthlyBudgetMinor = monthlyBudgetMinor.firstValue()
+        monthlyBudgetMinor = monthlyBudgetMinor.firstValue(),
+        accentKey = accentKey.firstValue(),
+        surfaceEffectKey = surfaceEffectKey.firstValue()
     )
     private suspend fun <T> Flow<T>.firstValue(): T = this.first()
     companion object {
@@ -93,12 +114,31 @@ class SettingsRepository(private val context: Context) {
         private val KEY_PREMIUM_CACHED = booleanPreferencesKey("premium_cached")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_APP_THEME = stringPreferencesKey("app_theme_key")
+        private val KEY_ACCENT = stringPreferencesKey("accent_key")
+        private val KEY_SURFACE_EFFECT = stringPreferencesKey("ui_effect")
         private val KEY_MONTHLY_BUDGET_MINOR = longPreferencesKey("monthly_budget_minor")
+        private val KEY_FORM_DRAFT = stringPreferencesKey("form_draft_json")
         const val MAX_MONTHLY_BUDGET_MINOR = 999_999_999L
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
         val THEME_MODES = setOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK)
-        val APP_THEME_KEYS = setOf("sage", "ocean", "clay", "forest", "sand", "midnight", "rose", "mono")
+        val APP_THEME_KEYS = setOf("sage", "ocean", "clay", "forest", "sand", "midnight", "rose", "mono", "cupertino")
+        val ACCENT_KEYS = setOf("default", "mint", "cyan", "cobalt", "violet", "magenta", "rose", "coral", "amber", "lime", "mono")
+        val SURFACE_EFFECT_KEYS = setOf("glass", "solid", "soft", "tinted", "neumorphic", "outline")
     }
+}
+
+/** Pure key constants shared with backup/widget code without touching Android resources. */
+object AccentDefaults {
+    const val DEFAULT = "default"
+    val KEYS = setOf("default", "mint", "cyan", "cobalt", "violet", "magenta", "rose", "coral", "amber", "lime", "mono")
+    fun sanitize(key: String?): String = key?.takeIf { it in KEYS } ?: DEFAULT
+}
+
+/** Pure key constants for the surface-effect axis (independent of palette theme). */
+object SurfaceEffectDefaults {
+    const val DEFAULT = "glass"
+    val KEYS = setOf("glass", "solid", "soft", "tinted", "neumorphic", "outline")
+    fun sanitize(key: String?): String = key?.takeIf { it in KEYS } ?: DEFAULT
 }
