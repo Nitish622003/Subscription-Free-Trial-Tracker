@@ -32,12 +32,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,14 +61,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
+import android.text.format.DateFormat as AndroidDateFormat
 import com.app.myapplication.R
 import com.app.myapplication.data.CURRENCIES
+import com.app.myapplication.data.CustomTemplate
 import com.app.myapplication.data.FormDraft
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.TEMPLATES
 import com.app.myapplication.data.Template
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.Recurrence
+import com.app.myapplication.domain.ReminderPlan
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.ocr.BitmapLoader
@@ -77,12 +83,14 @@ import com.app.myapplication.ui.localizedValidationMessage
 import com.app.myapplication.ui.design.components.AppButton
 import com.app.myapplication.ui.design.components.AppButtonStyle
 import com.app.myapplication.ui.design.components.AppChip
+import com.app.myapplication.ui.design.components.AppDialog
 import com.app.myapplication.ui.design.components.AppDatePickerDialog
 import com.app.myapplication.ui.design.components.AppSearchField
 import com.app.myapplication.ui.design.components.AppTextField
 import com.app.myapplication.ui.design.components.IconTile
 import com.app.myapplication.ui.design.components.InfoBanner
 import com.app.myapplication.ui.design.components.LeadDaysPicker
+import com.app.myapplication.ui.design.components.MultiLeadDaysPicker
 import com.app.myapplication.ui.design.components.Overline
 import com.app.myapplication.ui.design.components.SectionTitle
 import com.app.myapplication.ui.design.components.SwitchRow
@@ -135,8 +143,10 @@ fun AddEditScreen(
     val defaultCurrency by vm.settings.currencyCode.collectAsState(initial = MoneyUtils.defaultCurrencyCode())
     val defaultLead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
     val items by vm.items.collectAsState()
+    val customTemplates by vm.templates.collectAsState()
     val isPremium by vm.isPremium.collectAsState()
     val canAdd = remember(items, isPremium) { vm.canAdd() }
+    val is24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
 
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
     var categoryKey by rememberSaveable(existing?.id) {
@@ -162,6 +172,12 @@ fun AddEditScreen(
     }
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes ?: "") }
     var templateKey by rememberSaveable(existing?.id) { mutableStateOf(existing?.templateKey) }
+    var reminderTime by rememberSaveable(existing?.id) {
+        mutableStateOf(existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES)
+    }
+    var extraLeadCsv by rememberSaveable(existing?.id) {
+        mutableStateOf(existing?.extraReminderLeadDays ?: "")
+    }
     var isFree by rememberSaveable(existing?.id) {
         mutableStateOf(existing != null && existing.costMinor == 0L)
     }
@@ -169,6 +185,9 @@ fun AddEditScreen(
     var query by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showSaveTemplate by remember { mutableStateOf(false) }
+    var templateName by remember { mutableStateOf("") }
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var costError by remember { mutableStateOf<String?>(null) }
@@ -199,6 +218,8 @@ fun AddEditScreen(
         notes = notes,
         templateKey = templateKey,
         isFree = isFree,
+        reminderTimeMinutes = reminderTime,
+        extraLeadsCsv = extraLeadCsv,
         savedAtEpochMs = System.currentTimeMillis()
     )
 
@@ -211,10 +232,13 @@ fun AddEditScreen(
         val baseCategory = (existing?.category ?: RenewalCategory.SUBSCRIPTION).name
         val baseRecurrence = (existing?.recurrence ?: Recurrence.MONTHLY).name
         val baseCurrency = existing?.currencyCode ?: defaultCurrency
+        val baseReminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
+        val baseExtraLeads = existing?.extraReminderLeadDays ?: ""
         return name != baseName || costText != baseCost || notes != baseNotes ||
             pickedEpochDay != basePicked || lead != baseLead || categoryKey != baseCategory ||
             recurrenceKey != baseRecurrence || currency != baseCurrency ||
-            templateKey != existing?.templateKey
+            templateKey != existing?.templateKey ||
+            reminderTime != baseReminderTime || extraLeadCsv != baseExtraLeads
     }
 
     fun resetToDefaults() {
@@ -225,6 +249,8 @@ fun AddEditScreen(
         currency = existing?.currencyCode ?: defaultCurrency
         pickedEpochDay = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(7).toEpochDay()
         lead = existing?.reminderLeadDays ?: defaultLead
+        reminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
+        extraLeadCsv = existing?.extraReminderLeadDays ?: ""
         customDaysText = existing?.customDays?.toString() ?: "30"
         notes = existing?.notes ?: ""
         templateKey = existing?.templateKey
@@ -250,6 +276,8 @@ fun AddEditScreen(
             draft.customDaysText.takeIf { it.isNotBlank() }?.let { customDaysText = it }
             draft.notes.takeIf { it.isNotBlank() }?.let { notes = it }
             draft.templateKey?.let { templateKey = it }
+            draft.reminderTimeMinutes?.let { reminderTime = it }
+            draft.extraLeadsCsv?.let { extraLeadCsv = it }
             isFree = draft.isFree
             showTemplates = false
             draftRestored = true
@@ -259,7 +287,7 @@ fun AddEditScreen(
 
     LaunchedEffect(
         draftReady, formFinished, name, categoryKey, recurrenceKey, costText, currency, pickedEpochDay,
-        lead, customDaysText, notes, templateKey, isFree
+        lead, customDaysText, notes, templateKey, isFree, reminderTime, extraLeadCsv
     ) {
         if (!draftReady || formFinished || !hasUnsavedInput()) return@LaunchedEffect
         delay(500)
@@ -287,6 +315,21 @@ fun AddEditScreen(
     }
     val recurrence = remember(recurrenceKey) {
         runCatching { Recurrence.valueOf(recurrenceKey) }.getOrDefault(Recurrence.MONTHLY)
+    }
+    val selectedLeads = remember(lead, extraLeadCsv) {
+        (listOf(lead) + ReminderPlan.parseExtraCsv(extraLeadCsv)).distinct().sorted().toSet()
+    }
+    val pickerTemplates = remember(customTemplates) {
+        customTemplates.map {
+            Template(
+                key = "custom_${it.id}",
+                name = it.name,
+                category = it.category,
+                recurrence = it.recurrence,
+                typicalCostMinor = it.costMinor.takeIf { c -> c > 0 },
+                trialDays = null
+            )
+        } + TEMPLATES
     }
 
     val nameErrorText = localizedValidationMessage(nameError)
@@ -367,6 +410,26 @@ fun AddEditScreen(
         showTemplates = false
     }
 
+    fun applyCustomTemplate(template: CustomTemplate) {
+        name = template.name
+        categoryKey = template.category.name
+        recurrenceKey = template.recurrence.name
+        templateKey = "custom_${template.id}"
+        costText = if (template.costMinor > 0) MoneyUtils.minorToText(template.costMinor) else ""
+        isFree = template.costMinor == 0L
+        currency = template.currencyCode
+        lead = template.reminderLeadDays.coerceIn(0, 30)
+        extraLeadCsv = ""
+        reminderTime = template.reminderTimeMinutes.coerceIn(0, 1439)
+        template.customDays?.let { customDaysText = it.toString() }
+        template.notes?.let { notes = it }
+        nameError = null
+        costError = null
+        customError = null
+        formError = null
+        showTemplates = false
+    }
+
     fun saveItem() {
         nameError = Validation.validateName(name)
         costError = if (isFree) null else Validation.validateCostText(costText)
@@ -384,6 +447,8 @@ fun AddEditScreen(
         val currencyError = Validation.validateCurrencyCode(currency)
         val leadError = Validation.validateReminderLeadDays(lead.coerceIn(0, 30))
         val cost = if (isFree) 0L else MoneyUtils.parseToMinor(costText.ifBlank { "0" })
+        val mergedLeads = (listOf(lead) + ReminderPlan.parseExtraCsv(extraLeadCsv)).distinct().sorted()
+        val (saveLead, saveExtraCsv) = ReminderPlan.encodeLeads(mergedLeads, lead)
 
         val firstError = nameError ?: costError ?: customError ?: notesError ?: currencyError ?: leadError
         when {
@@ -412,7 +477,7 @@ fun AddEditScreen(
                     nextRenewalEpochDay = pickedEpochDay,
                     recurrence = recurrence,
                     customDays = customParsed,
-                    reminderLeadDays = lead.coerceIn(
+                    reminderLeadDays = saveLead.coerceIn(
                         Validation.MIN_REMINDER_LEAD_DAYS,
                         Validation.MAX_REMINDER_LEAD_DAYS
                     ),
@@ -422,7 +487,9 @@ fun AddEditScreen(
                     clientId = existing?.clientId ?: "",
                     updatedAtEpochMs = existing?.updatedAtEpochMs ?: 0L,
                     cancelledAtEpochDay = existing?.cancelledAtEpochDay,
-                    cancelReason = existing?.cancelReason
+                    cancelReason = existing?.cancelReason,
+                    reminderTimeMinutes = ReminderPlan.sanitizeTimeMinutes(reminderTime),
+                    extraReminderLeadDays = saveExtraCsv
                 )
                 if (existing == null) vm.save(item) else vm.update(item)
                 formFinished = true
@@ -586,7 +653,7 @@ fun AddEditScreen(
                             placeholder = stringResource(R.string.search_services_hint)
                         )
                     }
-                    val filtered = TEMPLATES.filter {
+                    val filtered = pickerTemplates.filter {
                         query.isBlank() ||
                             it.name.contains(query, ignoreCase = true) ||
                             it.key.contains(query, ignoreCase = true)
@@ -617,7 +684,10 @@ fun AddEditScreen(
                                         template = template,
                                         selected = templateKey == template.key && name == template.name,
                                         hazeState = hazeState,
-                                        onClick = { applyTemplate(template) },
+                                        onClick = {
+                                            val custom = customTemplates.firstOrNull { "custom_${it.id}" == template.key }
+                                            if (custom != null) applyCustomTemplate(custom) else applyTemplate(template)
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxHeight()
                                     )
                                 }
@@ -629,7 +699,7 @@ fun AddEditScreen(
 
                 item {
                     GlassCard(hazeState = hazeState) {
-                        Overline(text = stringResource(R.string.service_label))
+                        FormSectionLabel(stringResource(R.string.service_label))
                         Spacer(Modifier.height(Spacing.sm))
                         AppTextField(
                             value = name,
@@ -677,7 +747,7 @@ fun AddEditScreen(
 
                 item {
                     GlassCard(hazeState = hazeState) {
-                        Overline(text = stringResource(R.string.billing_label))
+                        FormSectionLabel(stringResource(R.string.billing_label))
                         Spacer(Modifier.height(Spacing.sm))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -758,7 +828,7 @@ fun AddEditScreen(
 
                 item {
                     GlassCard(hazeState = hazeState) {
-                        Overline(text = stringResource(R.string.date_section_label))
+                        FormSectionLabel(stringResource(R.string.date_section_label))
                         Spacer(Modifier.height(Spacing.sm))
                         PickerField(
                             label = stringResource(
@@ -774,13 +844,40 @@ fun AddEditScreen(
                             onClickLabel = stringResource(R.string.pick_date_desc)
                         )
                         Spacer(Modifier.height(Spacing.lg))
-                        Overline(text = stringResource(R.string.reminder_section_label))
+                        FormSectionLabel(stringResource(R.string.reminder_section_label))
                         Spacer(Modifier.height(Spacing.sm))
-                        LeadDaysPicker(
-                            value = lead,
-                            onValueChange = { lead = it }
+                        PickerField(
+                            label = stringResource(R.string.reminder_time_label),
+                            value = ReminderPlan.formatTime(reminderTime, is24Hour, locale),
+                            onClick = { showTimePicker = true },
+                            leadingIcon = AppIcons.Clock
+                        )
+                        Spacer(Modifier.height(Spacing.sm))
+                        Text(
+                            text = stringResource(R.string.reminder_leads_title),
+                            style = AppTheme.type.titleSmall,
+                            color = AppTheme.tokens.onSurface.toColor()
+                        )
+                        Spacer(Modifier.height(Spacing.xxs))
+                        Text(
+                            text = stringResource(R.string.reminder_leads_hint),
+                            style = AppTheme.type.bodySmall,
+                            color = AppTheme.tokens.muted.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
+                        MultiLeadDaysPicker(
+                            selected = selectedLeads,
+                            onSelectionChange = { newLeads ->
+                                val (newPrimary, newExtras) = ReminderPlan.encodeLeads(newLeads, lead)
+                                lead = newPrimary
+                                extraLeadCsv = newExtras
+                            }
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
+                        val leadLabels = selectedLeads.sorted().map { days ->
+                            if (days == 0) stringResource(R.string.lead_on_day)
+                            else pluralStringResource(R.plurals.days_count, days, days)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -797,11 +894,11 @@ fun AddEditScreen(
                             )
                             Spacer(Modifier.width(Spacing.xs))
                             Text(
-                                text = if (lead == 0) {
-                                    stringResource(R.string.lead_preview_today)
-                                } else {
-                                    pluralStringResource(R.plurals.lead_preview_days, lead, lead)
-                                },
+                                text = stringResource(
+                                    R.string.reminder_preview_line,
+                                    ReminderPlan.formatTime(reminderTime, is24Hour, locale),
+                                    leadLabels.joinToString(" \u00B7 ")
+                                ),
                                 style = AppTheme.type.bodySmall,
                                 color = AppTheme.tokens.muted.toColor()
                             )
@@ -811,7 +908,30 @@ fun AddEditScreen(
 
                 item {
                     GlassCard(hazeState = hazeState) {
-                        Overline(text = stringResource(R.string.notes_section_label))
+                        FormSectionLabel(stringResource(R.string.template_label))
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            text = stringResource(R.string.save_template_dialog_body),
+                            style = AppTheme.type.bodySmall,
+                            color = AppTheme.tokens.muted.toColor()
+                        )
+                        Spacer(Modifier.height(Spacing.sm))
+                        AppButton(
+                            label = stringResource(R.string.save_as_template_action),
+                            onClick = {
+                                templateName = name
+                                showSaveTemplate = true
+                            },
+                            style = AppButtonStyle.OUTLINE,
+                            icon = AppIcons.Copy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                item {
+                    GlassCard(hazeState = hazeState) {
+                        FormSectionLabel(stringResource(R.string.notes_section_label))
                         Spacer(Modifier.height(Spacing.sm))
                         AppTextField(
                             value = notes,
@@ -832,7 +952,7 @@ fun AddEditScreen(
                         )
                         Text(
                             text = "${notes.length}/${Validation.MAX_NOTES_LEN}",
-                            style = AppTheme.type.caption,
+                            style = AppTheme.type.bodySmall,
                             color = AppTheme.tokens.muted.toColor(),
                             modifier = Modifier
                                 .align(Alignment.End)
@@ -884,6 +1004,68 @@ fun AddEditScreen(
             onConfirm = { epochDay ->
                 pickedEpochDay = epochDay
                 showDatePicker = false
+            }
+        )
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = reminderTime / 60,
+            initialMinute = reminderTime % 60,
+            is24Hour = is24Hour
+        )
+        AppDialog(
+            title = stringResource(R.string.reminder_time_picker_title),
+            body = stringResource(R.string.reminder_time_picker_body),
+            confirmLabel = stringResource(R.string.dialog_confirm),
+            onConfirm = {
+                reminderTime = ReminderPlan.sanitizeTimeMinutes(timeState.hour * 60 + timeState.minute)
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false },
+            dismissLabel = stringResource(R.string.cancel_label),
+            icon = AppIcons.Clock,
+            extraContent = { TimeInput(state = timeState) }
+        )
+    }
+
+    if (showSaveTemplate) {
+        AppDialog(
+            title = stringResource(R.string.save_template_dialog_title),
+            body = stringResource(R.string.save_template_dialog_body),
+            confirmLabel = stringResource(R.string.save_as_template_action),
+            onConfirm = {
+                val cleaned = Validation.cleanName(templateName.ifBlank { name })
+                if (cleaned.isNotBlank() && Validation.validateName(cleaned) == null) {
+                    val cost = if (isFree) 0L else MoneyUtils.parseToMinor(costText.ifBlank { "0" }) ?: 0L
+                    val customParsed = if (recurrence == Recurrence.CUSTOM_DAYS) customDaysText.toIntOrNull() else null
+                    vm.saveCustomTemplate(
+                        CustomTemplate(
+                            name = cleaned,
+                            category = category,
+                            recurrence = recurrence,
+                            costMinor = cost,
+                            currencyCode = Validation.cleanCurrencyCode(currency),
+                            reminderLeadDays = lead.coerceIn(0, 30),
+                            customDays = customParsed?.takeIf { Validation.validateCustomDays(it) == null },
+                            notes = Validation.cleanNotes(notes),
+                            reminderTimeMinutes = ReminderPlan.sanitizeTimeMinutes(reminderTime)
+                        ),
+                        onSaved = { id -> templateKey = "custom_$id" }
+                    )
+                    showSaveTemplate = false
+                }
+            },
+            onDismiss = { showSaveTemplate = false },
+            dismissLabel = stringResource(R.string.cancel_label),
+            icon = AppIcons.Copy,
+            extraContent = {
+                AppTextField(
+                    value = templateName,
+                    onValueChange = { templateName = it.take(Validation.MAX_NAME_LEN) },
+                    label = stringResource(R.string.template_name_label),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
@@ -1086,4 +1268,14 @@ private fun CurrencyRow(
             )
         }
     }
+}
+
+/** Form group header: one step above field labels, below the screen title. */
+@Composable
+private fun FormSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = AppTheme.type.titleSmall,
+        color = AppTheme.tokens.onSurface.toColor()
+    )
 }

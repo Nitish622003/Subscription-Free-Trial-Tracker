@@ -14,7 +14,9 @@ class RenewalRepository(
     context: Context,
     private val dao: RenewalDao = AppDatabase.getInstance(context).renewalDao(),
     private val priceHistoryDao: PriceHistoryDao = AppDatabase.getInstance(context).priceHistoryDao(),
-    private val draftDao: DetectedDraftDao = AppDatabase.getInstance(context).detectedDraftDao()
+    private val draftDao: DetectedDraftDao = AppDatabase.getInstance(context).detectedDraftDao(),
+    private val paymentDao: PaymentDao = AppDatabase.getInstance(context).paymentDao(),
+    private val templateDao: CustomTemplateDao = AppDatabase.getInstance(context).customTemplateDao()
 ) {
     private val appContext = context.applicationContext
 
@@ -51,8 +53,11 @@ class RenewalRepository(
     }
 
     val items: Flow<List<RenewalItem>> = dao.observeAll()
+    val payments: Flow<List<PaymentRecord>> = paymentDao.observeAll()
+    val templates: Flow<List<CustomTemplate>> = templateDao.observeAll()
     fun itemById(id: Long): Flow<RenewalItem?> = dao.observeById(id)
     suspend fun getById(id: Long): RenewalItem? = dao.getById(id)
+    fun paymentHistoryFor(itemId: Long): Flow<List<PaymentRecord>> = paymentDao.observeForItem(itemId)
 
     suspend fun add(item: RenewalItem): Long {
         val stampedItem = stamped(item)
@@ -79,6 +84,7 @@ class RenewalRepository(
         updateAllWidgets(appContext)
     }
 
+    /** Payment history is intentionally retained when an item is deleted (archive). */
     suspend fun delete(item: RenewalItem) {
         dao.delete(item)
         priceHistoryDao.deleteForItem(item.id)
@@ -86,21 +92,46 @@ class RenewalRepository(
         updateAllWidgets(appContext)
     }
 
+    suspend fun deleteMany(items: List<RenewalItem>) {
+        items.forEach { item ->
+            dao.delete(item)
+            priceHistoryDao.deleteForItem(item.id)
+            ReminderScheduler.cancel(appContext, item.id)
+        }
+        updateAllWidgets(appContext)
+    }
+
     /** Writes [item] back under its existing id, used by undo after delete / mark paid / cancel. */
     suspend fun restore(item: RenewalItem, recordPriceHistory: Boolean = false) {
-        val restored = stamped(item)
-        dao.insertWithId(restored)
-        if (recordPriceHistory) {
-            priceHistoryDao.insert(
-                PriceHistoryItem(
-                    itemId = restored.id,
-                    costMinor = restored.costMinor,
-                    currencyCode = restored.currencyCode,
-                    recordedAtEpochMs = restored.updatedAtEpochMs
+        restoreAll(listOf(item), recordPriceHistory)
+    }
+
+    /**
+     * Restores one or more items under their original ids (undo). Options:
+     * - [recordPriceHistory] re-creates the baseline row removed by a delete (and records price if changed)
+     * - [deletePaymentIds] removes payment rows that were created by the action being undone
+     */
+    suspend fun restoreAll(
+        items: List<RenewalItem>,
+        recordPriceHistory: Boolean = false,
+        deletePaymentIds: List<Long> = emptyList()
+    ) {
+        if (deletePaymentIds.isNotEmpty()) paymentDao.deleteByIds(deletePaymentIds)
+        items.forEach { item ->
+            val restored = stamped(item)
+            dao.insertWithId(restored)
+            if (recordPriceHistory) {
+                priceHistoryDao.insert(
+                    PriceHistoryItem(
+                        itemId = restored.id,
+                        costMinor = restored.costMinor,
+                        currencyCode = restored.currencyCode,
+                        recordedAtEpochMs = restored.updatedAtEpochMs
+                    )
                 )
-            )
+            }
+            ReminderScheduler.schedule(appContext, restored)
         }
-        ReminderScheduler.schedule(appContext, restored)
         updateAllWidgets(appContext)
     }
 
@@ -142,20 +173,159 @@ class RenewalRepository(
         updateAllWidgets(appContext)
     }
 
-    suspend fun markPaid(item: RenewalItem) {
+    suspend fun cancelMany(items: List<RenewalItem>, reasonKey: String? = null) {
+        val today = LocalDate.now().toEpochDay()
+        val safeReason = reasonKey?.takeIf { it in CancellationSavings.ALL_REASONS }
+        items.forEach { item ->
+            val updated = stamped(
+                item.copy(isActive = false, cancelledAtEpochDay = today, cancelReason = safeReason)
+            )
+            dao.update(updated)
+            ReminderScheduler.cancel(appContext, item.id)
+        }
+        updateAllWidgets(appContext)
+    }
+
+    suspend fun pauseMany(items: List<RenewalItem>) {
+        items.forEach { item ->
+            val updated = stamped(item.copy(isActive = false))
+            dao.update(updated)
+            ReminderScheduler.schedule(appContext, updated)
+        }
+        updateAllWidgets(appContext)
+    }
+
+    /** Advances the renewal and records an immutable payment row at the old due date. */
+    suspend fun markPaid(item: RenewalItem): Long {
+        val now = System.currentTimeMillis()
         val advanced = RenewalAnchor.advance(item, item.nextRenewalDate)
         val updated = stamped(
             if (advanced == null) item.copy(isActive = false)
             else item.copy(nextRenewalEpochDay = RenewalAnchor.rollForward(item, advanced).toEpochDay())
         )
+        val recordId = paymentDao.insert(
+            PaymentRecord(
+                itemId = item.id,
+                itemClientId = updated.clientId,
+                itemName = item.name,
+                amountMinor = item.costMinor,
+                currencyCode = item.currencyCode,
+                paidAtEpochMs = now,
+                dueEpochDay = item.nextRenewalEpochDay
+            )
+        )
         dao.update(updated)
         ReminderScheduler.schedule(appContext, updated)
         updateAllWidgets(appContext)
+        return recordId
     }
 
+    suspend fun markPaidMany(items: List<RenewalItem>): List<Long> =
+        items.filter { it.isActive && !it.isCancelled }.map { markPaid(it) }
+
+    /** Legacy add-all import kept for callers that merge item rows only. */
     suspend fun importAll(items: List<RenewalItem>) {
         items.forEach { add(it.copy(id = 0, clientId = "", updatedAtEpochMs = 0L)) }
         updateAllWidgets(appContext)
+    }
+
+    data class ImportStats(val added: Int, val updated: Int, val skipped: Int)
+
+    /** Full replace: clears current data and restores the backup (items, history, templates). */
+    suspend fun replaceAll(
+        importedItems: List<RenewalItem>,
+        importedPayments: List<PaymentRecord>,
+        importedTemplates: List<CustomTemplate>
+    ): Int {
+        val previous = dao.getAllOnce()
+        dao.deleteAll()
+        priceHistoryDao.deleteAll()
+        paymentDao.deleteAll()
+        templateDao.deleteAll()
+        previous.forEach { ReminderScheduler.cancel(appContext, it.id) }
+        val clientToId = HashMap<String, Long>()
+        val nameToId = HashMap<String, Long>()
+        importedItems.forEach { imp ->
+            val id = add(imp.copy(id = 0, updatedAtEpochMs = 0L))
+            if (imp.clientId.isNotBlank()) clientToId[imp.clientId] = id
+            nameToId.putIfAbsent(imp.name.lowercase(), id)
+        }
+        importedPayments.forEach { p ->
+            val resolved = clientToId[p.itemClientId] ?: nameToId[p.itemName.lowercase()] ?: 0L
+            paymentDao.insert(p.copy(id = 0, itemId = resolved))
+        }
+        importedTemplates.forEach { templateDao.insert(it.copy(id = 0)) }
+        updateAllWidgets(appContext)
+        return importedItems.size
+    }
+
+    /** Merge: updates matching clientIds when newer, adds new rows, skips duplicates. */
+    suspend fun mergeAll(
+        importedItems: List<RenewalItem>,
+        importedPayments: List<PaymentRecord>,
+        importedTemplates: List<CustomTemplate>
+    ): ImportStats {
+        val existing = dao.getAllOnce()
+        val byClient = existing.filter { it.clientId.isNotBlank() }.associateBy { it.clientId }.toMutableMap()
+        val keys = existing.map { Backup.duplicateKey(it) }.toMutableSet()
+        val clientToId = existing.filter { it.clientId.isNotBlank() }.associate { it.clientId to it.id }.toMutableMap()
+        val nameToId = HashMap<String, Long>()
+        existing.forEach { nameToId.putIfAbsent(it.name.lowercase(), it.id) }
+        var added = 0
+        var updated = 0
+        var skipped = 0
+        importedItems.forEach { imp ->
+            val match = imp.clientId.takeIf { it.isNotBlank() }?.let { byClient[it] }
+            if (match != null) {
+                clientToId[imp.clientId] = match.id
+                nameToId.putIfAbsent(imp.name.lowercase(), match.id)
+                if (imp.updatedAtEpochMs > match.updatedAtEpochMs) {
+                    val stampedItem = stamped(imp.copy(id = match.id))
+                    dao.update(stampedItem)
+                    recordPriceIfChanged(match, stampedItem)
+                    ReminderScheduler.schedule(appContext, stampedItem)
+                    updated++
+                } else {
+                    skipped++
+                }
+            } else {
+                val key = Backup.duplicateKey(imp)
+                val keyMatch = existing.firstOrNull { Backup.duplicateKey(it) == key }
+                if (!keys.add(key)) {
+                    skipped++
+                    if (keyMatch != null) {
+                        nameToId.putIfAbsent(imp.name.lowercase(), keyMatch.id)
+                        if (imp.clientId.isNotBlank()) clientToId[imp.clientId] = keyMatch.id
+                    }
+                } else {
+                    val toAdd = imp.copy(id = 0, updatedAtEpochMs = 0L)
+                    val id = add(toAdd)
+                    added++
+                    if (imp.clientId.isNotBlank()) {
+                        clientToId[imp.clientId] = id
+                        byClient[imp.clientId] = toAdd.copy(id = id)
+                    }
+                    nameToId.putIfAbsent(imp.name.lowercase(), id)
+                }
+            }
+        }
+        val seenPayments = paymentDao.getAll()
+            .map { "${it.itemId}|${it.paidAtEpochMs}|${it.amountMinor}|${it.currencyCode}" }
+            .toMutableSet()
+        importedPayments.forEach { p ->
+            val resolved = clientToId[p.itemClientId] ?: nameToId[p.itemName.lowercase()] ?: 0L
+            val key = "$resolved|${p.paidAtEpochMs}|${p.amountMinor}|${p.currencyCode}"
+            if (seenPayments.add(key)) paymentDao.insert(p.copy(id = 0, itemId = resolved))
+        }
+        val seenTemplates = templateDao.getAll()
+            .map { it.name.lowercase() + "|" + it.costMinor + "|" + it.currencyCode }
+            .toMutableSet()
+        importedTemplates.forEach { t ->
+            val key = t.name.lowercase() + "|" + t.costMinor + "|" + t.currencyCode
+            if (seenTemplates.add(key)) templateDao.insert(t.copy(id = 0))
+        }
+        updateAllWidgets(appContext)
+        return ImportStats(added, updated, skipped)
     }
 
     suspend fun duplicate(item: RenewalItem): Long {
@@ -171,6 +341,19 @@ class RenewalRepository(
     }
 
     suspend fun exportAll(): List<RenewalItem> = dao.getAllOnce()
+    suspend fun exportAllPriceHistory(): List<PriceHistoryItem> = priceHistoryDao.getAll()
+    suspend fun exportAllPayments(): List<PaymentRecord> = paymentDao.getAll()
+    suspend fun exportAllTemplates(): List<CustomTemplate> = templateDao.getAll()
+
+    suspend fun addTemplate(template: CustomTemplate): Long = templateDao.insert(
+        template.copy(
+            id = 0,
+            name = Validation.cleanName(template.name).take(Validation.MAX_NAME_LEN),
+            createdAtEpochMs = template.createdAtEpochMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+        )
+    )
+
+    suspend fun deleteTemplate(id: Long) { templateDao.deleteById(id) }
 
     /** Cancels work for inactive/cancelled rows and schedules every active one. */
     suspend fun rescheduleAll() = ReminderScheduler.rescheduleAll(appContext, dao.getAllOnce())

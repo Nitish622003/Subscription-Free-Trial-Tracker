@@ -46,6 +46,12 @@ class SettingsRepository(private val context: Context) {
     val monthlyBudgetMinor: Flow<Long> = store.data.map { it[KEY_MONTHLY_BUDGET_MINOR] ?: 0L }
     /** Raw JSON of the in-progress Add/Edit form, or null when there is no draft. */
     val formDraftJson: Flow<String?> = store.data.map { it[KEY_FORM_DRAFT] }
+    val scheduledBackupEnabled: Flow<Boolean> = store.data.map { it[KEY_BACKUP_ENABLED] ?: false }
+    val backupIntervalDays: Flow<Int> = store.data.map { it[KEY_BACKUP_INTERVAL_DAYS] ?: 7 }
+    val backupLastEpochMs: Flow<Long> = store.data.map { it[KEY_BACKUP_LAST_MS] ?: 0L }
+    suspend fun setScheduledBackupEnabled(enabled: Boolean) { store.edit { it[KEY_BACKUP_ENABLED] = enabled } }
+    suspend fun setBackupIntervalDays(days: Int) { store.edit { it[KEY_BACKUP_INTERVAL_DAYS] = days.coerceIn(1, 30) } }
+    suspend fun setBackupLastEpochMs(ms: Long) { store.edit { it[KEY_BACKUP_LAST_MS] = ms.coerceAtLeast(0L) } }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
@@ -118,6 +124,9 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SURFACE_EFFECT = stringPreferencesKey("ui_effect")
         private val KEY_MONTHLY_BUDGET_MINOR = longPreferencesKey("monthly_budget_minor")
         private val KEY_FORM_DRAFT = stringPreferencesKey("form_draft_json")
+        private val KEY_BACKUP_ENABLED = booleanPreferencesKey("scheduled_backup_enabled")
+        private val KEY_BACKUP_INTERVAL_DAYS = intPreferencesKey("scheduled_backup_interval_days")
+        private val KEY_BACKUP_LAST_MS = longPreferencesKey("scheduled_backup_last_ms")
         const val MAX_MONTHLY_BUDGET_MINOR = 999_999_999L
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"

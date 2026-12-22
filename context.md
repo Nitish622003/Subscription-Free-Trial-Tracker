@@ -232,8 +232,8 @@
 - [ ] **Home:** search filters items; Active/Paused chips filter; Stats by-category bars render; empty-search shows "No matching items."
 
 ### Play Console (needs your Google account — cannot be automated)
-- [ ] Final app name check (uniqueness vs Play listings) + production `applicationId` in `app/build.gradle.kts` (currently `com.app.myapplication`)
-- [ ] Create upload keystore → add signing config (keep keystore safe + backed up; `assembleRelease` is currently UNSIGNED)
+- [ ] Final app name check (uniqueness vs Play listings); `applicationId` is already `com.nitish.renewals` (namespace stays `com.app.myapplication`)
+- [ ] Create upload keystore → add `key.properties` (keep keystore safe + backed up); without it `assembleRelease` falls back to the debug key so the minified APK can be sideloaded for QA - never publish that fallback build
 - [ ] App icon (512×512) + feature graphic (1024×500) + phone screenshots (use the verified emulator screens: onboarding, home with items, add flow)
 - [ ] Hosted privacy policy URL (GitHub Pages is fine) — text: account email via Firebase Auth; local items stored on-device; notification-access used only to draft subscriptions on-device; no ads, no sale of data
 - [ ] Play Console app creation: Data Safety = email collected (account), encrypted in transit, not shared/sold; content rating questionnaire; target audience; ads declaration = None; category = Productivity/Finance
@@ -255,3 +255,35 @@
 - Calendar day cell is a centered circle; charts (forecast, donut) are interactive; dock highlight is an icon capsule; every list screen clears the dock + nav bar via `dockClearanceWithInsets()`.
 - Add/Edit persists an automatic `FormDraft` (JSON in DataStore `form_draft_json`) with restore banner, debounced saves and clear-on-save; the stock date picker was replaced by `AppDatePickerDialog`.
 - `OcrParser` now masks date/time/card noise, scores receipt amounts, accepts real currency symbols/ISO codes and is covered by `FormDraftOcrTest`; 72 unit tests total, 550 string/plural resources per locale.
+
+### Insights follow-up + Excel export (2026-12-21)
+- Insights donut legend is full-width under the donut (no shrink/truncation); forecast hero has no handle line; subtitle follows the selected window.
+- "Monthly budget" forecast is now an interactive month-bar chart with a tappable charge list and "Set budget" action (`BudgetGuardrail.events`, `MonthlyBarsChart.onBarSelected`).
+- `domain/ExcelExport.kt` writes a real `.xlsx` (Summary / Renewals / Schedule / Price history) with no new dependencies; occurrences are computed backward via `RenewalAnchor.retreat` and forward via `advance`, tagged Past/Predicted, with cancelled/paused handling. Exports launch from Insights and Settings -> Backup. 82 unit tests total, 549 strings + 9 plurals per locale; verified on the physical phone and with openpyxl.
+- Follow-up: "Next 90 days" forecast block uses one hierarchy (title + charge count row, fixed `labelSmall` bar labels with no per-bar auto-size, consistent month header/rows); Home category donut center bounded to 62dp with step auto-size (100dp donut, 11dp stroke) so large totals stay inside the ring; Home/Upcoming meta is one wrapping `recurrence · amount` Text in both card styles; `CategoryDonutChart` selected center block bounded to 56% width. Verified on the physical phone; combined test/assemble/lint green.
+- Build on this machine: pass `-Porg.gradle.java.installations.auto-detect=false -Porg.gradle.java.installations.auto-download=false "-Porg.gradle.java.installations.paths=C:/Users/nitis/.gradle/jdks/eclipse_adoptium-25-amd64-windows.2"` (with `JAVA_HOME` pointing at PyCharm's JBR 17) so Gradle uses the JDK 25 that has `jlink.exe`; otherwise it can pick VS Code's bundled JRE 25 and fail `JdkImageTransform`.
+- Follow-up 2 (same day): calendar `CalendarDayCell` keeps number + dot in one centred column with an always-present dot slot and 2dp face inset so dots stay clear of digits on every date; `ForecastMonthsBlock` uses `titleSmall` for all primary lines (month header + amount, name, day, amount - tabular figures), `bodySmall` muted for all secondary lines (month abbr, category, hint, charge count), `labelSmall` only for bar axis labels, identical two-line structure in day and name columns (46dp day column). Verified on the phone (`calendar_fixed.png`, `forecast_fixed.png`); 82 tests, assemble, lint green. Note: a screenshot taken immediately after a cold force-stop launch briefly showed the empty Home state before Room's flow emitted - wait ~2s after launch before capturing.
+
+### v2.4 feature batches (2026-12-22)
+- **Room v5 / Backup v8:** `payment_records` and `custom_templates` tables; `renewal_items.reminderTimeMinutes` (default 540) and `extraReminderLeadDays` (CSV). `MIGRATION_4_5` matches the committed `app/schemas/.../5.json`. Backup v8 adds payments/templates and the reminder fields; v1-v7 still import (new fields optional).
+- **Payments:** mark-paid writes an immutable `PaymentRecord` (amount/currency snapshot, `itemClientId` for re-linking after import). Undo of mark-paid deletes those rows. Detail + Insights surface history.
+- **Undo:** one `UndoPrompt` for single and bulk `DELETED/MARKED_PAID/CANCELLED/PAUSED`; `restoreAll` re-inserts under original ids, restores price baselines for deletes.
+- **Multi-reminders:** pure `domain/ReminderPlan` (lead CSV, slot planning, same-day dedupe preferring the primary lead); one unique WorkManager work per `(itemId, lead)` slot, snooze slot `-1`; grouped notifications + self-excluding InboxStyle summary with `GROUP_ALERT_CHILDREN`. `TimeInput` picker + `MultiLeadDaysPicker` in Add/Edit.
+- **Scheduled backups:** `BackupCrypto` (Keystore AES-256-GCM), `LocalBackupStore` (`RNWB1` magic + 12-byte IV + ciphertext, `filesDir/backups`, newest 14), `ScheduledBackupWorker` (periodic, 1-30 days, re-applied on boot). Restore-latest reads/decrypts on IO and feeds the normal import preview.
+- **Import UI:** preview counts new vs duplicate items (clientId + `duplicateKey`), payments, templates; Merge or DANGER Replace all. Replace cancels old reminders and clears first.
+- **Bulk actions:** long-press on Home/Calendar -> `BulkSelectionState` + floating `BulkSelectionBar` (count, Select all/Clear/Close, Mark paid/Pause/Cancel/Delete).
+- **Custom templates:** saved from Add (name dialog), applied from quick-add chips (`custom_<id>`), deleted in Settings -> Backup. Only the primary reminder lead is stored (known limitation).
+- String budget: 600 strings + 13 plurals per locale (4 locales, key-identical).
+- Phone `RZ8RA1ZQTTM` (720x1600, 360dp, font scale 1.1) is the verification device; the API 37 emulator renders but does not accept input headlessly, so it was abandoned (not a product issue).
+
+### Typography policy (2026-12-22)
+- One role per element class app-wide: `titleSmall` for row/card titles and in-card headers, `titleMedium` only for dialog options, `bodySmall` for all meta/helper text, `labelMedium` for chips/compact buttons/inline actions, `labelSmall` for pills/badges/axis/counts, `overline` for eyebrows only, `money*` for every standalone amount (`money` row, `moneyLarge` card hero, `moneyHero` screen hero).
+- Autosize only in bounded boxes: dock labels, `AppButton` (floor 12sp), top-bar titles (floor 13sp), iOS tabs, donut centers. Everything else wraps or ellipsizes instead of shrinking.
+- Rhythm: screen title -> subtitle 4dp, row title -> meta 4dp, icon -> text 12dp, content edge 20dp on phones (`Spacing.lg` / `ScreenMetrics` COMPACT).
+
+### Size & release build (2026-12-22)
+- `assembleRelease` produces a **6,258,248-byte (~6.0 MiB) APK** (previous debug APK: 66,375,809 bytes / 63.3 MiB): R8 (`optimization.enable = true`) + `isShrinkResources = true`, explicit `app/proguard-rules.pro` keeping name-persisted enums, WorkManager workers and Kotlin serialization. `lintVitalRelease` runs as part of the task.
+- OCR uses `com.google.android.gms:play-services-mlkit-text-recognition:19.0.2` (same on-device Latin model, delivered/cached by Google Play services) instead of the bundled artifact, removing ~39 MB of `libmlkit_google_ocr_pipeline.so` across 4 ABIs plus the 1.42 MB model asset. First receipt scan may trigger a Play services model download; failures show the existing localized scan error.
+- Unused `lottie-compose` and `androidx.window` dependencies removed. `androidResources.localeFilters = en, es, hi, pt-rBR` strips library translations for unshipped languages; resource shrinking removes unused resources/strings.
+- Release falls back to the debug signing key when `key.properties` is absent, so the minified APK updates over an existing debug install (local sideload/QA only; add `key.properties` with the upload key before publishing).
+- Debug APK is 21,043,958 bytes (~20.1 MiB, unminified dex) - down from 66.4 MB but still much larger than release; install the release APK for the small app. Pending: install the release APK on the phone and smoke-test data retention, OCR, backup/restore and widget.

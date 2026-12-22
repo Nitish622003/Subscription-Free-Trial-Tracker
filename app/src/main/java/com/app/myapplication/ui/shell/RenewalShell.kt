@@ -182,17 +182,24 @@ fun RenewalApp(
 
     val undoPrompt by vm.undoPrompt.collectAsState()
     val undoName = undoPrompt?.name.orEmpty()
-    val deletedMessage = stringResource(R.string.deleted_item_message, undoName)
-    val markedPaidMessage = stringResource(R.string.marked_paid_message, undoName)
-    val cancelledMessage = stringResource(R.string.cancelled_item_message, undoName)
+    val undoCount = undoPrompt?.count ?: 1
+    val deletedMessage = if (undoCount > 1) stringResource(R.string.undo_bulk_deleted_message, undoCount)
+        else stringResource(R.string.deleted_item_message, undoName)
+    val markedPaidMessage = if (undoCount > 1) stringResource(R.string.undo_bulk_paid_message, undoCount)
+        else stringResource(R.string.marked_paid_message, undoName)
+    val cancelledMessage = if (undoCount > 1) stringResource(R.string.undo_bulk_cancelled_message, undoCount)
+        else stringResource(R.string.cancelled_item_message, undoName)
+    val pausedMessage = if (undoCount > 1) stringResource(R.string.undo_bulk_paused_message, undoCount)
+        else stringResource(R.string.paused_item_message, undoName)
     val undoMessage = when (undoPrompt?.kind) {
         AppViewModel.UndoKind.DELETED -> deletedMessage
         AppViewModel.UndoKind.MARKED_PAID -> markedPaidMessage
         AppViewModel.UndoKind.CANCELLED -> cancelledMessage
+        AppViewModel.UndoKind.PAUSED -> pausedMessage
         null -> ""
     }
     val undoLabel = stringResource(R.string.undo_action)
-    LaunchedEffect(undoPrompt?.kind, undoPrompt?.name, undoPrompt?.restore?.id) {
+    LaunchedEffect(undoPrompt?.kind, undoPrompt?.name, undoPrompt?.restore?.id, undoPrompt?.count, undoPrompt?.paymentRecordIds) {
         val prompt = undoPrompt ?: return@LaunchedEffect
         if (undoMessage.isBlank()) return@LaunchedEffect
         snackbarHostState.currentSnackbarData?.dismiss()
@@ -407,6 +414,7 @@ private fun RenewalNavHost(
             InsightsScreen(
                 vm = vm,
                 onOpenItem = { id -> if (twoPane) onSelectDetail(id) else nav.navigate(DetailRoute(id)) },
+                onOpenSettings = { nav.navigateTopLevel(SettingsRoute) },
                 hazeState = hazeState
             )
         }

@@ -11,7 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * On-device ML Kit text recognition (bundled model, no network, no photo-library permission).
+ * On-device ML Kit text recognition. The recognition model is delivered and cached by
+ * Google Play services (same model/accuracy as the bundled variant, but without the
+ * ~39 MB of native libraries in the APK). No network permission beyond Play services'
+ * own model download, and no photo-library permission.
  * The bitmap is supplied by the caller (e.g. camera capture / preview frame) and is NOT
  * stored by this class. Parsing is delegated to the pure [OcrParser].
  *

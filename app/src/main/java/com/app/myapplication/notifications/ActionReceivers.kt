@@ -5,13 +5,11 @@ import android.content.Context
 import android.content.Intent
 import com.app.myapplication.data.AppDatabase
 import com.app.myapplication.data.RenewalRepository
+import com.app.myapplication.data.ScheduledBackupScheduler
 import com.app.myapplication.domain.Validation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 class MarkPaidReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -46,11 +44,7 @@ class SnoozeReceiver : BroadcastReceiver() {
                     Validation.validateName(item.name) == null &&
                     item.costMinor in 0L..Validation.MAX_COST_MINOR
                 ) {
-                    val target = LocalDate.now().plusDays(days.toLong())
-                        .atTime(LocalTime.of(9, 0))
-                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    val delay = (target - System.currentTimeMillis()).coerceAtLeast(days * 24L * 60L * 60L * 1000L)
-                    ReminderScheduler.scheduleWithDelay(context, item, delay)
+                    ReminderScheduler.scheduleSnooze(context, item, days)
                 }
                 ReminderWorker.cancelNotification(context, id)
             } finally {
@@ -72,6 +66,7 @@ class BootReceiver : BroadcastReceiver() {
                 // while the device was off before scheduling active items.
                 val items = AppDatabase.getInstance(context).renewalDao().getAllOnce()
                 ReminderScheduler.rescheduleAll(context, items)
+                ScheduledBackupScheduler.syncFromSettings(context)
             } finally {
                 pending.finish()
             }

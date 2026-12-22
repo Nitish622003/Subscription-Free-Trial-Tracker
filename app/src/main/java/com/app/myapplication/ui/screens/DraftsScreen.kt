@@ -188,7 +188,7 @@ private fun DraftCard(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = prettyPackage(draft.sourcePackage),
-                        style = AppTheme.type.caption,
+                        style = AppTheme.type.bodySmall,
                         color = tokens.muted.toColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -197,7 +197,7 @@ private fun DraftCard(
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = draft.title,
-                    style = AppTheme.type.titleMedium,
+                    style = AppTheme.type.titleSmall,
                     color = tokens.onSurface.toColor(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

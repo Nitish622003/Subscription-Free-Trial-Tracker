@@ -98,10 +98,10 @@ fun BillingScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = if (isPremium) stringResource(R.string.billing_premium_active) else stringResource(R.string.billing_premium_inactive),
-                        style = AppTheme.type.titleMedium,
+                        style = AppTheme.type.titleSmall,
                         color = tokens.onSurface.toColor()
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.xxs))
                     Text(
                         text = if (isPremium) stringResource(R.string.paywall_active_body) else stringResource(R.string.billing_status_unknown),
                         style = AppTheme.type.bodySmall,

@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.screens
 
+import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,19 +32,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
 import com.app.myapplication.R
+import com.app.myapplication.data.PaymentRecord
 import com.app.myapplication.domain.CancellationSavings
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.ReminderPlan
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.PriceChange
 import com.app.myapplication.ui.AppViewModel
@@ -84,10 +90,15 @@ fun DetailScreen(
 ) {
     val itemFlow = remember(itemId) { vm.repo.itemById(itemId) }
     val item by itemFlow.collectAsState(initial = null)
+    val payments by remember(itemId) { vm.paymentHistoryFor(itemId) }.collectAsState(initial = emptyList())
     val tokens = AppTheme.tokens
     val haptics = LocalHapticFeedback.current
     val loadingDesc = stringResource(R.string.a11y_detail_loading)
     val backLabel = stringResource(R.string.back_label)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT }
+    val is24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
 
     var confirmDelete by rememberSaveable(itemId) { mutableStateOf(false) }
     var showCancelDialog by rememberSaveable(itemId) { mutableStateOf(false) }
@@ -194,9 +205,17 @@ fun DetailScreen(
                             formatDate(current.nextRenewalEpochDay) + " \u00B7 " + relativeText(DateUtils.daysUntil(current.nextRenewalDate))
                     )
                     add(stringResource(R.string.started_label) to formatDate(current.startEpochDay))
+                    val leadLabels = current.reminderLeads.sorted().map { days ->
+                        if (days == 0) {
+                            stringResource(R.string.lead_on_day)
+                        } else {
+                            pluralStringResource(R.plurals.days_count, days, days)
+                        }
+                    }
                     add(
                         stringResource(R.string.reminder_section_label) to
-                            stringResource(R.string.reminder_lead_value, current.reminderLeadDays) + " \u00B7 " + stringResource(R.string.reminder_time_value)
+                            ReminderPlan.formatTime(current.reminderTimeMinutes, is24Hour, locale) +
+                            " \u00B7 " + leadLabels.joinToString(", ")
                     )
                     add(
                         stringResource(R.string.status_label) to when {
@@ -219,6 +238,9 @@ fun DetailScreen(
                     }
                 }
                 DetailInfoCard(rows)
+            }
+            item(key = "payments") {
+                PaymentHistoryCard(payments)
             }
             item(key = "switch") {
                 val activeSwitchDesc = stringResource(R.string.a11y_active_switch)
@@ -386,6 +408,81 @@ private fun DetailInfoCard(rows: List<Pair<String, String>>) {
     }
 }
 
+/** Locale-aware paid-at timestamp formatter shared by Detail and Insights payment history. */
+@Composable
+internal fun rememberPaymentTimestampFormatter(): (Long) -> String {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT }
+    return remember(locale) {
+        val dateFormat = AndroidDateFormat.getMediumDateFormat(context)
+        val timeFormat = AndroidDateFormat.getTimeFormat(context)
+        val formatter: (Long) -> String = { epochMs ->
+            val date = java.util.Date(epochMs)
+            dateFormat.format(date) + " \u00B7 " + timeFormat.format(date)
+        }
+        formatter
+    }
+}
+
+@Composable
+private fun PaymentHistoryCard(payments: List<PaymentRecord>) {
+    val tokens = AppTheme.tokens
+    val formatTimestamp = rememberPaymentTimestampFormatter()
+    GlassCard(
+        hazeState = null,
+        shape = AppTheme.shapes.lgShape,
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)
+    ) {
+        Text(
+            text = stringResource(R.string.payment_history_title),
+            style = AppTheme.type.titleSmall,
+            color = tokens.onSurface.toColor()
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        if (payments.isEmpty()) {
+            Text(
+                text = stringResource(R.string.payment_history_empty),
+                style = AppTheme.type.bodySmall,
+                color = tokens.muted.toColor()
+            )
+        } else {
+            payments.forEachIndexed { index, record ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = MoneyUtils.format(record.amountMinor, record.currencyCode),
+                            style = AppTheme.type.money,
+                            color = tokens.onSurface.toColor(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(Spacing.sm))
+                        Text(
+                            text = stringResource(R.string.payment_due_on, formatDate(record.dueEpochDay)),
+                            style = AppTheme.type.bodySmall,
+                            color = tokens.muted.toColor(),
+                            textAlign = TextAlign.End
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = formatTimestamp(record.paidAtEpochMs),
+                        style = AppTheme.type.bodySmall,
+                        color = tokens.muted.toColor()
+                    )
+                }
+                if (index != payments.lastIndex) {
+                    HorizontalDivider(color = tokens.outlineSoft.toColor())
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PriceSummaryCard(currencyCode: String, summary: PriceChange.Summary) {
     val tokens = AppTheme.tokens
@@ -442,7 +539,7 @@ private fun ActionsCard(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             text = stringResource(R.string.detail_actions),
-            style = AppTheme.type.overline,
+            style = AppTheme.type.titleSmall,
             color = tokens.muted.toColor()
         )
         if (item.isActive && item.category in setOf(RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL)) {

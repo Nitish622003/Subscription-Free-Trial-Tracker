@@ -59,36 +59,55 @@ object BudgetGuardrail {
         )
     }
 
-    fun forecast(items: List<RenewalItem>, days: Int = 90, today: LocalDate = LocalDate.now()): Forecast? {
-        val currency = AnnualReport.primaryCurrency(items, today) ?: return null
+    data class ChargeEvent(val date: LocalDate, val item: RenewalItem) {
+        val amountMinor: Long get() = item.costMinor
+        val currencyCode: String get() = item.currencyCode
+    }
+
+    /**
+     * Every individual upcoming charge for the primary currency within [days] from [today],
+     * sorted by date then name. Shared by the forecast summary and the interactive month view.
+     */
+    fun events(items: List<RenewalItem>, days: Int = 90, today: LocalDate = LocalDate.now()): List<ChargeEvent> {
+        val currency = AnnualReport.primaryCurrency(items, today) ?: return emptyList()
         val windowDays = days.coerceIn(1, 366)
-        val events = mutableListOf<Pair<LocalDate, RenewalItem>>()
+        val end = today.plusDays(windowDays.toLong())
+        val events = mutableListOf<ChargeEvent>()
         items.filter { it.isActive && it.currencyCode == currency && it.costMinor > 0L }.forEach { item ->
             var date = LocalDate.ofEpochDay(item.nextRenewalEpochDay)
             var guard = 0
-            while (!date.isAfter(today.plusDays(windowDays.toLong())) && guard < 400) {
-                if (!date.isBefore(today)) events += date to item
+            while (!date.isAfter(end) && guard < 400) {
+                if (!date.isBefore(today)) events += ChargeEvent(date, item)
                 val next = RenewalAnchor.advance(item, date) ?: break
                 date = next
                 guard++
             }
         }
-        events.sortWith(compareBy<Pair<LocalDate, RenewalItem>> { it.first }.thenBy { it.second.name.lowercase() })
-        val largest = events.maxWithOrNull(compareBy<Pair<LocalDate, RenewalItem>> { it.second.costMinor }.thenBy { it.second.name.lowercase() })
-        val heaviestMonth = events.groupBy { it.first.withDayOfMonth(1) }
-            .entries.maxWithOrNull(compareBy<Map.Entry<LocalDate, List<Pair<LocalDate, RenewalItem>>>> { it.value.sumOf { e -> e.second.costMinor } }.thenBy { it.key })
+        events.sortWith(compareBy<ChargeEvent> { it.date }.thenBy { it.item.name.lowercase() })
+        return events
+    }
+
+    fun forecast(items: List<RenewalItem>, days: Int = 90, today: LocalDate = LocalDate.now()): Forecast? {
+        val currency = AnnualReport.primaryCurrency(items, today) ?: return null
+        val windowDays = days.coerceIn(1, 366)
+        val chargeEvents = events(items, windowDays, today)
+        val largest = chargeEvents.maxWithOrNull(
+            compareBy<ChargeEvent> { it.item.costMinor }.thenBy { it.item.name.lowercase() }
+        )
+        val heaviestMonth = chargeEvents.groupBy { it.date.withDayOfMonth(1) }
+            .entries.maxWithOrNull(compareBy<Map.Entry<LocalDate, List<ChargeEvent>>> { e -> e.value.sumOf { it.item.costMinor } }.thenBy { it.key })
         return Forecast(
             currencyCode = currency,
             days = windowDays,
-            totalMinor = events.sumOf { it.second.costMinor },
-            eventCount = events.size,
-            firstDate = events.firstOrNull()?.first,
-            firstName = events.firstOrNull()?.second?.name,
-            largestName = largest?.second?.name,
-            largestMinor = largest?.second?.costMinor ?: 0L,
-            largestDate = largest?.first,
+            totalMinor = chargeEvents.sumOf { it.item.costMinor },
+            eventCount = chargeEvents.size,
+            firstDate = chargeEvents.firstOrNull()?.date,
+            firstName = chargeEvents.firstOrNull()?.item?.name,
+            largestName = largest?.item?.name,
+            largestMinor = largest?.item?.costMinor ?: 0L,
+            largestDate = largest?.date,
             heaviestMonthStart = heaviestMonth?.key,
-            heaviestMonthMinor = heaviestMonth?.value?.sumOf { it.second.costMinor } ?: 0L
+            heaviestMonthMinor = heaviestMonth?.value?.sumOf { it.item.costMinor } ?: 0L
         )
     }
 

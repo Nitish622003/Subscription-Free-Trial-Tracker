@@ -8,13 +8,18 @@ import com.app.myapplication.auth.AuthRepository
 import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.auth.AuthUser
 import com.app.myapplication.data.Backup
+import com.app.myapplication.data.BackupManager
+import com.app.myapplication.data.CustomTemplate
 import com.app.myapplication.data.DetectedDraft
 import com.app.myapplication.data.FormDraft
 import com.app.myapplication.data.FormDraftCodec
+import com.app.myapplication.data.PaymentRecord
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.RenewalRepository
+import com.app.myapplication.data.ScheduledBackupScheduler
 import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.domain.CsvExport
+import com.app.myapplication.domain.ExcelExport
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.PriceChange
 import com.app.myapplication.domain.Recurrence
@@ -23,6 +28,7 @@ import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.premium.BillingManager
 import com.app.myapplication.security.PinHasher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -49,21 +56,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         repo.observePendingDrafts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val pendingDraftCount: StateFlow<Int> =
         repo.observePendingDraftCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val payments: StateFlow<List<PaymentRecord>> =
+        repo.payments.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val templates: StateFlow<List<CustomTemplate>> =
+        repo.templates.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    fun paymentHistoryFor(itemId: Long) = repo.paymentHistoryFor(itemId)
 
     /** One-shot localized feedback. UI resolves through [UiMessage.localized]. */
     val message = MutableStateFlow<UiMessage?>(null)
     fun clearMessage() { message.value = null }
 
     /** One-shot undo prompt. UI resolves the localized text and calls [undo] or [dismissUndo]. */
-    enum class UndoKind { DELETED, MARKED_PAID, CANCELLED }
-    data class UndoPrompt(val kind: UndoKind, val name: String, val restore: RenewalItem)
+    enum class UndoKind { DELETED, MARKED_PAID, CANCELLED, PAUSED }
+    data class UndoPrompt(
+        val kind: UndoKind,
+        val name: String,
+        val restore: RenewalItem,
+        val extraRestores: List<RenewalItem> = emptyList(),
+        val paymentRecordIds: List<Long> = emptyList()
+    ) {
+        val allRestores: List<RenewalItem> get() = listOf(restore) + extraRestores
+        val count: Int get() = 1 + extraRestores.size
+    }
     val undoPrompt = MutableStateFlow<UndoPrompt?>(null)
     fun dismissUndo() { undoPrompt.value = null }
     fun undo() {
         val prompt = undoPrompt.value ?: return
         undoPrompt.value = null
         viewModelScope.launch {
-            repo.restore(prompt.restore, recordPriceHistory = prompt.kind == UndoKind.DELETED)
+            repo.restoreAll(
+                items = prompt.allRestores,
+                recordPriceHistory = prompt.kind == UndoKind.DELETED,
+                deletePaymentIds = if (prompt.kind == UndoKind.MARKED_PAID) prompt.paymentRecordIds else emptyList()
+            )
             message.value = null
         }
     }
@@ -86,11 +111,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun markPaid(item: RenewalItem) {
         viewModelScope.launch {
-            repo.markPaid(item)
-            undoPrompt.value = UndoPrompt(UndoKind.MARKED_PAID, item.name, item)
+            val paymentId = repo.markPaid(item)
+            undoPrompt.value = UndoPrompt(UndoKind.MARKED_PAID, item.name, item, paymentRecordIds = listOf(paymentId))
         }
     }
-    fun toggleActive(item: RenewalItem) { viewModelScope.launch { repo.setActive(item, !item.isActive) } }
+    fun toggleActive(item: RenewalItem) {
+        viewModelScope.launch {
+            if (item.isActive) {
+                repo.setActive(item, false)
+                undoPrompt.value = UndoPrompt(UndoKind.PAUSED, item.name, item)
+            } else {
+                repo.setActive(item, true)
+            }
+        }
+    }
     fun cancel(item: RenewalItem, reasonKey: String? = null) {
         viewModelScope.launch {
             repo.cancel(item, reasonKey)
@@ -99,24 +133,150 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun snooze(item: RenewalItem, days: Int) { viewModelScope.launch { repo.snooze(item, days) } }
 
-    fun importFromJson(text: String, onComplete: (Boolean) -> Unit = {}) {
+    // ---- Bulk actions (each is undoable via the shared prompt) ----
+    fun markPaidMany(items: List<RenewalItem>) {
+        val targets = items.filter { it.isActive && !it.isCancelled }
+        if (targets.isEmpty()) return
         viewModelScope.launch {
-            runCatching { Backup.importJsonDetailed(text) }
-                .onSuccess { result ->
-                    result.settings?.let { settings.applyBackupSettings(it) }
-                    repo.importAll(result.items)
-                    message.value = UiMessage.ImportComplete(result.items.size, result.skipped)
-                    onComplete(true)
-                }
-                .onFailure {
-                    message.value = UiMessage.ImportFailed
-                    onComplete(false)
-                }
+            val ids = repo.markPaidMany(targets)
+            undoPrompt.value = UndoPrompt(UndoKind.MARKED_PAID, targets.first().name, targets.first(), targets.drop(1), ids)
+        }
+    }
+    fun pauseMany(items: List<RenewalItem>) {
+        val targets = items.filter { it.isActive && !it.isCancelled }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            repo.pauseMany(targets)
+            undoPrompt.value = UndoPrompt(UndoKind.PAUSED, targets.first().name, targets.first(), targets.drop(1))
+        }
+    }
+    fun cancelMany(items: List<RenewalItem>) {
+        val targets = items.filter { !it.isCancelled }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            repo.cancelMany(targets)
+            undoPrompt.value = UndoPrompt(UndoKind.CANCELLED, targets.first().name, targets.first(), targets.drop(1))
+        }
+    }
+    fun deleteMany(items: List<RenewalItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            repo.deleteMany(items)
+            undoPrompt.value = UndoPrompt(UndoKind.DELETED, items.first().name, items.first(), items.drop(1))
         }
     }
 
-    suspend fun exportJson(): String = Backup.exportJson(repo.exportAll(), settings.currentBackupSettings())
+    data class ImportPreview(
+        val parsed: Backup.ImportResult,
+        val duplicateCount: Int,
+        val newCount: Int
+    )
+
+    /** Parses a backup file and compares it against current data for the preview dialog. */
+    fun buildImportPreview(text: String): Result<ImportPreview> = runCatching {
+        val parsed = Backup.importJsonDetailed(text)
+        val existing = items.value
+        val keys = existing.map { Backup.duplicateKey(it) }.toSet()
+        val clientIds = existing.map { it.clientId }.filter { it.isNotBlank() }.toSet()
+        val dup = parsed.items.count { imp ->
+            (imp.clientId.isNotBlank() && imp.clientId in clientIds) || Backup.duplicateKey(imp) in keys
+        }
+        ImportPreview(parsed, dup, parsed.items.size - dup)
+    }
+
+    /** Applies a previewed backup either by merging or by replacing all current data. */
+    fun applyImport(preview: ImportPreview, replace: Boolean, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                val parsed = preview.parsed
+                val (count, skipped) = if (replace) {
+                    repo.replaceAll(parsed.items, parsed.payments, parsed.templates)
+                    parsed.items.size to parsed.skipped
+                } else {
+                    val stats = repo.mergeAll(parsed.items, parsed.payments, parsed.templates)
+                    (stats.added + stats.updated) to (parsed.skipped + stats.skipped)
+                }
+                parsed.settings?.let { settings.applyBackupSettings(it) }
+                count to skipped
+            }.fold(
+                onSuccess = { (count, skipped) ->
+                    message.value = UiMessage.ImportComplete(count, skipped)
+                    onComplete(true)
+                },
+                onFailure = {
+                    message.value = UiMessage.ImportFailed
+                    onComplete(false)
+                }
+            )
+        }
+    }
+
+    /** Legacy entry point: previews and merges the backup. */
+    fun importFromJson(text: String, onComplete: (Boolean) -> Unit = {}) {
+        buildImportPreview(text).fold(
+            onSuccess = { preview -> applyImport(preview, replace = false, onComplete = onComplete) },
+            onFailure = {
+                message.value = UiMessage.ImportFailed
+                onComplete(false)
+            }
+        )
+    }
+
+    suspend fun exportJson(): String = Backup.exportJson(
+        items = repo.exportAll(),
+        settings = settings.currentBackupSettings(),
+        payments = repo.exportAllPayments(),
+        templates = repo.exportAllTemplates()
+    )
     suspend fun exportCsv(): String = CsvExport.export(repo.exportAll())
+    suspend fun exportExcel(): ByteArray = ExcelExport.build(repo.exportAll(), repo.exportAllPriceHistory())
+
+    // ---- Custom templates ----
+    fun saveCustomTemplate(template: CustomTemplate, onSaved: ((Long) -> Unit)? = null) {
+        viewModelScope.launch {
+            val clean = Validation.cleanName(template.name)
+            if (clean.isBlank()) return@launch
+            val id = repo.addTemplate(template.copy(name = clean))
+            message.value = UiMessage.TemplateSaved
+            onSaved?.invoke(id)
+        }
+    }
+    fun deleteTemplate(id: Long) {
+        viewModelScope.launch {
+            repo.deleteTemplate(id)
+            message.value = UiMessage.TemplateDeleted
+        }
+    }
+
+    // ---- Scheduled encrypted local backups ----
+    fun setScheduledBackup(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setScheduledBackupEnabled(enabled)
+            val days = settings.backupIntervalDays.first()
+            ScheduledBackupScheduler.apply(getApplication(), enabled, days)
+        }
+    }
+    fun setBackupIntervalDays(days: Int) {
+        viewModelScope.launch {
+            settings.setBackupIntervalDays(days)
+            if (settings.scheduledBackupEnabled.first()) {
+                ScheduledBackupScheduler.apply(getApplication(), true, days)
+            }
+        }
+    }
+    fun backupNowLocal(onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { BackupManager.createLocalBackup(getApplication()) }
+                settings.setBackupLastEpochMs(System.currentTimeMillis())
+                true
+            }.getOrDefault(false)
+            onDone(ok)
+        }
+    }
+
+    /** Posts a one-shot snackbar message from UI callbacks (export success/failure, etc.). */
+    fun postMessage(msg: UiMessage) { message.value = msg }
     fun canAdd(): Boolean = billing.canAdd(items.value.count { it.isActive })
 
     val isPremium: StateFlow<Boolean> = billing.isPremium
@@ -237,6 +397,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { repo.rescheduleAll() }
+        viewModelScope.launch { runCatching { ScheduledBackupScheduler.syncFromSettings(getApplication()) } }
         viewModelScope.launch {
             billing.setPremiumCacheListener { p -> launch { settings.setPremiumCached(p) } }
             val cached = settings.premiumCached.first()

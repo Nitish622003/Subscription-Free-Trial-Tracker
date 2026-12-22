@@ -134,7 +134,7 @@ class V23OverhaulTest {
             surfaceEffectKey = "neumorphic"
         )
         val json = Backup.exportJson(listOf(item()), settings)
-        assertTrue(json.contains("\"version\":7"))
+        assertTrue(json.contains("\"version\":" + Backup.VERSION))
         assertTrue(json.contains("\"surfaceEffectKey\":\"neumorphic\""))
         val result = Backup.importJsonDetailed(json)
         assertEquals(1, result.items.size)
@@ -181,7 +181,9 @@ class V23OverhaulTest {
             UiMessage.Duplicated("Netflix"),
             UiMessage.ImportComplete(3, 0),
             UiMessage.ImportComplete(3, 2),
-            UiMessage.ImportFailed
+            UiMessage.ImportFailed,
+            UiMessage.ExcelExported,
+            UiMessage.ExportFailed
         )
         messages.forEach { assertNotEquals(0, uiMessageStringRes(it)) }
         assertEquals(R.string.msg_import_complete_skipped, uiMessageStringRes(UiMessage.ImportComplete(3, 2)))

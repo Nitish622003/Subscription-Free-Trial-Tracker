@@ -493,7 +493,7 @@ private fun OnboardingSampleCard(item: RenewalItem, modifier: Modifier = Modifie
                         recurrenceLabel(item.recurrence),
                         categoryLabel(item.category)
                     ),
-                    style = AppTheme.type.caption,
+                    style = AppTheme.type.bodySmall,
                     color = tokens.muted.toColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -532,7 +532,7 @@ private fun OnboardingSampleCard(item: RenewalItem, modifier: Modifier = Modifie
             Spacer(Modifier.width(Spacing.xs))
             Text(
                 text = formatDate(item.nextRenewalEpochDay),
-                style = AppTheme.type.caption,
+                style = AppTheme.type.bodySmall,
                 color = tokens.muted.toColor(),
                 maxLines = 1
             )

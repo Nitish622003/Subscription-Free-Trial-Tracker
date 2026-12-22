@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -140,7 +139,7 @@ fun AppTextField(
             { Text(it, style = AppTheme.type.titleMedium, color = tokens.muted.toColor()) }
         },
         supportingText = supportingText?.let {
-            { Text(it, style = AppTheme.type.caption) }
+            { Text(it, style = AppTheme.type.bodySmall) }
         },
         isError = isError,
         singleLine = singleLine,
@@ -333,7 +332,7 @@ fun SwitchRow(
             Spacer(Modifier.width(Spacing.sm))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = AppTheme.type.titleMedium, color = tokens.onSurface.toColor())
+            Text(title, style = AppTheme.type.titleSmall, color = tokens.onSurface.toColor())
             if (!subtitle.isNullOrEmpty()) {
                 Spacer(Modifier.height(Spacing.xxs))
                 Text(
@@ -554,16 +553,11 @@ private fun SelectTile(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = value,
-                style = AppTheme.type.labelLarge,
+                style = AppTheme.type.titleSmall,
                 color = valueColor,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 9.5.sp,
-                    maxFontSize = AppTheme.type.labelLarge.fontSize,
-                    stepSize = 0.5.sp
-                ),
                 modifier = Modifier.weight(1f)
             )
             if (trailingIcon != null) {
@@ -612,6 +606,42 @@ fun LeadDaysPicker(
     }
 }
 
+
+/**
+ * Multi-select reminder lead-day picker used for multiple reminders per item. Keeps at
+ * least one lead selected and preserves any legacy custom value as an extra chip.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MultiLeadDaysPicker(
+    selected: Set<Int>,
+    onSelectionChange: (Set<Int>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val presets = (listOf(0, 1, 2, 3, 5, 7, 14, 30) + selected.filter { it in 0..30 }).distinct().sorted()
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        presets.forEach { days ->
+            val isSelected = days in selected
+            AppChip(
+                label = if (days == 0) {
+                    stringResource(R.string.lead_on_day)
+                } else {
+                    pluralStringResource(R.plurals.days_count, days, days)
+                },
+                selected = isSelected,
+                onClick = {
+                    val next = if (isSelected) selected - days else selected + days
+                    if (next.isNotEmpty()) onSelectionChange(next)
+                },
+                leadingIcon = if (isSelected) AppIcons.Check else null
+            )
+        }
+    }
+}
 
 /** iOS-style switch used by the SYSTEM_GLASS family: 51x31 pill, white thumb, system green. */
 private val IosSwitchGreen = Color(0xFF34C759)

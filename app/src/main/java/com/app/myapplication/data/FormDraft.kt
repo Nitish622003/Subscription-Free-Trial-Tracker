@@ -29,6 +29,8 @@ data class FormDraft(
     val notes: String = "",
     val templateKey: String? = null,
     val isFree: Boolean = false,
+    val reminderTimeMinutes: Int? = null,
+    val extraLeadsCsv: String? = null,
     val savedAtEpochMs: Long = 0L
 )
 
@@ -64,6 +66,10 @@ object FormDraftCodec {
             customDaysText = customDaysText.filter { it.isDigit() }.take(4),
             notes = notes.take(Validation.MAX_NOTES_LEN),
             templateKey = templateKey?.take(40),
+            reminderTimeMinutes = reminderTimeMinutes?.coerceIn(0, 1439),
+            extraLeadsCsv = extraLeadsCsv?.let {
+                com.app.myapplication.domain.ReminderPlan.parseExtraCsv(it).joinToString(",")
+            },
             savedAtEpochMs = savedAtEpochMs.coerceAtLeast(0L)
         )
     }

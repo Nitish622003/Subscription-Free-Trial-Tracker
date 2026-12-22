@@ -27,10 +27,14 @@ data class RenewalItem(
     val updatedAtEpochMs: Long = 0L,
     // v1.2 cancellation tracking (nullable so all existing call sites & v1-v4 backups stay valid).
     val cancelledAtEpochDay: Long? = null,
-    val cancelReason: String? = null
+    val cancelReason: String? = null,
+    // v1.3 per-item reminder time (minutes from midnight) and extra lead days (CSV, sorted unique).
+    val reminderTimeMinutes: Int = 540,
+    val extraReminderLeadDays: String = ""
 ) {
     val startDate: LocalDate get() = LocalDate.ofEpochDay(startEpochDay)
     val nextRenewalDate: LocalDate get() = LocalDate.ofEpochDay(nextRenewalEpochDay)
     val isCancelled: Boolean get() = cancelledAtEpochDay != null
+    val reminderLeads: List<Int> get() = com.app.myapplication.domain.ReminderPlan.allLeadDays(reminderLeadDays, extraReminderLeadDays)
 }
 

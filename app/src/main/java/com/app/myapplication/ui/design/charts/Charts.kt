@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -56,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.RenewalAnchor
@@ -318,7 +316,7 @@ fun ForecastChart(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = valueFormatter(active.amountMinor),
-                        style = AppTheme.type.labelLarge,
+                        style = AppTheme.type.money,
                         color = labelColor,
                         maxLines = 1
                     )
@@ -463,7 +461,10 @@ fun CategoryDonutChart(
             }
         }
         if (selected != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.fillMaxWidth(0.56f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     text = selected.label,
                     style = AppTheme.type.labelSmall,
@@ -500,13 +501,14 @@ fun MonthlyBarsChart(
     contentDescription: String? = null,
     accent: Color = AppTheme.tokens.primary.toColor(),
     accentEnd: Color = AppTheme.tokens.secondary.toColor(),
-    valueFormatter: (Long) -> String = { it.toString() }
+    valueFormatter: (Long) -> String = { it.toString() },
+    onBarSelected: ((Int) -> Unit)? = null
 ) {
     val tokens = AppTheme.tokens
     val reveal = rememberChartReveal()
     val maxValue = bars.maxOfOrNull { it.amountMinor } ?: 0L
     val safeMax = if (maxValue <= 0L) 1f else maxValue.toFloat()
-    var selectedIndex by remember(bars) { mutableIntStateOf(-1) }
+    var selectedIndex by remember(bars.size) { mutableIntStateOf(-1) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -523,28 +525,41 @@ fun MonthlyBarsChart(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable { selectedIndex = if (isSelected) -1 else index },
+                    .clickable {
+                        // Host-driven charts keep one bar selected while the host reacts;
+                        // standalone charts toggle off on a second tap.
+                        val next = if (isSelected && onBarSelected == null) -1 else index
+                        selectedIndex = next
+                        onBarSelected?.invoke(next)
+                    },
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.66f)
-                        .fillMaxHeight(animatedFraction)
-                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
-                        .background(
-                            if (bar.highlight || isSelected) {
-                                Brush.verticalGradient(listOf(accent, accentEnd))
-                            } else {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        accent.copy(alpha = 0.86f),
-                                        accent.copy(alpha = 0.42f)
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.66f)
+                            .fillMaxHeight(animatedFraction.coerceIn(0f, 1f))
+                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(
+                                if (bar.highlight || isSelected) {
+                                    Brush.verticalGradient(listOf(accent, accentEnd))
+                                } else {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            accent.copy(alpha = 0.55f),
+                                            accent.copy(alpha = 0.28f)
+                                        )
                                     )
-                                )
-                            }
-                        )
-                )
+                                }
+                            )
+                    )
+                }
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = if (isSelected) valueFormatter(bar.amountMinor) else bar.label,
@@ -712,26 +727,22 @@ fun CategorySpendRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
-                style = AppTheme.type.labelMedium,
+                style = AppTheme.type.bodyMedium,
                 color = tokens.onSurface.toColor(),
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 8.5.sp,
-                    maxFontSize = 13.sp,
-                    stepSize = 0.5.sp
-                )
+                overflow = TextOverflow.Ellipsis
             )
             if (!supporting.isNullOrEmpty()) {
                 Text(
                     text = supporting,
-                    style = AppTheme.type.labelSmall,
+                    style = AppTheme.type.bodySmall,
                     color = tokens.muted.toColor(),
                     modifier = Modifier.padding(horizontal = Spacing.xs)
                 )
             }
             Spacer(Modifier.width(Spacing.xs))
-            Text(text = amountText, style = AppTheme.type.labelMedium, color = tokens.onSurface.toColor())
+            Text(text = amountText, style = AppTheme.type.money, color = tokens.onSurface.toColor())
         }
         Spacer(Modifier.height(Spacing.xxs))
         Box(

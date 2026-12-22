@@ -45,10 +45,26 @@ android {
 
     buildTypes {
         release {
-            if (keystorePropsFile.exists()) signingConfig = signingConfigs.getByName("release")
+            // Local builds without key.properties fall back to the debug key so the
+            // minified APK can be sideloaded over an existing debug install. Add
+            // key.properties with a real release key before publishing.
+            signingConfig = if (keystorePropsFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // Full R8 optimization (the default "**" scope). The previous
+                // androidx/kotlin/kotlinx-only scope produced an IllegalAccessError at
+                // launch (kotlin.sequences class extending an inaccessible package-private
+                // superclass); keep rules cover the reflection surfaces instead.
+                packageScope = setOf("**")
             }
         }
     }
@@ -61,6 +77,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    androidResources {
+        // Ship only the four maintained locales; drops translations bundled by
+        // Play Services / AndroidX / Firebase for other languages.
+        localeFilters += listOf("en", "es", "hi", "pt-rBR")
     }
 }
 
@@ -93,17 +114,18 @@ dependencies {
     // v1.1 backend: Firebase Auth (auth only, no google-services plugin yet) + ML Kit OCR
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
-    implementation(libs.mlkit.text.recognition)
+    // Play Services variant of ML Kit text recognition: same on-device model and
+    // accuracy, but the ~39 MB of per-ABI OCR native libs live in Play Services
+    // instead of the APK. Falls back to the localized scan error if unavailable.
+    implementation(libs.play.services.mlkit.text.recognition)
     implementation(libs.androidx.biometric)
     implementation(libs.billingclient)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
-    implementation(libs.androidx.window)
     implementation(libs.haze)
     implementation(libs.compose.shimmer)
-    implementation(libs.lottie.compose)
     // googleid catalogued but deliberately NOT wired: 1.2.1 ships Kotlin 2.4 metadata
     // which the project's Kotlin 2.2.10 compiler rejects at compile time. The
     // play-services-auth provider supplies the Google credential at runtime;

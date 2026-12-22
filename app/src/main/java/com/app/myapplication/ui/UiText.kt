@@ -16,6 +16,10 @@ sealed interface UiMessage {
     data class Duplicated(val name: String) : UiMessage
     data class ImportComplete(val count: Int, val skipped: Int) : UiMessage
     data object ImportFailed : UiMessage
+    data object ExcelExported : UiMessage
+    data object ExportFailed : UiMessage
+    data object TemplateSaved : UiMessage
+    data object TemplateDeleted : UiMessage
 }
 
 /** Pure key mapping so unit tests can verify every variant resolves to a resource. */
@@ -27,6 +31,10 @@ fun uiMessageStringRes(message: UiMessage): Int = when (message) {
     is UiMessage.ImportComplete ->
         if (message.skipped > 0) R.string.msg_import_complete_skipped else R.string.msg_import_complete
     UiMessage.ImportFailed -> R.string.msg_import_failed_generic
+    UiMessage.ExcelExported -> R.string.msg_excel_exported
+    UiMessage.ExportFailed -> R.string.status_export_failed
+    UiMessage.TemplateSaved -> R.string.msg_template_saved
+    UiMessage.TemplateDeleted -> R.string.msg_template_deleted
 }
 
 object UiTextKeys {
@@ -72,6 +80,10 @@ fun UiMessage.localized(): String = when (this) {
         if (skipped > 0) stringResource(R.string.msg_import_complete_skipped, count, skipped)
         else stringResource(R.string.msg_import_complete, count)
     UiMessage.ImportFailed -> stringResource(R.string.msg_import_failed_generic)
+    UiMessage.ExcelExported -> stringResource(R.string.msg_excel_exported)
+    UiMessage.ExportFailed -> stringResource(R.string.status_export_failed)
+    UiMessage.TemplateSaved -> stringResource(R.string.msg_template_saved)
+    UiMessage.TemplateDeleted -> stringResource(R.string.msg_template_deleted)
 }
 
 /**

@@ -480,7 +480,7 @@ fun GlassTopBar(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(
-                        minFontSize = 9.sp,
+                        minFontSize = 13.sp,
                         maxFontSize = titleStyle.fontSize,
                         stepSize = 0.5.sp
                     )
@@ -489,7 +489,7 @@ fun GlassTopBar(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = AppTheme.type.caption,
+                    style = AppTheme.type.bodySmall,
                     color = tokens.muted.toColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -616,7 +616,7 @@ private fun IosTopBar(
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         autoSize = TextAutoSize.StepBased(
-                            minFontSize = 9.sp,
+                            minFontSize = 13.sp,
                             maxFontSize = titleStyle.fontSize,
                             stepSize = 0.5.sp
                         )
@@ -625,7 +625,7 @@ private fun IosTopBar(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = AppTheme.type.caption,
+                        style = AppTheme.type.bodySmall,
                         color = tokens.muted.toColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

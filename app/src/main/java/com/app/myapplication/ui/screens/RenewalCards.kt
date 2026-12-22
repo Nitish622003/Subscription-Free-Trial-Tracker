@@ -1,10 +1,11 @@
 ﻿package com.app.myapplication.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -57,13 +57,16 @@ import com.app.myapplication.ui.design.theme.toColor
  * Solid (non blurred) surface so long lists stay cheap; the glass treatment is
  * reserved for chrome and hero moments.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RenewalListCard(
     item: RenewalItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMarkPaid: (() -> Unit)? = null,
-    selected: Boolean = false
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     if (AppTheme.theme.family == AppThemeFamily.SYSTEM_GLASS) {
         IosRenewalRow(
@@ -71,7 +74,9 @@ fun RenewalListCard(
             onClick = onClick,
             modifier = modifier,
             onMarkPaid = onMarkPaid,
-            selected = selected
+            selected = selected,
+            selectionMode = selectionMode,
+            onLongClick = onLongClick
         )
         return
     }
@@ -125,11 +130,17 @@ fun RenewalListCard(
                 )
             }
         )
-        .clickable(
+        .combinedClickable(
             interactionSource = interaction,
             indication = ripple(color = tokens.primary.toColor()),
             role = Role.Button,
-            onClickLabel = cardDescription
+            onClickLabel = cardDescription,
+            onLongClick = onLongClick?.let { action ->
+                {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    action()
+                }
+            }
         ) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             onClick()
@@ -139,6 +150,15 @@ fun RenewalListCard(
         modifier = base,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selectionMode) {
+            Icon(
+                imageVector = if (selected) AppIcons.CheckCircle else AppIcons.Circle,
+                contentDescription = null,
+                tint = if (selected) tokens.primary.toColor() else tokens.muted.toColor(),
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         IconTile(icon = categoryIcon(item.category), container = container, content = content, size = 46)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -149,30 +169,21 @@ fun RenewalListCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(Spacing.xs))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Text(
-                    text = recurrenceLabel(item.recurrence),
-                    style = AppTheme.type.labelMedium,
-                    color = tokens.muted.toColor(),
-                    maxLines = 1
-                )
-                MetaDot()
-                Text(
-                    text = amountText,
-                    style = AppTheme.type.labelMedium,
-                    color = tokens.muted.toColor(),
-                    maxLines = 1
-                )
-            }
+            Spacer(Modifier.height(Spacing.xxs))
+            // One wrapping line ("Monthly · £11.99") instead of adjacent fixed-width cells so a
+            // wide trailing action ("Mark paid") can never clip the amount ("Fre").
+            Text(
+                text = recurrenceLabel(item.recurrence) + " \u00B7 " + amountText,
+                style = AppTheme.type.bodySmall,
+                color = tokens.muted.toColor(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Spacer(Modifier.width(Spacing.sm))
         Column(horizontalAlignment = Alignment.End) {
             UrgencyPill(item)
-            if (onMarkPaid != null && item.isActive) {
+            if (onMarkPaid != null && item.isActive && !selectionMode) {
                 Spacer(Modifier.height(8.dp))
                 AppButton(
                     label = stringResource(R.string.mark_paid),
@@ -183,15 +194,6 @@ fun RenewalListCard(
             }
         }
     }
-}
-
-@Composable
-private fun MetaDot(color: Color = AppTheme.tokens.muted.toColor()) {
-    Box(
-        modifier = Modifier
-            .size(3.dp)
-            .background(color, androidx.compose.foundation.shape.CircleShape)
-    )
 }
 
 /** Localized label for a stored cancellation reason key. */
@@ -218,7 +220,7 @@ fun CountPill(count: Int, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = count.toString(),
-            style = AppTheme.type.labelMedium,
+            style = AppTheme.type.labelSmall,
             color = tokens.muted.toColor()
         )
     }
@@ -229,13 +231,16 @@ fun CountPill(count: Int, modifier: Modifier = Modifier) {
  * Native-style grouped list row for the SYSTEM_GLASS family: 44dp+ cell, compact rounded
  * leading glyph, title + secondary line, trailing status/action and a chevron.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IosRenewalRow(
     item: RenewalItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMarkPaid: (() -> Unit)? = null,
-    selected: Boolean = false
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     val tokens = AppTheme.tokens
     val days = DateUtils.daysUntil(item.nextRenewalDate)
@@ -262,11 +267,17 @@ private fun IosRenewalRow(
                     Modifier.glassSurface(hazeState = null, shape = shape, elevation = 0.dp)
                 }
             )
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
                 indication = ripple(color = tokens.primary.toColor()),
                 role = Role.Button,
-                onClickLabel = description
+                onClickLabel = description,
+                onLongClick = onLongClick?.let { action ->
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action()
+                    }
+                }
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
@@ -275,6 +286,15 @@ private fun IosRenewalRow(
             .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selectionMode) {
+            androidx.compose.material3.Icon(
+                imageVector = if (selected) AppIcons.CheckCircle else AppIcons.Circle,
+                contentDescription = null,
+                tint = if (selected) tokens.primary.toColor() else tokens.muted.toColor(),
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             modifier = Modifier
                 .size(32.dp)
@@ -299,24 +319,13 @@ private fun IosRenewalRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(Spacing.xxs))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Text(
-                    text = recurrenceLabel(item.recurrence),
-                    style = AppTheme.type.bodySmall,
-                    color = tokens.muted.toColor(),
-                    maxLines = 1
-                )
-                MetaDot()
-                Text(
-                    text = amountText,
-                    style = AppTheme.type.bodySmall,
-                    color = tokens.muted.toColor(),
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = recurrenceLabel(item.recurrence) + " \u00B7 " + amountText,
+                style = AppTheme.type.bodySmall,
+                color = tokens.muted.toColor(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
@@ -334,11 +343,11 @@ private fun IosRenewalRow(
                 },
                 maxLines = 1
             )
-            if (onMarkPaid != null && item.isActive) {
+            if (onMarkPaid != null && item.isActive && !selectionMode) {
                 val checkInteraction = remember { MutableInteractionSource() }
                 Text(
                     text = stringResource(R.string.mark_paid),
-                    style = AppTheme.type.labelSmall,
+                    style = AppTheme.type.labelMedium,
                     color = tokens.primary.toColor(),
                     modifier = Modifier
                         .clip(shape)

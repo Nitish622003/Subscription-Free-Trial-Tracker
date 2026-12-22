@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.domain.CalendarOccurrences
 import com.app.myapplication.domain.DateUtils
@@ -101,6 +104,9 @@ fun CalendarScreen(
     val haptics = LocalHapticFeedback.current
     val tokens = AppTheme.tokens
     val selectedOccurrences = summary.byDay[selected].orEmpty()
+    val bulk = rememberBulkSelectionState()
+    val bulkSelectableIds = remember(selectedOccurrences) { selectedOccurrences.map { it.item.id }.toSet() }
+    LaunchedEffect(items) { bulk.prune(items.map { it.id }.toSet()) }
     val dowLabels = listOf(
         stringResource(R.string.calendar_dow_mon),
         stringResource(R.string.calendar_dow_tue),
@@ -114,6 +120,7 @@ fun CalendarScreen(
         (month.lengthOfMonth().toFloat() / 31f).coerceIn(0.35f, 1f)
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -131,7 +138,7 @@ fun CalendarScreen(
                     style = AppTheme.type.displaySmall,
                     color = tokens.onBackground.toColor()
                 )
-                Spacer(Modifier.height(Spacing.xs))
+                Spacer(Modifier.height(Spacing.xxs))
                 Text(
                     text = stringResource(R.string.calendar_paused_note),
                     style = AppTheme.type.bodySmall,
@@ -356,8 +363,15 @@ fun CalendarScreen(
             ) { occ ->
                 RenewalListCard(
                     item = occ.item,
-                    onClick = { onOpenItem(occ.item.id) },
-                    onMarkPaid = { vm.markPaid(occ.item) }
+                    onClick = {
+                        if (bulk.active) bulk.toggle(occ.item.id) else onOpenItem(occ.item.id)
+                    },
+                    onMarkPaid = if (bulk.active) null else {
+                        { vm.markPaid(occ.item) }
+                    },
+                    selected = occ.item.id in bulk.selectedIds,
+                    selectionMode = bulk.active,
+                    onLongClick = { bulk.start(occ.item.id) }
                 )
             }
         }
@@ -384,6 +398,17 @@ fun CalendarScreen(
                 )
             }
         }
+    }
+    BulkSelectionBar(
+        vm = vm,
+        items = items,
+        selectableIds = bulkSelectableIds,
+        state = bulk,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+    )
     }
     if (showMonthPicker) {
         MonthPickerDialog(
@@ -536,7 +561,7 @@ private fun CalendarDayCell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(Spacing.xs)
+                .padding(2.dp)
                 .clip(CircleShape)
                 .background(background)
                 .then(
@@ -548,32 +573,38 @@ private fun CalendarDayCell(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // The day number is centered on its own; the status dot is pinned near the
-            // bottom edge so a marked day never pushes the number off-center.
-            Text(
-                text = date.dayOfMonth.toString(),
-                style = AppTheme.type.bodyMedium,
-                fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Medium,
-                color = foreground
-            )
-            if (hasUrgent || hasAny) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = Spacing.xxs),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
+            // Number and dot share one centred column with a constant-height dot slot
+            // (present even on days without a dot), so every date sits at the same height
+            // and the dot always has clear space below the digits - it can neither collide
+            // with wide two-digit dates nor shift single-digit ones.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    style = AppTheme.type.bodyMedium.copy(lineHeight = 17.sp),
+                    fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Medium,
+                    color = foreground,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier.height(5.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     if (hasUrgent) {
                         Box(
                             Modifier
-                                .size(6.dp)
+                                .size(5.dp)
                                 .clip(CircleShape)
                                 .background(if (selected) tokens.onPrimary.toColor() else tokens.error.toColor())
                         )
                     } else if (hasAny) {
                         Box(
                             Modifier
-                                .size(6.dp)
+                                .size(5.dp)
                                 .clip(CircleShape)
                                 .background(if (selected) tokens.onPrimary.toColor().copy(alpha = 0.9f) else tokens.primary.toColor())
                         )

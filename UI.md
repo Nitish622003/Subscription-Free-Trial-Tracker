@@ -81,7 +81,7 @@ Rules that keep the layers honest:
 ### 2.2 Data flow
 
 ```
-SettingsRepository (DataStore)          Room (items, price history, drafts)
+SettingsRepository (DataStore)          Room (items, payments, templates, price history, drafts)
         |                                        |
         v                                        v
                  AppViewModel (StateFlows)
@@ -413,8 +413,10 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 - **Symptom:** the selected day looked like an uneven rounded square; the number sat high.
 - **Root cause:** the cell was an aspect-ratio box with a rounded-rect clip, and the number
   shared a centered column with the status dot.
-- **Fix:** a true circular face, number centered alone, dot pinned to the bottom edge with
-  alignment, today as a same-size ring.
+- **Fix:** a true circular face (2dp inset so the circle has room), number and dot in one
+  centred column with a fixed-height dot slot that is always present, so dates never shift and
+  the dot sits below the digits with clear space on every day (one- or two-digit, dotted or
+  not); today as a same-size ring.
 - **Lesson:** when a shape must be a circle, clip a square to `CircleShape` and center its
   content explicitly - do not approximate with corner radii.
 
@@ -509,7 +511,7 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 ### 5.21 Backup and data compatibility
 
 - **Symptom:** new theme/effect keys risked breaking old backups.
-- **Fix:** versioned JSON schema (now v7), sanitize on import, keep v1-v6 import tested,
+- **Fix:** versioned JSON schema (now v8), sanitize on import, keep v1-v7 import tested,
   never remove a field, default missing keys.
 - **Lesson:** UI keys are data contracts. Version them from the first release.
 
@@ -537,6 +539,50 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 - **Fix:** tint the other tokens instead of weakening the test.
 - **Lesson:** when a test encodes a product invariant, treat it as a boundary, not an
   obstacle. Changing it requires a product decision.
+
+### 5.25 Several reminder lead days can resolve to the same day
+
+- **Symptom:** an item with "On the day" plus a lead day that clamps to the same resolved date
+  posted two alerts at the same instant.
+- **Root cause:** each lead day was scheduled independently, but a lead larger than the days
+  remaining clamps onto the same day.
+- **Fix:** the pure `ReminderPlan` collapses slots per resolved day (preferring the primary
+  lead) before any work is enqueued; WorkManager gets one unique work per
+  `(itemId, leadDays)` slot and `dismiss`/cancel removes them by tag.
+- **Lesson:** compute the *plan* as a pure function and unit-test it; scheduling is a dumb
+  executor. Deduplicate on the resolved time, not on the input list.
+
+### 5.26 A notification summary that counts itself
+
+- **Symptom:** the grouped summary said one more alert than existed, and the InboxStyle size
+  grew on every rebuild.
+- **Root cause:** the summary was rebuilt from all active notifications, which included the
+  previous summary.
+- **Fix:** exclude the summary tag from the active list, set `GROUP_ALERT_CHILDREN` on both
+  children and summary, and rebuild the summary after every child post/cancel.
+- **Lesson:** derived UI must filter out its own previous output. Grouped notifications are
+  state; treat the summary as a projection of the children, never as a peer.
+
+### 5.27 An emulator that renders but never accepts input is not a device
+
+- **Symptom:** the AVD booted and drew screens, but every tap/swipe was ignored
+  (`qemu-system-x86_64` unresponsive) making verification meaningless.
+- **Fix:** kill it, switch to the physical phone and treat the emulator as unavailable rather
+  than half-verified.
+- **Lesson:** verification requires input fidelity. If a device cannot accept input, no
+  visual claim from it counts. Record the failed device in the session notes, not in product
+  docs.
+
+### 5.28 Clearing a multi-select must also end it
+
+- **Symptom:** after "Clear" the selection bar stayed on screen showing "0 selected" with
+  every action disabled.
+- **Root cause:** `toggleAll` emptied the id set but never flipped the `active` flag; only
+  `toggle` did.
+- **Fix:** every path that can empty the set (`toggle`, `toggleAll`, `prune`) ends selection
+  mode, and the bar is driven by one state object.
+- **Lesson:** selection mode is a state machine - centralize transitions so "empty" implies
+  "closed" no matter which action emptied it.
 
 ---
 
@@ -847,9 +893,12 @@ app/src/main/java/com/app/myapplication/
   ui/design/icons/                 AppIcons.kt
   ui/shell/                        RenewalShell.kt (dock, tab bar, rail, two-pane, snackbar)
   ui/screens/                      Home, Calendar, Insights, AddEdit, Detail, Settings,
-                                   Drafts, Onboarding, Auth, Paywall, Lock
-  data/                            Room, DataStore, backup, FormDraft
-  domain/                          money, dates, recurrence, OCR parser, validation
+                                   Drafts, Onboarding, Auth, Paywall, Lock, BulkActions
+  data/                            Room, DataStore, backup (Backup, BackupCrypto,
+                                   LocalBackupStore, ScheduledBackup), FormDraft,
+                                   PaymentRecord, CustomTemplate
+  domain/                          money, dates, recurrence, OCR parser, validation,
+                                   ReminderPlan, ExcelExport
 app/src/main/res/values*/          strings in en / es / hi / pt-BR
 docs/screenshots/                  evidence captured from devices
 ```
@@ -1097,7 +1146,7 @@ and `tokens.surface == base.surface`. Everything else may tint.
   `glassSurface(hazeState = null, ...)`, so all of them follow the active effect.
 - `AuroraBackdrop` scales blob vividness per effect: Glass strongest (`effectBoost` +
   `glassLift`), Solid/Outline calmest.
-- Backup v7 carries a sanitized `surfaceEffectKey`; older backups default to `glass`.
+- Backup v8 carries a sanitized `surfaceEffectKey`; older backups default to `glass`.
 
 ### 18.2 Glass
 
@@ -1155,12 +1204,30 @@ and `tokens.surface == base.surface`. Everything else may tint.
   semibold, body medium, labels bold, overline bold with wide tracking.
 - Rules: sizes in `sp`; never fix a text container's height (min-height only); `maxLines` +
   ellipsis only where truncation is acceptable; test at 200%.
-- Autosize policy applied in this app:
+- **Semantic role policy (v2.4)** - one role per element class, app-wide:
+  - `displaySmall`: screen titles. `displayMedium/Large`: marketing or hero moments only.
+  - `headlineSmall`: `SectionTitle`, empty-state titles, dialog titles.
+  - `titleSmall`: every card title, in-card section header, list row title, form group
+    header, summary total. `titleMedium` is reserved for dialog/list option rows.
+  - `bodyLarge`: text-field values and iOS-family list row titles.
+  - `bodyMedium`: body copy, info-row label + value, inline sentences.
+  - `bodySmall`: every secondary/meta/helper/hint line (the only small role in general UI -
+    `caption` is no longer used outside chrome).
+  - `labelLarge`: regular button labels. `labelMedium`: chip/pill text, compact button labels,
+    inline actions. `labelSmall`: status pills, badges, chart axis labels, count pills.
+  - `overline`: eyebrows only (hero kickers, `SectionTitle.overline`), never form groups.
+  - `money` for every standalone row amount; `moneyLarge` for a card hero amount; `moneyHero`
+    for the largest figure on a screen. Never a label/title role for a standalone amount.
+  - Placement rhythm: screen title -> subtitle 4dp; row title -> meta 4dp; icon -> text
+    12dp; trailing content 8-12dp; every row's title/meta column is start-aligned and the
+    trailing slot end-aligned and vertically centred.
+- Autosize policy applied in this app (only where a bounded box must never clip):
   - Dock/tab labels: `TextAutoSize.StepBased(5.5.sp..11.sp, 0.5sp)` with a dp-capped line box.
-  - `AppButton` labels: 9sp..labelLarge, 0.5sp steps, single line.
-  - Top-bar titles (`GlassTopBar`, `IosTopBar`): 9sp..titleLarge.
+  - `AppButton` labels: 12sp..labelLarge (regular) / 12sp..labelMedium (compact), single line.
+  - Top-bar titles (`GlassTopBar`, `IosTopBar`): 13sp..titleLarge.
   - iOS tab items: 7sp..12sp.
-  - Category legend labels: 9sp..14sp (Home row 8.5sp..13sp).
+  - Donut center totals and the Home glance row: bounded, 7.5sp..12sp.
+  - Everywhere else text wraps instead of shrinking.
 - Weight calibration after device review: body Normal -> Medium, titles Medium -> SemiBold,
   labels SemiBold -> Bold, caption Medium -> SemiBold. The UI read too light at 1.1x on a real
   phone.
@@ -1177,8 +1244,9 @@ object Layout { touchTarget=48; primaryControl=56; dockHeight=68;
                 dockClearance=118; topBarHeight=56; hairline=1 }
 ```
 
-- Gap language: icon/tile -> text 8-12dp; card title -> body 4-8dp; section heading 8dp top /
-  4dp bottom; list sections `spacedBy(16dp)`; dock/tab/rail items 4dp; snackbar content 8dp.
+- Gap language: icon/tile -> text 12dp; row title -> meta 4dp; screen title -> subtitle 4dp;
+  section heading 8dp top / 4dp bottom; list sections `spacedBy(12-16dp)`; dock/tab/rail
+  items 4dp; snackbar content 8dp.
 - Every card uses `CardContentPadding` (or `DenseCardPadding` for compact/nested panels), so
   content never sits against a rounded corner or border.
 - Base radii `8 / 14 / 18 / 24 / 30 / 36` multiplied by the family `cornerScale` (min 4dp):
@@ -1266,7 +1334,8 @@ ForecastSeries(label, color, values)
 ForecastChart(buckets, height, contentDescription, lineColor, fillColor, labelColor,
               valueFormatter, series)
 DonutSlice / CategoryDonutChart(slices, strokeWidth, trackColor, contentDescription, center)
-BarDatum / MonthlyBarsChart(bars, height, contentDescription, accent, accentEnd)
+BarDatum / MonthlyBarsChart(bars, height, contentDescription, accent, accentEnd,
+                             valueFormatter, onBarSelected)
 BudgetGauge(progress, strokeWidth, progressColor, progressColorEnd, trackColor,
             contentDescription, content)
 PriceSparkline(points, lineColor, contentDescription)
@@ -1285,6 +1354,15 @@ Chart contracts applied here:
   the aggregate line is skipped; the legend wraps.
 - `CategoryDonutChart`: tap hit-tests by angle and radius; the selected arc thickens, others
   dim, and the center shows `label` + share until tapped again.
+- `MonthlyBarsChart`: bars sit in a bottom-aligned slot so the label row is never clipped by a
+  tall bar; inactive bars use a low-alpha accent gradient so the selected bar is unmistakable.
+  Labels are a fixed `labelSmall` (no per-bar auto-size, which made neighbouring labels
+  different sizes) and ellipsize only when a formatted amount cannot fit. Standalone charts
+  toggle off on a second tap; when a host supplies `onBarSelected`, selection is kept (no
+  deselect) and selection state survives highlight-only rebuilds because it is keyed on
+  `bars.size`, so a host-driven list stays in sync with the highlighted bar.
+- `CategoryDonutChart`: the selected-slice center block is width-bounded to 56% of the chart so
+  labels/percentages stay inside the ring.
 - `BudgetGauge`: 270-degree open ring; progress animates on reveal; the center slot holds the
   percentage and label.
 - `PriceSparkline`: compact history with an end-point dot; it stays informational by design
@@ -1376,37 +1454,61 @@ state).
 **Home** - header (title, subtitle, share), drafts banner, trials-ending banner, spend hero
 (`AnimatedAmount`, year/next-30-days/active count, secondary currency chips, budget gauge),
 next-renewal strip, search, filter grid (Status/Sort/Categories/Agenda), notification banner,
-spending-by-category glance (donut + top rows), agenda groups or flat upcoming list with
-Mark paid, empty and filtered-empty states, free-limit note.
+spending-by-category glance (donut with a width-bounded, auto-sized center total that stays
+inside the ring + top rows; row meta is one wrapping "Recurrence · amount" line so the trailing
+Mark paid action can never clip it), agenda groups or flat upcoming list with Mark paid, empty
+and filtered-empty states, free-limit note. Long-pressing a card starts multi-select: a floating
+`BulkSelectionBar` (glass, TopCenter overlay) shows the selected count, Select all/Clear and
+Close, plus Mark paid / Pause / Cancel / Delete, each routed through the same undoable
+ViewModel bulk methods as the single-item actions.
 
 **Detail** - glass top bar + category badge; hero (recurrence overline, name, animated amount,
 urgency pill, localized date); price summary with sparkline; info card (cost, next date +
-relative, started, reminder at 9:00 AM, status, cancelled on/reason, notes, template); active
-switch; Mark paid / trial ended (success burst), Snooze 1/3 days, Mark cancelled (dialog with
-reason chips), Edit, Duplicate, Delete (confirm -> back). Driven by `repo.itemById(id)` with a
-skeleton; `inPane` reduces padding.
+relative, started, real reminder time + every lead label, status, cancelled on/reason, notes,
+template); payment history card (date + amount + currency per recorded charge, or an empty
+hint); active switch; Mark paid / trial ended (success burst), Snooze 1/3 days, Mark cancelled
+(dialog with reason chips), Edit, Duplicate, Delete (confirm -> back). Driven by
+`repo.itemById(id)` with a skeleton; `inPane` reduces padding.
 
-**Add / Edit** - glass top bar; quick-add hero (Scan receipt, templates, Custom entry);
+**Add / Edit** - glass top bar; quick-add hero (Scan receipt, custom templates, Custom entry);
 template search; category chips; recurrence chips; cost + currency picker; free switch;
-date picker; reminder presets + preview; notes with counter; pinned save bar above the IME.
+date picker; reminder time picker (`TimeInput` dialog, hour/minute/AM-PM) plus one or more
+lead-day chips (`MultiLeadDaysPicker`) with a live "time · leads" preview line; notes with
+counter; save-as-template dialog (name, saved for reuse); pinned save bar above the IME.
 Validation for name/cost/date; the free-limit check is separate and never flags the cost field.
 Editing preserves `clientId`/`updatedAt`/start/cancel metadata. OCR runs on a downscaled bitmap
 through the recognizer abstraction; its review banner is transient; the form persists a draft.
 
 **Calendar** - header + paused note; glass month card (swipe left/right, prev/next, Today,
-month total, progress hint, Monday-first labels, day grid with dots, legend); repeats card;
-selected-day header with total; empty-day card; day cards (open + mark paid); Insights link.
+month total, progress hint, Monday-first labels, day grid with circular day faces where the
+number and status dot share a centred column with a reserved dot slot so dots never touch the
+digits, legend); repeats card; selected-day header with total; empty-day card; day cards (open
++ mark paid, long-press starts the same bulk selection); Insights link.
 
-**Insights** - forecast window chips 30/90/180/365; hero with total due, charge count and the
-interactive multi-series `ForecastChart`; trials ending soon (exposure + rows with Open); price
-rises (loaded on IO); saved by cancelling; spending-by-category rows + next-30 line; yearly
-donut with legend and biggest item; budget gauge + 90-day forecast line; year-recap share.
+**Insights** - forecast window chips 30/90/180/365 (the subtitle under the screen title follows
+the selected window); hero with total due (no decorative handle line), charge count and the
+interactive multi-series `ForecastChart`; trials
+ending soon (exposure + rows with Open); price rises (loaded on IO); saved by cancelling;
+spending-by-category rows + next-30 line; yearly donut stacked above a full-width legend (dot +
+label with `weight(1f)`, up to 2 lines, amount right-aligned, no font shrinking) plus biggest
+item; budget gauge + an interactive "Next 90 days" block on one type scale (18sp total; 15sp
+titleSmall for the month header and its amount, item name, day number and row amount; 13sp
+bodySmall muted for charge count, category, month abbreviation under the day and the tap hint;
+12sp labelSmall only for chart axis labels): title + charge count on one row, month bars (one
+per calendar month in the window, first month preselected, tap a bar to select) with a month
+header, a 46dp day column and the name column sharing the same two-line structure (primary +
+4dp + secondary) so their baselines line up, tappable rows (open the item), tabular-figure
+amounts, a tap hint and an empty-month line, plus a "Set budget" outline action when no budget
+is set; payment history ("Payment history" header with a count, the latest 8 payments per item with date, amount and currency, and an "N older payments" plural line when more exist); year-recap share and "Export to Excel" (SAF `CreateDocument`, `.xlsx`).
 
 **Settings** - now a hub with live summaries for Account, Premium, Security, Appearance,
 Defaults, Notifications and Backup. Each opens a focused sub-page with a glass top bar and
 `BackHandler`. Appearance holds mode/theme/accent/effect selectors; Defaults holds currency,
 reminder presets and budget; existing dialogs (PIN setup, currency picker, permission
-launchers, backup SAF) are preserved.
+launchers, backup SAF) are preserved. The Backup page adds a scheduled encrypted backup card
+(enable switch, interval chips 1/3/7/14/30 days, last-run line, "Back up now", "Restore latest
+local backup"), a custom templates list (delete per row), and an import preview dialog: new vs
+already-in-list counts, payments/templates to import, Merge and a DANGER "Replace all".
 
 **Auth** - sign in (email/password, busy state, Google only when configured, stub banner,
 forgot/create links), sign up (confirm + 3-segment strength meter), forgot (reset + success
@@ -1451,9 +1553,11 @@ object UiTextKeys {
 @Composable fun localizedBillingEvent(event: BillingEvent): String
 ```
 
-- **Undo:** `UndoPrompt(kind: UndoKind { DELETED, MARKED_PAID, CANCELLED }, name, restore)`; the
-  shell shows the matching localized template with Undo; `vm.undo()` restores through the
-  repository (price history only for deletes); `vm.dismissUndo()` clears it.
+- **Undo:** `UndoPrompt(kind: UndoKind { DELETED, MARKED_PAID, CANCELLED, PAUSED }, name,
+  restore, extraRestores, paymentRecordIds)`; the shell shows the matching localized template
+  (singular or bulk) with Undo; `vm.undo()` restores through the repository (price history only
+  for deletes, deleting the payment rows the mark-paid created, re-inserting every item under
+  its original id); `vm.dismissUndo()` clears it.
 - All text via `stringResource` / `pluralStringResource`; dates via a locale-observable
   formatter; money via `MoneyUtils.format`.
 - Never `Locale.getDefault()` inside composition (lint `NonObservableLocale`); use
@@ -1461,7 +1565,7 @@ object UiTextKeys {
 - Never `context.getString` inside composition for UI copy (lint
   `LocalContextGetResourceValueCall`); resolve with `stringResource` and pass into callbacks.
 - Keep locales key-identical; verify with a script that diffs `<string name>` sets and plural
-  counts. Current: 4 locales, 550 resources each (541 strings + 9 plurals).
+  counts. Current: 4 locales, 613 resources each (600 strings + 13 plurals).
 - Plurals carry `one`/`many`/`other` where the language needs them (es/pt-BR).
 - Format arguments must match the template type (`%1$d` gets an Int, never a formatted string).
 
@@ -1484,12 +1588,16 @@ val tokens = ThemeRegistry.tokens(theme, accent, dark)
   sorted by date, `+N more`, per-row Mark paid broadcast and a row click that deep-links
   `item_id`. The whole widget opens the app. Update widgets after every item write and after
   theme/accent/mode changes.
-- **Notifications:** one channel with a localized name; per-item unique string tag
-  (`renewal_reminder_<id>`) and a deterministic mixed 32-bit request code per action - never
-  `Long.toInt()` truncation; cancel with the same tag. Title/body localized, accent from
+- **Notifications:** one channel with a localized name; one grouped alert per scheduled slot
+  with tag `renewal_reminder_<id>_<slotKey>` (snooze slot `-1` renders as `snooze`) and a
+  deterministic mixed 32-bit request code per action - never `Long.toInt()` truncation; cancel
+  with the same tags. An `InboxStyle` summary (`renewal_reminders_summary`) is rebuilt from the
+  currently active alerts (excluding itself) and `GROUP_ALERT_CHILDREN` is set on children and
+  summary so the group alerts once. Title/body localized, accent from
   `ThemeRegistry.primaryArgb`, actions Mark paid / Snooze with localized labels and deep links.
-- The worker re-reads the item from the DB and validates name/currency/date before posting, so
-  stale work can never notify with old payload data.
+- The worker re-reads the item from the DB and validates name/currency/date and that the slot's
+  lead day still belongs to the item before posting, so stale work can never notify with old
+  payload data.
 
 ---
 
@@ -1499,27 +1607,48 @@ val tokens = ThemeRegistry.tokens(theme, accent, dark)
 
 `theme_mode` (system/light/dark), `app_theme_key` (9 keys), `accent_key` (11 keys), `ui_effect`
 (6 keys, default glass), `currency_code`, `default_lead_days`, `monthly_budget_minor`,
-`onboarding_done`, `app_lock_enabled`, `pin_hash`, `signed_in_email`, premium cache, and
+`onboarding_done`, `app_lock_enabled`, `pin_hash`, `signed_in_email`, premium cache,
+`scheduled_backup_enabled`, `scheduled_backup_interval_days`, `scheduled_backup_last_ms`, and
 `form_draft_json` (the in-progress Add/Edit form). Every setter validates/clamps; every value
 is exposed as a `Flow`.
 
 ### Backup
 
-- `VERSION = 7`; export writes `{version, settings:{currencyCode, defaultLeadDays, themeMode,
-  appThemeKey, accentKey, surfaceEffectKey, monthlyBudgetMinor}, items:[...]}`.
-- v1-v6 import still works because newer fields are optional on read; older backups default
-  `surfaceEffectKey` to `glass`.
+- `VERSION = 8`; export writes `{version, settings:{currencyCode, defaultLeadDays, themeMode,
+  appThemeKey, accentKey, surfaceEffectKey, monthlyBudgetMinor}, items:[...], payments:[...],
+  templates:[...]}`. Items carry `reminderTimeMinutes` and `extraReminderLeadDays`.
+- v1-v7 import still works because newer fields are optional on read; older backups default
+  `surfaceEffectKey` to `glass`, `reminderTimeMinutes` to 540 and no extra lead days.
 - Hardened import: 5 MB size cap, 5000-item cap, epoch-day range checks, name/cost/currency
-  validation, duplicate skipping, notes/template length caps, control-character stripping,
+  validation, duplicate skipping (stable `duplicateKey` = name + price + due date + currency,
+  clientId-aware), notes/template length caps, control-character stripping,
   cancellation-reason whitelist, settings sanitized (unknown theme/accent/effect fall back).
-- `importJsonDetailed` returns `ImportResult(items, skipped, settings)`; import applies settings
-  through `applyBackupSettings`.
-- Export/import via SAF; CSV export uses the same repository snapshot.
+- `importJsonDetailed` returns `ImportResult(items, skipped, settings, payments, templates,
+  version)`; import applies settings through `applyBackupSettings`.
+- Import UI shows a preview first: `AppViewModel.buildImportPreview` counts new vs duplicate
+  items and the payments/templates to import; `applyImport(preview, replace)` then merges
+  (skip duplicates) or replaces all data.
+- Export/import via SAF; CSV export (`CsvExport`) and the Excel workbook (`ExcelExport`, a
+  dependency-free OOXML zip writer: Summary / Renewals / Schedule / Price history sheets) use
+  the same repository snapshot; `RenewalRepository.exportAllPriceHistory()` feeds the price
+  history sheet.
+
+### Encrypted local backups
+
+- `BackupCrypto` encrypts the v8 JSON with an AES-256-GCM key from the Android Keystore;
+  `LocalBackupStore` writes `RNWB1` magic + 12-byte IV + ciphertext into `filesDir/backups`
+  atomically and prunes to the newest 14 files.
+- `ScheduledBackupWorker` (unique periodic work, interval 1-30 days synced from settings and
+  re-applied on boot) creates a backup and records the last-run timestamp; the Backup page can
+  also back up now or restore the latest file (read + decrypt on `Dispatchers.IO`).
 
 ### Room
 
-Version 4, `exportSchema = true`, committed schema JSON, explicit `MIGRATION_1_2 / 2_3 / 3_4` in
-`ALL_MIGRATIONS`, no destructive fallback.
+Version 5, `exportSchema = true`, committed schema JSON, explicit
+`MIGRATION_1_2 / 2_3 / 3_4 / 4_5` in `ALL_MIGRATIONS`, no destructive fallback. v5 adds
+`payment_records` (immutable charge rows: item id/client id, amount, currency, paid time, due
+day) and `custom_templates`, plus `reminder_time_minutes` (default 540) and
+`extra_reminder_lead_days` on `renewal_items`.
 
 ### WorkManager
 
@@ -1535,7 +1664,8 @@ session unlock state in the ViewModel (rotation keeps it, process death re-locks
 ### Form drafts
 
 - Model: `FormDraft(itemId, name, categoryKey, recurrenceKey, costText, currency,
-  pickedEpochDay?, lead?, customDaysText, notes, templateKey?, isFree, savedAtEpochMs)`.
+  pickedEpochDay?, lead?, customDaysText, notes, templateKey?, isFree, reminderTimeMinutes?,
+  extraLeadDays?, savedAtEpochMs)`.
 - Codec: `FormDraftCodec.encode/decode` with `ignoreUnknownKeys`; `sanitized()` clamps name,
   notes, cost text, lead, enum keys, currency, epoch day and timestamp.
 - Lifecycle: read once on open -> if `itemId` matches, restore fields and show the banner;
@@ -1582,8 +1712,9 @@ implementation details. Categories:
 - **Theme/accent registry:** keys stay in sync between settings and design enums; every
   theme x accent x mode yields opaque ARGB; accent keeps surfaces; `primaryArgb` matches
   tokens; contrast-safened text keeps its ratio.
-- **Backup:** v7 round trip of settings + accent + surface effect; v6/v5/v1 payloads still
-  import; hostile accent/effect sanitized; invalid epoch days rejected; hostile text handled.
+- **Backup:** v8 round trip of settings + accent + surface effect + payments + templates,
+  `reminderTimeMinutes`/`extraReminderLeadDays` on items; v7/v6/v5/v1 payloads still import;
+  hostile accent/effect sanitized; invalid epoch days rejected; hostile text handled.
 - **Surface effects:** `SurfaceEffectId` keys match `SurfaceEffectDefaults.KEYS` and the
   backup set; invalid key falls back to glass; persistence through DataStore.
 - **Spacing/layout tokens:** card padding uses the constants; explicit gaps use the scale.

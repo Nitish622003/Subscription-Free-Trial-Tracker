@@ -843,3 +843,97 @@ User said go ahead after the theme completeness batch. This batch adds the one v
 ### Deferred (documented backlog)
 - Payment history/archive, bulk actions/multi-select, per-item reminder time, grouped notifications, widget size/quick-add variants, user-defined templates, encrypted backups, onboarding demo data, CSV import, scheduled local backups, recent searches, month-over-month Insights trend, TalkBack pass, RTL audit, dynamic color, tablet two-pane verification.
 - Known limitation: amounts are stored as hundredths of the major unit for every currency, so 3-decimal currencies (KWD/BHD) cannot be entered with full precision. Fixing that needs an ISO-exponent data migration and a backup version bump.
+
+## 2026-12-21 - Insights fixes, interactive 90-day forecast, Excel export
+
+### Applied
+- **Donut legend (physical phone bug):** the "Yearly spend by category" card stacked the donut over a full-width legend. Labels use `bodyMedium` with `weight(1f)`, up to 2 lines and no `TextAutoSize` shrinking, so "Subscriptions"/"Insurance" no longer clip or shrink; the amount stays right-aligned. Donut is 156dp with an auto-sized center total.
+- **Forecast hero:** removed the decorative 34x4dp handle pill and its spacer above the amount due. Insights subtitle now reflects the selected 30/90/180/365 window instead of always saying "Next 90 days".
+- **Monthly budget forecast:** replaced the static text under "Monthly budget" with `ForecastMonthsBlock` - one tappable bar per calendar month in the next 90 days (first month preselected), a header for the selected month total, a tappable row per charge (opens the item detail), a short tap hint, an empty-month message, and a "Set budget" action when no budget is configured. Backed by new `BudgetGuardrail.ChargeEvent`/`events()` (the forecast total now reuses `events()`), and `MonthlyBarsChart` gained an `onBarSelected` callback plus a bottom-aligned bar slot so tall bars never push the label row out of view.
+- **Excel (.xlsx) export:** new dependency-free `domain/ExcelExport.kt` writes a real OOXML workbook via `ZipOutputStream` (content types, rels, workbook, styles with a `#,##0.00` numFmt and header/title fills, frozen header rows, escaped inline strings, numeric money cells). Sheets: **Summary** (last year, this year to date, rest of this year predicted, full year by currency; monthly and category breakdowns), **Renewals** (all items incl. status/cancel data), **Schedule** (every occurrence from Jan 1 last year through Dec 31 this year, tagged Past/Predicted, sorted), **Price history**. Occurrences walk each item's recurrence backward via new `RenewalAnchor.retreat` (anchor-day clamping, month-end/leap-safe) and forward via `advance`, clamped to start date and window; cancelled items stop at the cancellation day, paused items contribute history only. Wired through `RenewalRepository.exportAllPriceHistory()`, `AppViewModel.exportExcel()`, `AppViewModel.postMessage`, `UiMessage.ExcelExported`/`ExportFailed`; export buttons in Insights (next to Year recap) and Settings -> Backup using SAF `CreateDocument` with `renewals-report-<year>.xlsx` / `renewals-report.xlsx`. 5 new strings added to all 4 locales (549 strings + 9 plurals each).
+- **Tests:** new `ExcelExportTest` (occurrences back-walk/tagging, paused/cancelled filtering, `retreat` anchors incl. month-end and leap day, workbook XML well-formedness + sheet names + escaped text + numeric values, empty dataset); `V23OverhaulTest` message mapping list updated. 82 tests total.
+
+### Verification
+- `:app:testDebugUnitTest` 82 tests / 0 failures; `:app:assembleDebug` green (APK 66,343,001 bytes); generated workbook parsed with `openpyxl` (4 sheets, expected rows/values); `:app:lintDebug` green (report written, no errors).
+- Installed over the existing app on the physical phone (`RZ8RA1ZQTTM`, data kept) and verified on device: Insights donut legend shows full labels ("Subscriptions", "Insurance") with amounts; forecast hero has no handle line; budget forecast shows month bars with the first month selected, tapping March selected it and swapped the header/list; "Export to Excel" opened the system save dialog and wrote `/sdcard/Download/renewals-report-2026.xlsx` (6,193 bytes), pulled and parsed with `openpyxl`: Summary/Renewals/Schedule/Price history present, 5 renewals and 4 scheduled charges (all predicted inside Dec 2026 because the phone's items started 2026-12-20; last year / this year to date correctly 0).
+
+## 2026-12-21 - Same-day follow-up: forecast type scale + Home card fixes (physical phone)
+
+### Applied
+- **Forecast block typography:** `ForecastMonthsBlock` now uses one hierarchy instead of mixed roles: "Next 90 days" (`titleSmall`) and "12 charges" (`bodySmall` muted) on one row, total on `headlineSmall`; bar labels fixed `labelSmall` (removed per-bar 9-12sp `TextAutoSize` from `MonthlyBarsChart` so neighbouring labels no longer render at different sizes; ellipsize only); tap hint is `bodySmall` with a 16dp info icon; month header + amount both `titleSmall`; charge rows use `titleSmall` name / `bodySmall` category / `labelLarge` amount, day + month consistent. All rows are localized through existing strings (no new resources).
+- **Home donut overflow:** `SpendGlance` donut enlarged to 100dp (stroke 11dp); the center slot is bounded to 62dp with a step-based `TextAutoSize` (7.5-12sp, single line) for the total and item count, so "£1,907.76" stays inside the ring. `CategoryDonutChart`'s selected-slice center block is width-bounded to 56% of the chart.
+- **Home clipped meta ("One-time · Fre"):** `RenewalListCard` and `IosRenewalRow` render recurrence + amount as one wrapping `Text(recurrence + " · " + amount, maxLines = 2, Ellipsis)` instead of two hard-clipped single-line cells; `MetaDot` removed. Wide actions (Mark paid) can no longer clip the amount.
+
+### Verification
+- Combined `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug`: BUILD SUCCESSFUL; 82 tests / 0 failures; APK 66,343,001 bytes; lint report written with no errors. (Local toolchain note: Gradle must use the provisioned JDK 25 via `-Porg.gradle.java.installations.paths=...` because VS Code's bundled JRE lacks `jlink.exe` and breaks `JdkImageTransform`.)
+- Installed on the physical phone (`RZ8RA1ZQTTM`) and verified from screenshots (`docs/screenshots/phone/home_fixed.png`, `home_fixed2.png`, `insights_fixed2.png`, `insights_fixed3.png`): Home donut centers "£1,907.76 / 5 items" inside the ring; Upcoming shows "One-time · Free" and wraps "Monthly · £110.00" cleanly; Insights "Next 90 days" header/charge count share a row, bars label at one size, month header + rows use the uniform hierarchy.
+
+## 2026-12-21 - Calendar dots + forecast block type unification (physical phone)
+
+### Applied
+- **Calendar day cells:** the number and status dot now share one centred `Column` with a constant-height dot slot (always present, even on days without a dot) inside a larger circular face (2dp inset instead of 8dp; 5dp dot, 2dp gap below a 17sp line box). Dots keep clear space below the digits on every day — one- or two-digit, dotted or not — and dates sit at the same height regardless of whether they carry a dot. Previously the face was only ~25dp tall with the dot pinned at the bottom edge, so dots touched/overlapped the bottoms of digits on some dates and not others.
+- **Forecast block type scale:** removed the remaining mixed styles in `ForecastMonthsBlock`: every primary line (month header + amount, item name, day number, row amount) is `titleSmall` (amounts with tabular figures), every secondary line (month abbreviation under the day, category, charge count, tap hint) is `bodySmall` muted, and `labelSmall` is used only for chart axis labels. The day column (46dp) and name column now share the same primary + 4dp + secondary structure so "Dec" and "Insurance" baselines line up. Previously "Dec" was `labelSmall` SemiBold while "Insurance" was `bodySmall` Medium, and row amounts used `labelLarge` Bold (heavier than the item name) with an extra 4dp spacer only in the name column.
+
+### Verification
+- Combined `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug`: BUILD SUCCESSFUL; 82 tests / 0 failures; APK 66,343,001 bytes; lint report written with no errors.
+- Installed on the physical phone (`RZ8RA1ZQTTM`) and verified from screenshots (`docs/screenshots/phone/calendar_fixed.png`, `forecast_fixed.png`): 21/22/23/27 dots sit below their digits with the same gap and no overlap; forecast month header, day/month and name/category stacks are aligned and on one consistent hierarchy.
+
+## 2026-12-22 - v2.4: payment history + undo, multi-reminders, encrypted scheduled backups + import preview, bulk actions + custom templates
+
+### Applied
+- **Payment history (Room v5):** new `payment_records` table (`PaymentRecord`: itemId, itemClientId, itemName, amountMinor, currencyCode, paidAtEpochMs, dueEpochDay) written on every mark-paid (single and bulk); amount and currency are snapshotted at charge time so editing a renewal never rewrites history. Undo of a mark-paid deletes exactly the rows that action created. Detail shows a Payment history card; Insights adds `PaymentHistorySection` (payment count, latest 8 per item, "N older payments" plural).
+- **Undo covers every destructive action:** `UndoPrompt` generalized to `DELETED / MARKED_PAID / CANCELLED / PAUSED` with `extraRestores` and `paymentRecordIds`; bulk variants share the same prompt. `RenewalRepository.restoreAll` re-inserts items under their original ids (`insertWithId` on REPLACE), re-creates price-history baselines for deletes and deletes undo-created payment rows.
+- **Multi-reminders:** `renewal_items` gains `reminderTimeMinutes` (default 540 = 9:00) and `extraReminderLeadDays` (CSV). New pure `domain/ReminderPlan` parses/encodes leads, plans slots and collapses lead days that clamp onto the same resolved day (preferring the primary lead) so one item never double-alerts. `ReminderScheduler` enqueues one unique work per `(itemId, leadDays)` slot (`reminder_<id>_<lead>`), snooze uses slot `-1`; `ReminderWorker` validates the slot still belongs to the item, posts one grouped notification per slot and rebuilds an InboxStyle summary that excludes itself. Add/Edit gets a `TimeInput` time picker and `MultiLeadDaysPicker` chips with a live "time · leads" preview; Detail shows the real reminder time and every lead label.
+- **Encrypted scheduled backups:** `BackupCrypto` (Android Keystore AES-256-GCM), `LocalBackupStore` (`RNWB1` magic + 12-byte IV + ciphertext in `filesDir/backups`, atomic write, newest 14 kept), `ScheduledBackupWorker` (unique periodic work, 1-30 day interval synced from settings and re-applied on boot). Settings -> Backup gains a scheduled backup card (switch, interval chips 1/3/7/14/30, last run, Back up now, Restore latest local backup) with file IO on `Dispatchers.IO`.
+- **Import preview + merge/replace:** `Backup.importJsonDetailed` returns items, payments, templates, settings, skipped and version. `AppViewModel.buildImportPreview` compares against current data (clientId + stable `duplicateKey` = name + price + due date + currency); Settings shows a preview dialog (new vs already in list, payments/templates), then Merge or a DANGER "Replace all" (`applyImport(preview, replace)`). Merge skips duplicates; replace cancels old reminders, clears all data and re-seeds ids.
+- **Bulk actions:** long-press a Home or Calendar card to enter multi-select (`BulkSelectionState`); a floating glass `BulkSelectionBar` overlay shows the count, Select all/Clear/Close and Mark paid/Pause/Cancel/Delete. Every action reuses the undoable ViewModel bulk methods.
+- **Custom templates:** new `custom_templates` table. Save the current Add form as a named template (dialog), apply it from the quick-add chips (key `custom_<id>`), delete it from Settings -> Backup.
+- **Backup v8:** items (+ reminder fields), payments, templates and settings. v1-v7 payloads still import because the new fields are optional on read.
+
+### Notes
+- Room v5 migration verified against the committed schema JSON (`app/schemas/.../5.json`); no destructive fallback.
+- Known limitations kept in the backlog: amounts are hundredths for every currency; custom templates store only the primary reminder lead; the import skipped count covers rejected item rows only.
+
+### Verification
+- `:app:testDebugUnitTest` 92 tests / 0 failures; `:app:assembleDebug` green (APK 66,375,809 bytes); `:app:lintDebug` green (0 errors, warnings are the pre-existing resource/manifest categories).
+- Physical phone (`RZ8RA1ZQTTM`, 360dp, font 1.1x): Home long-press -> bulk bar (count, Select all 6, Clear, Mark paid/Pause/Cancel/Delete), bulk Pause -> Undo restores, single Mark paid -> Detail payment history card + Insights payment history, Undo removes the payment row, Add/Edit time picker + multi-lead preview + save/apply/delete custom template, Settings -> Backup scheduled switch + intervals + "Back up now" (encrypted `RNWB1` file verified with `run-as`) + restore-latest -> import preview -> Merge, "Replace all" from a fresh backup.
+- Carry-forward (phone disconnected during the round): bulk Mark paid/Cancel/Delete + undo, font 1.3x pass of the new typography, restore round-trip after deleting an item, worker interval firing, es/hi/pt-BR smoke - tracked in `docs/UI_QA_CHECKLIST.md`.
+
+## 2026-12-22 - Typography normalization pass
+
+### Applied
+- **One role per element class, app-wide:** `titleSmall` for every card title, in-card section header, list row title and form group header; `titleMedium` reserved for dialog/list option rows; `bodySmall` for all secondary/meta/helper text; `labelMedium` only for chip/pill text, compact button labels and inline actions; `labelSmall` for status pills, badges, count pills and chart axis labels; `overline` only for eyebrows.
+- **Form group headers fixed:** Add/Edit used `Overline` (11sp uppercase) for SERVICE/BILLING/DATE/REMINDER/TEMPLATE/NOTES - smaller than the 13sp field labels under them. They are now `FormSectionLabel` (`titleSmall`, sentence case).
+- **Amounts unified on the `money*` roles:** standalone row amounts previously rendered in 12 different roles (`labelLarge`, `labelMedium`, `titleSmall`, `bodyMedium`, `bodySmall`...). Now every standalone row amount is `money` (tabular figures), card hero amounts `moneyLarge`, the biggest figure on a screen `moneyHero`.
+- **Autosize bounded:** `AppButton` labels could shrink to 9sp - compact buttons now use `labelMedium`, regular `labelLarge`, and the floor is 12sp; top-bar titles floor 9sp -> 13sp; slider values and category spend row labels are fixed roles instead of auto-shrinking.
+- **Forecast hero:** "£476.94 due" rendered the word "due" at 32sp. The localized template is preserved but only the amount renders at `moneyHero`; the surrounding words use `bodySmall` (colour-split, baseline-aligned).
+- **Duplicate title:** Insights pushed from Calendar showed the top-bar "Insights" title and the displaySmall "Insights" title stacked; the big title now only renders in tab mode.
+- **Placement rhythm:** screen title -> subtitle gap unified at 4dp on Home/Calendar/Insights/Settings; row title -> meta 4dp; icon -> text 12dp; `ScreenMetrics` COMPACT left at the shared 20dp content edge.
+
+### Verification
+- `:app:compileDebugKotlin` green (after one environment daemon crash caused by physical memory exhaustion - not a code failure); `:app:testDebugUnitTest` 92 tests / 0 failures; `:app:assembleDebug` green (APK 66,375,809 bytes); `:app:lintDebug` green (0 errors) with `--max-workers=2`.
+- No on-device pass of the new typography yet: the phone disconnected from USB during the round. Carry-forward items are in `docs/UI_QA_CHECKLIST.md` (includes restoring the phone font scale to 1.1x, which was raised to 1.3x for the bulk-bar check).
+
+## 2026-12-22 - App size reduction (66.4 MB debug -> 6.0 MiB release)
+
+### What was big
+- The 66,375,809-byte debug APK carried ~39 MB of `libmlkit_google_ocr_pipeline.so` across 4 ABIs plus a 1.42 MB OCR model asset (bundled ML Kit), ~49 MB of uncompressed unminified dex, and a 1.58 MB `resources.arsc`.
+
+### Applied
+- **Release shrinking:** `release` keeps `optimization.enable = true` and adds `isShrinkResources = true` with explicit `proguardFiles(proguard-android-optimize.txt, proguard-rules.pro)`. New `app/proguard-rules.pro` keeps enums persisted by name (Room converters, backup JSON, drafts, reminder extras), WorkManager workers, and Kotlin serialization generated serializers/companions. Room, WorkManager, Firebase and ML Kit consumer rules already cover the DB impl, workers and `ComponentRegistrar` reflection.
+- **OCR via Play services:** replaced `com.google.mlkit:text-recognition:16.0.1` with `com.google.android.gms:play-services-mlkit-text-recognition:19.0.2` - same on-device Latin model and accuracy, delivered/cached by Google Play services (first scan may trigger a model download; failures already show the localized scan error). All OCR native libs and the model asset leave the APK; `INTERNET` is already in the merged manifest.
+- **Dead dependencies removed:** `lottie-compose` and `androidx.window` had zero call sites.
+- **Resources:** `androidResources.localeFilters = en, es, hi, pt-rBR` strips unshipped library translations; resource shrinking removes unused resources.
+- **Local release signing:** when `key.properties` is absent, `release` falls back to the debug signing config so the minified APK installs over the existing debug install (same key, same versionCode). Add `key.properties` with the upload key before publishing; never ship the fallback.
+- **Files:** `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/proguard-rules.pro` (new), `ocr/MlKitTextRecognizer.kt` (KDoc), `README.md`, `plan.md`, `context.md`, `docs/UI_QA_CHECKLIST.md`.
+
+### Result
+- `app-release.apk`: **6,258,248 bytes (5.97 MiB / 6.26 MB)** vs the 66,375,809-byte debug baseline - **-90.6%**; uncompressed 13.07 MB. Release dex 11.1 MB uncompressed (~4.67 MB packed), `resources.arsc` ~0.42 MiB, two Plus Jakarta Sans TTFs 0.34 MB, remaining native libs ~40 KB.
+- Rebuilt `app-debug.apk`: **21,043,958 bytes (20.07 MiB)**, down from 63.3 MiB because the bundled OCR libs are gone.
+- Shrunk-dex check: `TextRecognition`, `TextRecognizerOptions`, `TextRegistrar`, `MlKitInitProvider`, `Recurrence`/`RenewalCategory` (all constant names), `ReminderWorker`, `AppDatabase_Impl`, `MlKitTextRecognizer`, `RenewalWidgetReceiver`, `MainActivity` and `RNWB1` are all present. apksigner confirms the local release is signed with the Android Debug certificate (expected fallback).
+
+### Verification
+- `:app:assembleRelease` green (includes `lintVitalRelease`); `:app:testDebugUnitTest` green after the dependency swap (92 tests, 0 failures, 0 errors); `:app:assembleDebug` green.
+- Environment notes: the first release attempt was killed by the tool's 10-minute timeout; a debug-test attempt hit a physical-RAM daemon crash on the 7.5 GB machine and succeeded on retry with `--max-workers=1`, Gradle heap 1536m and Kotlin daemon heap 1024m.
+- Pending on-device (phone offline): install `app-release.apk` over the debug install, confirm data survives, smoke Home/Insights/Calendar/Settings, receipt scan via the Play services OCR model, Back up now / Restore latest, widget and installed size - tracked in `docs/UI_QA_CHECKLIST.md`.
+

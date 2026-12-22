@@ -132,7 +132,7 @@ fun AppListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = AppTheme.type.titleMedium,
+                style = AppTheme.type.titleSmall,
                 color = if (enabled) tokens.onSurface.toColor() else tokens.muted.toColor(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

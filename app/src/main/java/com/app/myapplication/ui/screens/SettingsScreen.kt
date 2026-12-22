@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.screens
 
+import android.text.format.DateFormat as AndroidDateFormat
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +58,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,13 +69,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.app.myapplication.R
 import com.app.myapplication.data.CURRENCIES
+import com.app.myapplication.data.LocalBackupStore
 import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.ReminderPlan
 import com.app.myapplication.ingest.NotificationAccess
 import com.app.myapplication.premium.FreePremiumManager
 import com.app.myapplication.security.BiometricAvailability
@@ -81,6 +87,7 @@ import com.app.myapplication.security.biometricAvailability
 import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.design.components.AppButton
 import com.app.myapplication.ui.design.components.AppButtonStyle
+import com.app.myapplication.ui.design.components.AppChip
 import com.app.myapplication.ui.design.components.AppDialog
 import com.app.myapplication.ui.design.components.AppListRow
 import com.app.myapplication.ui.design.components.AppSearchField
@@ -89,6 +96,8 @@ import com.app.myapplication.ui.design.components.AppTextField
 import com.app.myapplication.ui.design.components.InfoBanner
 import com.app.myapplication.ui.design.components.LeadDaysPicker
 import com.app.myapplication.ui.design.components.SwitchRow
+import com.app.myapplication.ui.design.components.categoryLabel
+import com.app.myapplication.ui.design.components.recurrenceLabel
 import com.app.myapplication.ui.design.effects.GlassCard
 import com.app.myapplication.ui.design.effects.GlassTopBar
 import com.app.myapplication.ui.design.icons.AppIcons
@@ -104,7 +113,10 @@ import com.app.myapplication.ui.design.theme.ThemeTokens
 import com.app.myapplication.ui.design.theme.blendArgb
 import com.app.myapplication.ui.design.theme.toColor
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /** Settings hub destinations; each opens a focused, compact sub-page. */
 private enum class SettingsPage(@StringRes val titleRes: Int) {
@@ -144,11 +156,22 @@ fun SettingsScreen(
     val isPremium by vm.billing.isPremium.collectAsState()
     val appLockOn by vm.appLockEnabled.collectAsState()
     val pinHash by vm.pinHash.collectAsState()
+    val customTemplates by vm.templates.collectAsState()
+    val scheduledBackupEnabled by vm.settings.scheduledBackupEnabled.collectAsState(initial = false)
+    val backupIntervalDays by vm.settings.backupIntervalDays.collectAsState(initial = 7)
+    val backupLastMs by vm.settings.backupLastEpochMs.collectAsState(initial = 0L)
 
     val tokens = AppTheme.tokens
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val backupConfiguration = LocalConfiguration.current
+    val backupLocale = remember(backupConfiguration) {
+        ConfigurationCompat.getLocales(backupConfiguration).get(0) ?: Locale.ROOT
+    }
+    val backupIs24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
+    val formatPaymentTime = rememberPaymentTimestampFormatter()
+    var pendingImport by remember { mutableStateOf<AppViewModel.ImportPreview?>(null) }
 
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.HUB.name) }
     val page = runCatching { SettingsPage.valueOf(pageName) }.getOrDefault(SettingsPage.HUB)
@@ -196,10 +219,12 @@ fun SettingsScreen(
 
     val backupExportedMsg = stringResource(R.string.status_backup_exported, items.size)
     val csvExportedMsg = stringResource(R.string.status_csv_exported, items.size)
+    val excelExportedMsg = stringResource(R.string.msg_excel_exported)
     val importCompleteMsg = stringResource(R.string.status_import_complete)
     val exportFailedMsg = stringResource(R.string.status_export_failed)
     val importFailedMsg = stringResource(R.string.status_import_failed)
     val fileEmptyMsg = stringResource(R.string.status_file_empty)
+    val localBackupSavedMsg = stringResource(R.string.status_local_backup_saved)
     val leadSavedMsg = stringResource(R.string.status_lead_saved)
     val budgetSavedMsg = stringResource(R.string.budget_saved)
     val budgetInvalidMsg = stringResource(R.string.budget_invalid)
@@ -223,6 +248,18 @@ fun SettingsScreen(
             }.onFailure { backupStatus = exportFailedMsg }
         }
     }
+    val createExcelDoc = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(com.app.myapplication.domain.ExcelExport.MIME_TYPE)
+    ) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val bytes = vm.exportExcel()
+                context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                    ?: error("Cannot open output stream")
+                backupStatus = excelExportedMsg
+            }.onFailure { backupStatus = exportFailedMsg }
+        }
+    }
     val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
@@ -230,9 +267,10 @@ fun SettingsScreen(
                 if (text.isNullOrBlank()) {
                     backupStatus = fileEmptyMsg
                 } else {
-                    vm.importFromJson(text) { ok ->
-                        backupStatus = if (ok) importCompleteMsg else importFailedMsg
-                    }
+                    vm.buildImportPreview(text).fold(
+                        onSuccess = { preview -> pendingImport = preview },
+                        onFailure = { backupStatus = importFailedMsg }
+                    )
                 }
             }.onFailure { backupStatus = importFailedMsg }
         }
@@ -363,7 +401,7 @@ fun SettingsScreen(
                         if (user == null) {
                             Text(
                                 text = stringResource(R.string.not_signed_in),
-                                style = AppTheme.type.titleMedium,
+                                style = AppTheme.type.titleSmall,
                                 color = tokens.onSurface.toColor()
                             )
                             Spacer(Modifier.height(Spacing.xs))
@@ -382,7 +420,7 @@ fun SettingsScreen(
                         } else {
                             Text(
                                 text = user.email ?: stringResource(R.string.signed_in_label),
-                                style = AppTheme.type.titleMedium,
+                                style = AppTheme.type.titleSmall,
                                 color = tokens.onSurface.toColor()
                             )
                             if (vm.isStubAuth) {
@@ -415,7 +453,7 @@ fun SettingsScreen(
                             } else {
                                 stringResource(R.string.premium_settings_free)
                             },
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -502,7 +540,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.appearance_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -532,7 +570,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.theme_palette_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -574,7 +612,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.accent_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -602,7 +640,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.surface_effect_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -651,7 +689,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.default_currency_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -672,7 +710,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.default_reminder_label),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -710,7 +748,7 @@ fun SettingsScreen(
                     GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
                         Text(
                             text = stringResource(R.string.budget_section),
-                            style = AppTheme.type.titleMedium,
+                            style = AppTheme.type.titleSmall,
                             color = tokens.onSurface.toColor()
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -793,7 +831,7 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
-                                style = AppTheme.type.titleMedium,
+                                style = AppTheme.type.titleSmall,
                                 color = tokens.onSurface.toColor(),
                                 modifier = Modifier.weight(1f)
                             )
@@ -852,7 +890,7 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = stringResource(if (detectionGranted) R.string.allowed_label else R.string.paused_label),
-                                style = AppTheme.type.titleMedium,
+                                style = AppTheme.type.titleSmall,
                                 color = tokens.onSurface.toColor(),
                                 modifier = Modifier.weight(1f)
                             )
@@ -937,21 +975,234 @@ fun SettingsScreen(
                             )
                         }
                         Spacer(Modifier.height(Spacing.sm))
-                        AppButton(
-                            label = stringResource(R.string.csv_export_action),
-                            onClick = { createCsvDoc.launch("renewals.csv") },
-                            style = AppButtonStyle.OUTLINE,
-                            icon = AppIcons.FileSpreadsheet,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            AppButton(
+                                label = stringResource(R.string.csv_export_action),
+                                onClick = { createCsvDoc.launch("renewals.csv") },
+                                style = AppButtonStyle.OUTLINE,
+                                icon = AppIcons.FileSpreadsheet,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            AppButton(
+                                label = stringResource(R.string.excel_export_action),
+                                onClick = { createExcelDoc.launch("renewals-report.xlsx") },
+                                style = AppButtonStyle.OUTLINE,
+                                icon = AppIcons.FileSpreadsheet,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         backupStatus?.let { text ->
                             Spacer(Modifier.height(Spacing.xs))
                             Text(text = text, style = AppTheme.type.bodyMedium, color = tokens.onSurface.toColor())
                         }
                     }
+                    Spacer(Modifier.height(Spacing.md))
+                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
+                        SwitchRow(
+                            title = stringResource(R.string.scheduled_backup_title),
+                            subtitle = stringResource(R.string.scheduled_backup_subtitle),
+                            checked = scheduledBackupEnabled,
+                            onCheckedChange = { vm.setScheduledBackup(it) },
+                            icon = AppIcons.Shield
+                        )
+                        if (scheduledBackupEnabled) {
+                            Spacer(Modifier.height(Spacing.xs))
+                            Text(
+                                text = stringResource(R.string.backup_interval_label),
+                                style = AppTheme.type.titleSmall,
+                                color = tokens.onSurface.toColor()
+                            )
+                            Spacer(Modifier.height(Spacing.xs))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            ) {
+                                listOf(1, 3, 7, 14, 30).forEach { days ->
+                                    AppChip(
+                                        label = when (days) {
+                                            1 -> stringResource(R.string.backup_interval_daily)
+                                            7 -> stringResource(R.string.backup_interval_weekly)
+                                            30 -> stringResource(R.string.backup_interval_monthly)
+                                            else -> pluralStringResource(R.plurals.backup_interval_days, days, days)
+                                        },
+                                        selected = backupIntervalDays == days,
+                                        onClick = { vm.setBackupIntervalDays(days) }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(Spacing.sm))
+                        Text(
+                            text = if (backupLastMs > 0L) {
+                                stringResource(R.string.backup_last_run, formatPaymentTime(backupLastMs))
+                            } else {
+                                stringResource(R.string.backup_never_run)
+                            },
+                            style = AppTheme.type.bodySmall,
+                            color = tokens.muted.toColor()
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
+                        AppButton(
+                            label = stringResource(R.string.backup_now_action),
+                            onClick = {
+                                vm.backupNowLocal { ok ->
+                                    backupStatus = if (ok) localBackupSavedMsg else exportFailedMsg
+                                }
+                            },
+                            style = AppButtonStyle.TONAL,
+                            icon = AppIcons.Download,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (backupLastMs > 0L) {
+                            Spacer(Modifier.height(Spacing.xs))
+                            AppButton(
+                                label = stringResource(R.string.restore_local_action),
+                                onClick = {
+                                    scope.launch {
+                                        val latestJson = withContext(Dispatchers.IO) {
+                                            LocalBackupStore.list(context).firstOrNull()?.let { latest ->
+                                                runCatching { LocalBackupStore.readText(latest.file) }.getOrNull()
+                                            }
+                                        }
+                                        if (latestJson == null) {
+                                            backupStatus = importFailedMsg
+                                        } else {
+                                            vm.buildImportPreview(latestJson).fold(
+                                                onSuccess = { preview -> pendingImport = preview },
+                                                onFailure = { backupStatus = importFailedMsg }
+                                            )
+                                        }
+                                    }
+                                },
+                                style = AppButtonStyle.OUTLINE,
+                                icon = AppIcons.Undo,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            text = stringResource(R.string.backup_local_hint),
+                            style = AppTheme.type.bodySmall,
+                            color = tokens.muted.toColor()
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.md))
+                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
+                        Text(
+                            text = stringResource(R.string.custom_templates_title),
+                            style = AppTheme.type.titleSmall,
+                            color = tokens.onSurface.toColor()
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            text = stringResource(R.string.custom_templates_hint),
+                            style = AppTheme.type.bodySmall,
+                            color = tokens.muted.toColor()
+                        )
+                        Spacer(Modifier.height(Spacing.sm))
+                        if (customTemplates.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.custom_templates_empty),
+                                style = AppTheme.type.bodySmall,
+                                color = tokens.muted.toColor()
+                            )
+                        } else {
+                            customTemplates.forEachIndexed { index, template ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = Spacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = template.name,
+                                            style = AppTheme.type.titleSmall,
+                                            color = tokens.onSurface.toColor()
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        val costPart = if (template.costMinor > 0L) {
+                                            MoneyUtils.format(template.costMinor, template.currencyCode)
+                                        } else {
+                                            null
+                                        }
+                                        Text(
+                                            text = listOfNotNull(
+                                                categoryLabel(template.category),
+                                                recurrenceLabel(template.recurrence),
+                                                costPart,
+                                                ReminderPlan.formatTime(
+                                                    template.reminderTimeMinutes,
+                                                    backupIs24Hour,
+                                                    backupLocale
+                                                )
+                                            ).joinToString(" \u00B7 "),
+                                            style = AppTheme.type.bodySmall,
+                                            color = tokens.muted.toColor()
+                                        )
+                                    }
+                                    Spacer(Modifier.width(Spacing.sm))
+                                    AppButton(
+                                        label = stringResource(R.string.delete_label),
+                                        onClick = { vm.deleteTemplate(template.id) },
+                                        style = AppButtonStyle.TEXT,
+                                        compact = true
+                                    )
+                                }
+                                if (index != customTemplates.lastIndex) {
+                                    HorizontalDivider(color = tokens.outlineSoft.toColor())
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    pendingImport?.let { preview ->
+        val parsed = preview.parsed
+        val summaryLines = buildList {
+            add(stringResource(R.string.import_preview_new, preview.newCount))
+            add(stringResource(R.string.import_preview_duplicates, preview.duplicateCount))
+            add(stringResource(R.string.import_preview_payments, parsed.payments.size))
+            add(stringResource(R.string.import_preview_templates, parsed.templates.size))
+            if (parsed.skipped > 0) add(stringResource(R.string.import_preview_skipped, parsed.skipped))
+            if (parsed.settings != null) add(stringResource(R.string.import_preview_settings))
+        }
+        fun applyImport(replace: Boolean) {
+            vm.applyImport(preview, replace) { ok ->
+                backupStatus = if (ok) importCompleteMsg else importFailedMsg
+                pendingImport = null
+            }
+        }
+        AppDialog(
+            title = stringResource(R.string.import_preview_title),
+            body = stringResource(R.string.import_preview_hint),
+            confirmLabel = stringResource(R.string.import_merge_action),
+            onConfirm = { applyImport(false) },
+            onDismiss = { pendingImport = null },
+            dismissLabel = stringResource(R.string.cancel_label),
+            icon = AppIcons.Upload,
+            extraContent = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    summaryLines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = AppTheme.type.bodyMedium,
+                            color = tokens.onSurface.toColor()
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                AppButton(
+                    label = stringResource(R.string.import_replace_action),
+                    onClick = { applyImport(true) },
+                    style = AppButtonStyle.DANGER,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
     }
 
     if (showPinDialog) {
@@ -1063,7 +1314,7 @@ private fun SettingsHubScaffold(
             style = AppTheme.type.displaySmall,
             color = tokens.onBackground.toColor()
         )
-        Spacer(Modifier.height(Spacing.xs))
+        Spacer(Modifier.height(Spacing.xxs))
         Text(
             text = stringResource(R.string.settings_summary_body),
             style = AppTheme.type.bodySmall,
@@ -1190,7 +1441,7 @@ private fun ThemeChoiceCard(
             Spacer(Modifier.height(Spacing.xs))
             Text(
                 text = stringResource(theme.blurbRes),
-                style = AppTheme.type.caption,
+                style = AppTheme.type.bodySmall,
                 color = tokens.muted.toColor()
             )
         }
@@ -1339,7 +1590,7 @@ private fun SurfaceEffectChoiceCard(
         Spacer(Modifier.height(Spacing.xs))
         Text(
             text = stringResource(effect.blurbRes),
-            style = AppTheme.type.caption,
+            style = AppTheme.type.bodySmall,
             color = tokens.muted.toColor()
         )
     }

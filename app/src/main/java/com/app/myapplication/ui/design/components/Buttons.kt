@@ -147,7 +147,7 @@ fun AppButton(
             )
             Spacer(Modifier.width(8.dp))
         }
-        val labelStyle = AppTheme.type.labelLarge
+        val labelStyle = if (compact) AppTheme.type.labelMedium else AppTheme.type.labelLarge
         Text(
             text = label,
             style = labelStyle,
@@ -156,7 +156,7 @@ fun AppButton(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 9.sp,
+                minFontSize = 12.sp,
                 maxFontSize = labelStyle.fontSize,
                 stepSize = 0.5.sp
             )

@@ -23,14 +23,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -132,6 +137,9 @@ fun HomeScreen(
     val showAgenda = agendaMode && sort == HomeSort.DATE
     val next = items.filter { it.isActive }.minByOrNull { it.nextRenewalEpochDay }
     val trialWarnings = TrialGuard.trialsEndingSoon(items, withinDays = 7)
+    val bulk = rememberBulkSelectionState()
+    val bulkSelectableIds = remember(filteredItems) { filteredItems.map { it.id }.toSet() }
+    LaunchedEffect(items) { bulk.prune(items.map { it.id }.toSet()) }
 
     val context = LocalContext.current
     var notifGranted by remember { mutableStateOf(true) }
@@ -434,8 +442,15 @@ fun HomeScreen(
                         items(group.items, key = { it.id }) { item ->
                             RenewalListCard(
                                 item = item,
-                                onClick = { onOpen(item.id) },
-                                onMarkPaid = { vm.markPaid(item) }
+                                onClick = {
+                                    if (bulk.active) bulk.toggle(item.id) else onOpen(item.id)
+                                },
+                                onMarkPaid = if (bulk.active) null else {
+                                    { vm.markPaid(item) }
+                                },
+                                selected = item.id in bulk.selectedIds,
+                                selectionMode = bulk.active,
+                                onLongClick = { bulk.start(item.id) }
                             )
                         }
                     }
@@ -450,8 +465,15 @@ fun HomeScreen(
                     items(filteredItems, key = { it.id }) { item ->
                         RenewalListCard(
                             item = item,
-                            onClick = { onOpen(item.id) },
-                            onMarkPaid = { vm.markPaid(item) }
+                            onClick = {
+                                if (bulk.active) bulk.toggle(item.id) else onOpen(item.id)
+                            },
+                            onMarkPaid = if (bulk.active) null else {
+                                { vm.markPaid(item) }
+                            },
+                            selected = item.id in bulk.selectedIds,
+                            selectionMode = bulk.active,
+                            onLongClick = { bulk.start(item.id) }
                         )
                     }
                 }
@@ -466,6 +488,16 @@ fun HomeScreen(
                 }
             }
         }
+        BulkSelectionBar(
+            vm = vm,
+            items = items,
+            selectableIds = bulkSelectableIds,
+            state = bulk,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs)
+        )
     }
 }
 
@@ -636,7 +668,7 @@ private fun NextRenewalStrip(item: RenewalItem) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = item.name,
-            style = AppTheme.type.labelLarge,
+            style = AppTheme.type.titleSmall,
             color = tokens.onSurface.toColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -644,7 +676,7 @@ private fun NextRenewalStrip(item: RenewalItem) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = " \u00B7 " + relativeLabel(days) + " \u00B7 " + amount,
-            style = AppTheme.type.labelMedium,
+            style = AppTheme.type.bodySmall,
             color = tokens.muted.toColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -665,20 +697,39 @@ private fun SpendGlance(items: List<RenewalItem>, hazeState: HazeState?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryDonutChart(
                 slices = report.slices.map { DonutSlice(it.category.name, it.yearlyMinor, tokens.categoryColor(it.category.name).toColor()) },
-                modifier = Modifier.size(88.dp),
-                strokeWidth = 12.dp,
+                modifier = Modifier.size(100.dp),
+                strokeWidth = 11.dp,
                 contentDescription = stringResource(R.string.stats_yearly_by_category)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The center slot is bounded to the ring's inner chord and the total auto-sizes
+                // so long amounts (e.g. "£1,907.76") never spill over the coloured arc.
+                Column(
+                    modifier = Modifier.width(62.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
                         text = MoneyUtils.format(report.yearlyTotalMinor, report.currencyCode),
-                        style = AppTheme.type.labelMedium,
-                        color = tokens.onSurface.toColor()
+                        style = AppTheme.type.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = tokens.onSurface.toColor(),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 7.5.sp,
+                            maxFontSize = 12.sp,
+                            stepSize = 0.5.sp
+                        )
                     )
                     Text(
                         text = itemsLabel(report.activeCount),
                         style = AppTheme.type.labelSmall,
-                        color = tokens.muted.toColor()
+                        color = tokens.muted.toColor(),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 7.5.sp,
+                            maxFontSize = 12.sp,
+                            stepSize = 0.5.sp
+                        )
                     )
                 }
             }

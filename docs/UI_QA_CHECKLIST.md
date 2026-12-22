@@ -214,3 +214,82 @@ Details in `log.md`. Code, unit tests and lint are green; a fresh install was la
 - [x] Manage-subscription action on Detail
 - [x] 77 unit tests green
 - [ ] Deferred items tracked in `log.md` (history/archive, bulk actions, per-item reminder time, widget variants, templates, encrypted backups, CSV import, TalkBack, RTL audit, dynamic color)
+
+## Insights fixes + Excel export (2026-12-21, physical phone)
+
+- [x] Donut legend: full category labels ("Subscriptions", "Insurance") with right-aligned amounts at 360dp; donut stacked above full-width legend
+- [x] Forecast hero: decorative handle line above the amount due removed
+- [x] Insights subtitle matches the selected forecast window (30/90/180/365)
+- [x] Monthly budget forecast: month bars in the next 90 days with first month selected; tap selects another month and updates the header + charge list
+- [x] Budget forecast rows open the item detail; empty month shows a message; "Set budget" action shown when no budget is set
+- [x] Monthly bar chart labels stay visible with tall bars (verified on device)
+- [x] "Export to Excel" in Insights opens the system save dialog and writes `renewals-report-<year>.xlsx`
+- [x] Exported workbook opens in openpyxl: 4 sheets (Summary, Renewals, Schedule, Price history); last year / this year to date / rest of year predicted / this year total per currency; monthly and category breakdowns; past/predicted tags; cancelled/paused handling (unit-tested)
+- [x] Settings -> Backup Excel export button (shares the workbook builder; same SAF flow as CSV)
+- [x] 82 unit tests green (new `ExcelExportTest`); 549 strings + 9 plurals per locale
+- [ ] Open: Settings -> Backup Excel button tap-through on device; multi-currency / multi-month real-data workbook on device (covered by unit tests, phone data is single-currency Dec only); translated sheet headers intentionally stay English like CSV
+
+## Forecast typography + Home cards (2026-12-21 follow-up, physical phone)
+
+- [x] "Next 90 days": title + charge count share one row; one 18sp total; bar labels fixed `labelSmall` (no per-bar size shifts); info-icon hint; uniform month header and charge rows (day/month, name/category, amount + chevron)
+- [x] Home "Spending by category" donut: 100dp ring, center total auto-sized inside a 62dp column - "£1,907.76 / 5 items" stays inside the ring (verified on device)
+- [x] Upcoming card meta no longer clips: "One-time · Free" shows fully; "Monthly · £110.00" wraps to 2 lines instead of cutting off; mirrored in iOS-style row (verified on device)
+- [x] Combined `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` green (82 tests, 0 failures, lint no errors); APK reinstalled over existing app on phone
+- [x] Docs updated (`UI.md`, `log.md`, `plan.md`, `context.md`, this checklist)
+
+## Calendar dots + forecast type uniformity (2026-12-21 follow-up 2, physical phone)
+
+- [x] Calendar: status dots sit below the day digits with clear space and identical position on 21 (selected, white dot), 22/23 (red), 27 (blue) - no overlap, no date shift across dotted/undotted days
+- [x] Forecast block: month header + amount, item name, day number and row amount all `titleSmall`; month abbreviation, category, hint, charge count all `bodySmall` muted; day/name stacks share the same two-line structure so baselines align
+- [x] Combined `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` green (82 tests, 0 failures, lint no errors); APK reinstalled over existing app on phone
+- [x] Docs updated (`UI.md`, `log.md`, `plan.md`, `context.md`, this checklist)
+
+## v2.4 feature batches (2026-12-22, physical phone)
+
+- [x] Home: long-press a card enters multi-select; floating bar shows the count, Select all (-> 6 selected), Clear
+- [x] Bulk bar closes when the selection becomes empty (Clear used to leave a disabled "0 selected" bar)
+- [x] Bulk Pause -> snackbar "Paused <name>" with Undo -> Undo restores the item (paused state reverted)
+- [x] Single Mark paid -> Detail payment history card shows the amount + due date + paid timestamp; Insights payment history shows the same payment
+- [x] Undo of Mark paid removes the payment row (Insights history drops back to the earlier count)
+- [x] Add/Edit: reminder time picker (hour / minutes / AM-PM, Confirm) updates the preview
+- [x] Add/Edit: multi lead-day chips -> preview "4:05 am · On the day · 2 days · 7 days"; saved item Detail shows "4:05 am · On the day, 2 days, 7 days"
+- [x] Add/Edit: Save as template dialog -> template appears in quick add -> applying it fills the form -> delete from Settings -> Backup
+- [x] Settings -> Backup: scheduled backup switch reveals interval chips; "Back up now" writes a file and updates "Last backup"
+- [x] Local backup file is encrypted (`RNWB1` magic) in `files/backups` (verified with `run-as`)
+- [x] Restore latest local backup -> import preview (new/already-in-list, payments, templates) -> Merge -> "Import complete"
+- [ ] Bulk Mark paid / Cancel / Delete on Home and Calendar + undo for each
+- [ ] Bulk selection bar at font scale 1.3x (no clipped labels/buttons at 360dp)
+- [ ] Import preview "Replace all" (danger path) on a disposable backup, then restore the merged backup
+- [ ] Restore latest local backup actually round-trips (delete an item, restore, item returns)
+- [ ] Scheduled backup worker fires at the chosen interval (enqueued now; interval is days long)
+- [ ] es / hi / pt-BR smoke of the new strings
+- [ ] Widget / notification spot check with several lead-day slots (grouped summary)
+
+## Typography normalization (2026-12-22)
+
+- [x] One semantic role per element class: `titleSmall` for row/card titles and form group headers (was a mix of titleMedium/titleSmall/overline), `bodySmall` for all meta/helper text (was a mix with labelMedium/caption), `money` for standalone row amounts (was 12 different roles)
+- [x] Form group headers no longer smaller than field labels (were `Overline` 11sp under 13sp field labels)
+- [x] `AppButton` labels no longer shrink to 9sp: compact buttons use `labelMedium`, the autosize floor is 12sp
+- [x] Top-bar titles autosize floor raised from 9sp to 13sp; category spend rows no longer auto-size their names (fixed `bodyMedium` + ellipsis)
+- [x] Forecast hero "£X due" renders the amount at hero size and the word at body size (localized template preserved)
+- [x] Insights pushed from Calendar no longer shows a duplicated "Insights" title (top bar + big title)
+- [x] Screen title -> subtitle gap unified at 4dp on Home/Calendar/Insights/Settings
+- [x] Row icon -> text gap 12dp; row title -> meta 4dp
+- [x] `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` green (92 tests, 0 failures, lint 0 errors)
+- [ ] On-device visual pass at 360dp / 1.1x and 1.3x fonts (needs the phone reconnected)
+- [ ] es/hi/pt-BR smoke of the changed screens
+- [ ] Restore the phone font scale to 1.1x (raised to 1.3x for the bulk-bar check)
+
+## Release size (2026-12-22)
+
+- [x] R8 code shrinking + resource shrinking enabled for release (`optimization.enable = true`, `isShrinkResources = true`, explicit `proguard-rules.pro`)
+- [x] Unused dependencies removed (Lottie Compose, androidx.window)
+- [x] ML Kit OCR switched from the bundled `com.google.mlkit:text-recognition` (4 ABIs / ~39 MB native libs + 1.4 MB model asset) to `com.google.android.gms:play-services-mlkit-text-recognition` (same on-device model, delivered/cached by Play services)
+- [x] R8 keep rules for enums persisted by name (Room converters, backup JSON, drafts), WorkManager workers and Kotlin serialization
+- [x] Release build falls back to the debug signing key when `key.properties` is absent, so the minified APK updates over the existing debug install
+- [x] Locale-filter library translations to the four shipped locales (en/es/hi/pt-rBR)
+- [x] Release APK measured: 6,258,248 bytes (5.97 MiB) vs 66,375,809-byte debug build (-90.6%); critical classes verified present in the shrunk dex (ML Kit client/registrar, Room `AppDatabase_Impl`, workers, widget receiver, enums)
+- [x] `:app:assembleRelease` green (includes `lintVitalRelease`); `:app:testDebugUnitTest` green after the dependency swap (92 tests, 0 failures, 0 errors)
+- [ ] Install the release APK over the existing debug install and confirm data survives
+- [ ] Smoke-test the release build: launch, Home / Insights / Calendar / Settings, add item, scan receipt (Play services OCR model), Back up now, Restore latest preview, widget
+- [ ] Confirm installed size in Settings > Apps

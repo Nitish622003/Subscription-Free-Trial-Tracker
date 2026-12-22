@@ -1,6 +1,7 @@
 package com.app.myapplication.notifications
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,7 +18,6 @@ import androidx.work.WorkerParameters
 import com.app.myapplication.MainActivity
 import com.app.myapplication.R
 import com.app.myapplication.data.AppDatabase
-import com.app.myapplication.data.Backup
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.domain.DateUtils
@@ -41,6 +41,9 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         if (!ReminderScheduler.isSchedulable(item)) return Result.success()
         val payloadDate = inputData.getLong(ReminderScheduler.KEY_DATE_EPOCH, item.nextRenewalEpochDay)
         if (payloadDate != item.nextRenewalEpochDay) return Result.success()
+        val leadDays = inputData.getInt(ReminderScheduler.KEY_LEAD_DAYS, item.reminderLeadDays)
+        // A lead day removed from the item must not notify even if old work slipped through.
+        if (leadDays != ReminderScheduler.SNOOZE_SLOT && leadDays !in item.reminderLeads) return Result.success()
         if (Validation.validateName(item.name) != null) return Result.success()
         if (Validation.validateCurrencyCode(item.currencyCode) != null) return Result.success()
 
@@ -108,6 +111,8 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setColor(primaryArgb)
             .setColorized(false)
+            .setGroup(GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .setContentIntent(openPi)
             .addAction(0, ctx.getString(R.string.notif_mark_paid), markPi)
@@ -116,7 +121,10 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return Result.success()
-        runCatching { NotificationManagerCompat.from(ctx).notify(tag(id), id.toInt(), notif) }
+        val slotKey = if (leadDays == ReminderScheduler.SNOOZE_SLOT) "snooze" else leadDays.toString()
+        val notifId = requestCode(id, 100 + (if (leadDays == ReminderScheduler.SNOOZE_SLOT) 99 else leadDays.coerceIn(0, 60)))
+        runCatching { NotificationManagerCompat.from(ctx).notify(slotTag(id, slotKey), notifId, notif) }
+        postGroupSummary(ctx, primaryArgb)
         return Result.success()
     }
 
@@ -134,9 +142,14 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
     companion object {
         const val CHANNEL_ID = "renewal_reminders"
         const val TAG_PREFIX = "renewal_reminder_"
+        const val GROUP_KEY = "renewal_reminders_group"
+        private const val SUMMARY_TAG = "renewal_reminders_summary"
+        private const val SUMMARY_ID = 999_001
 
-        /** Unique per item: work and notifications both key off this tag (no Long->Int id truncation). */
+        /** Prefix shared by every notification belonging to one item (used for bulk cancel). */
         fun tag(itemId: Long): String = "$TAG_PREFIX$itemId"
+
+        fun slotTag(itemId: Long, slotKey: String): String = "${tag(itemId)}_$slotKey"
 
         /** Deterministic, well-mixed 32-bit PendingIntent request code (paired with unique data URIs). */
         fun requestCode(itemId: Long, action: Int): Int {
@@ -146,8 +159,76 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
             return (z xor (z ushr 31)).toInt()
         }
 
+        private fun activeGroupNotifications(context: Context): List<android.service.notification.StatusBarNotification> =
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    NotificationManagerCompat.from(context).activeNotifications
+                        .filter { it.notification.group == GROUP_KEY && it.tag != SUMMARY_TAG }
+                } else emptyList()
+            }.getOrDefault(emptyList())
+
         fun cancelNotification(context: Context, itemId: Long) {
-            runCatching { NotificationManagerCompat.from(context).cancel(tag(itemId), itemId.toInt()) }
+            val prefix = tag(itemId) + "_"
+            val nm = NotificationManagerCompat.from(context)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    nm.activeNotifications
+                        .filter { it.tag == tag(itemId) || (it.tag?.startsWith(prefix) == true) }
+                        .forEach { nm.cancel(it.tag, it.id) }
+                } else {
+                    nm.cancel(tag(itemId), itemId.toInt())
+                }
+            }
+            refreshGroupSummary(context)
+        }
+
+        /** Rebuilds (or clears) the grouped summary notification from currently active alerts. */
+        fun refreshGroupSummary(context: Context) {
+            val remaining = activeGroupNotifications(context)
+            if (remaining.size <= 1) {
+                runCatching { NotificationManagerCompat.from(context).cancel(SUMMARY_TAG, SUMMARY_ID) }
+                return
+            }
+            val accent = runCatching { ThemeRegistry.primaryArgb("sage", "default", false) }.getOrDefault(0xFF2FBF9B.toInt())
+            postGroupSummary(context, accent)
+        }
+
+        fun postGroupSummary(context: Context, primaryArgb: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            val active = activeGroupNotifications(context)
+            if (active.size <= 1) {
+                runCatching { NotificationManagerCompat.from(context).cancel(SUMMARY_TAG, SUMMARY_ID) }
+                return
+            }
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openPi = PendingIntent.getActivity(
+                context, requestCode(0L, 7), openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val style = NotificationCompat.InboxStyle()
+            active.take(5).forEach { sbn ->
+                sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.let { style.addLine(it) }
+            }
+            if (active.size > 5) style.setSummaryText("+${active.size - 5}")
+            val summary = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_reminder)
+                .setContentTitle(context.getString(R.string.notif_group_summary_title, active.size))
+                .setContentText(context.getString(R.string.notif_group_summary_text))
+                .setStyle(style)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setColor(primaryArgb)
+                .setGroup(GROUP_KEY)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setGroupSummary(true)
+                .setAutoCancel(true)
+                .setContentIntent(openPi)
+                .build()
+            runCatching { NotificationManagerCompat.from(context).notify(SUMMARY_TAG, SUMMARY_ID, summary) }
         }
 
         fun ensureChannel(context: Context) {

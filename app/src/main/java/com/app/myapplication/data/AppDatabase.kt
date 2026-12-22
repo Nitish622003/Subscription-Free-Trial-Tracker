@@ -18,12 +18,18 @@ class Converters {
     @TypeConverter fun categoryToString(v: RenewalCategory): String = v.name
 }
 
-@Database(entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class], version = 4, exportSchema = true)
+@Database(
+    entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class, PaymentRecord::class, CustomTemplate::class],
+    version = 5,
+    exportSchema = true
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun renewalDao(): RenewalDao
     abstract fun priceHistoryDao(): PriceHistoryDao
     abstract fun detectedDraftDao(): DetectedDraftDao
+    abstract fun paymentDao(): PaymentDao
+    abstract fun customTemplateDao(): CustomTemplateDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -76,8 +82,42 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 -> v5: per-item reminder time + extra leads, payment history, custom templates. */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE renewal_items ADD COLUMN reminderTimeMinutes INTEGER NOT NULL DEFAULT 540")
+                db.execSQL("ALTER TABLE renewal_items ADD COLUMN extraReminderLeadDays TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS payment_records (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "itemId INTEGER NOT NULL, " +
+                        "itemClientId TEXT NOT NULL, " +
+                        "itemName TEXT NOT NULL, " +
+                        "amountMinor INTEGER NOT NULL, " +
+                        "currencyCode TEXT NOT NULL, " +
+                        "paidAtEpochMs INTEGER NOT NULL, " +
+                        "dueEpochDay INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_payment_records_itemId ON payment_records(itemId)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS custom_templates (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "category TEXT NOT NULL, " +
+                        "recurrence TEXT NOT NULL, " +
+                        "costMinor INTEGER NOT NULL, " +
+                        "currencyCode TEXT NOT NULL, " +
+                        "reminderLeadDays INTEGER NOT NULL, " +
+                        "customDays INTEGER, " +
+                        "notes TEXT, " +
+                        "reminderTimeMinutes INTEGER NOT NULL, " +
+                        "createdAtEpochMs INTEGER NOT NULL)"
+                )
+            }
+        }
+
         /** Every migration path is explicit. There is intentionally no destructive fallback: an unmigrated schema fails loudly instead of erasing user data. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {

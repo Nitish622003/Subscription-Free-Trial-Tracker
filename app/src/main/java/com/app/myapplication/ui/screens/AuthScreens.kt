@@ -247,7 +247,7 @@ private fun PasswordStrength(label: String, level: Int) {
         Spacer(Modifier.height(Spacing.xs))
         Text(
             text = label,
-            style = AppTheme.type.caption,
+            style = AppTheme.type.bodySmall,
             color = strengthColor
         )
     }
