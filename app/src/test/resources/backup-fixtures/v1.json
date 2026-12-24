@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "name": "V1 Legacy",
+      "category": "SUBSCRIPTION",
+      "costMinor": 999,
+      "currencyCode": "USD",
+      "startEpochDay": 20000,
+      "nextRenewalEpochDay": 20100,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 2,
+      "isActive": true
+    }
+  ]
+}

@@ -14,7 +14,11 @@ data class AuthUser(val uid: String, val email: String?)
 
 sealed class AuthResult {
     data class Success(val user: AuthUser) : AuthResult()
-    data class Failure(val message: String) : AuthResult()
+    /** [code] is an [AuthErrorCodes] key or a `val:` domain validation key, never raw text. */
+    data class Failure(val code: String) : AuthResult() {
+        /** Compatibility alias; carries the typed code, never a raw English message. */
+        val message: String get() = code
+    }
 }
 
 /**
@@ -55,7 +59,7 @@ class FirebaseAuthManager(private val auth: FirebaseAuth = FirebaseAuth.getInsta
     }
 
     suspend fun signInWithGoogleCredential(idToken: String): AuthResult {
-        if (idToken.isBlank()) return AuthResult.Failure("Google sign-in failed. Please try again.")
+        if (idToken.isBlank()) return AuthResult.Failure(AuthErrorCodes.GOOGLE_FAILED)
         return awaitTask { auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)) }
     }
 
@@ -83,7 +87,7 @@ class FirebaseAuthManager(private val auth: FirebaseAuth = FirebaseAuth.getInsta
                 val user = result.user
                 cont.resume(
                     if (user != null) AuthResult.Success(AuthUser(user.uid, user.email))
-                    else AuthResult.Failure("Sign-in failed. Please try again.")
+                    else AuthResult.Failure(AuthErrorCodes.GENERIC)
                 )
             }.addOnFailureListener { e -> cont.resume(AuthResult.Failure(friendlyMessage(e))) }
         }
@@ -91,16 +95,16 @@ class FirebaseAuthManager(private val auth: FirebaseAuth = FirebaseAuth.getInsta
     private fun friendlyMessage(e: Throwable): String {
         if (e is FirebaseAuthException) {
             return when (e.errorCode) {
-                "ERROR_INVALID_EMAIL" -> "Enter a valid email address"
-                "ERROR_USER_NOT_FOUND", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "Email or password is incorrect"
-                "ERROR_EMAIL_ALREADY_IN_USE" -> "An account with this email already exists"
-                "ERROR_WEAK_PASSWORD" -> "Password is too weak"
-                "ERROR_NETWORK_REQUEST_FAILED" -> "No connection. Check your network and try again."
-                "ERROR_TOO_MANY_REQUESTS" -> "Too many attempts. Please wait and try again."
-                else -> e.message ?: "Authentication failed"
+                "ERROR_INVALID_EMAIL" -> com.app.myapplication.domain.Validation.KEY_EMAIL_INVALID
+                "ERROR_USER_NOT_FOUND", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> AuthErrorCodes.CREDENTIALS
+                "ERROR_EMAIL_ALREADY_IN_USE" -> AuthErrorCodes.EXISTS
+                "ERROR_WEAK_PASSWORD" -> AuthErrorCodes.WEAK_PASSWORD
+                "ERROR_NETWORK_REQUEST_FAILED" -> AuthErrorCodes.NETWORK
+                "ERROR_TOO_MANY_REQUESTS" -> AuthErrorCodes.TOO_MANY_ATTEMPTS
+                else -> AuthErrorCodes.GENERIC
             }
         }
-        return e.message ?: "Authentication failed"
+        return AuthErrorCodes.GENERIC
     }
 
 }

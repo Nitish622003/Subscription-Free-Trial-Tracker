@@ -9,23 +9,23 @@
     <string name="widget_add_sub">Agrega una suscripción para empezar</string>
 
     <string name="paywall_title">Renewals Premium</string>
-    <string name="paywall_subtitle">Seguimiento ilimitado. Sin anuncios. Nunca.</string>
-    <string name="paywall_headline">Nunca te quedes sin\nespacio de recordatorios</string>
-    <string name="paywall_body">El plan gratuito incluye %1$d elementos activos. Premium desbloquea el seguimiento ilimitado para que cada suscripción y prueba estén cubiertas.</string>
+    <string name="paywall_headline">Plan gratuito: %1$d elementos activos</string>
+    <string name="paywall_body">El plan gratuito registra hasta %1$d suscripciones y pruebas activas. Premium elimina ese límite. Google Play cobra los planes mensuales cada mes y los anuales una vez al año; ambos se renuevan automáticamente a menos que se cancelen.</string>
     <string name="paywall_benefit_unlimited">Suscripciones y pruebas activas ilimitadas</string>
-    <string name="paywall_benefit_private">Todo permanece en tu dispositivo — sin anuncios, nunca</string>
-    <string name="paywall_benefit_cancel">Cancela cuando quieras en Google Play</string>
+    <string name="paywall_benefit_private">Sin anuncios. Los datos de tus suscripciones permanecen en este dispositivo a menos que inicies sesión para sincronizarlos.</string>
+    <string name="paywall_benefit_cancel">Cancela cuando quieras en Google Play, en Pagos y suscripciones</string>
     <string name="paywall_active_title">Premium está activo</string>
-    <string name="paywall_active_body">Elementos ilimitados desbloqueados en esta cuenta.</string>
-    <string name="paywall_preparing_title">Los planes se están preparando</string>
-    <string name="paywall_preparing_body">Los planes Premium aparecerán aquí cuando estén disponibles en Google Play. Ahora estás en el plan gratuito (%1$d/%2$d elementos activos).</string>
+    <string name="paywall_active_body">Elementos activos ilimitados desbloqueados en esta cuenta.</string>
+    <string name="paywall_preparing_title">Los planes aún no están disponibles</string>
+    <string name="paywall_preparing_body">Google Play aún no ha devuelto planes Premium. Estás en el plan gratuito (%1$d/%2$d elementos activos).</string>
     <string name="paywall_restore">Restaurar compra</string>
     <string name="paywall_subscribe">Suscribirse</string>
     <string name="paywall_done">Listo</string>
     <string name="paywall_monthly">Mensual</string>
     <string name="paywall_yearly">Anual</string>
-    <string name="paywall_terms">Las suscripciones se renuevan automáticamente a menos que las canceles en Google Play. Gestiona o cancela cuando quieras en Play Store &gt; Pagos y suscripciones. Google Play muestra el precio y la moneda al comprar.</string>
-    <string name="paywall_not_ready">Este plan aún no está disponible.</string>
+    <string name="paywall_plan_monthly_note">Se cobra cada mes. Se renueva automáticamente a menos que se cancele.</string>
+    <string name="paywall_plan_yearly_note">Se cobra una vez al año. Se renueva automáticamente a menos que se cancele.</string>
+    <string name="paywall_terms">Los planes mensuales se cobran cada mes y los anuales una vez al año. Las suscripciones se renuevan automáticamente a menos que se cancelen en Google Play. Gestiona o cancela cuando quieras en Play Store &gt; Pagos y suscripciones. Google Play muestra el precio y la moneda al comprar.</string>
 
     <string name="share_report_title">Mi gasto en suscripciones</string>
     <string name="share_action">Compartir</string>
@@ -63,7 +63,6 @@
     <string name="premium_settings_active_body">Elementos ilimitados desbloqueados. ¡Gracias!</string>
     <string name="premium_settings_free">Renewals Premium</string>
     <string name="premium_settings_free_body">Estás en el plan gratuito (%1$d elementos activos).</string>
-    <string name="premium_settings_cta">Ver planes Premium</string>
     <string name="premium_footer_free">Plan gratuito: %1$d elementos activos.</string>
     <string name="premium_footer_active">Premium activo — elementos ilimitados.</string>
 
@@ -132,15 +131,10 @@
     <string name="rec_custom">Cada X días</string>
     <string name="rec_one_time">Una vez</string>
 
-    <string name="rel_overdue_one">1 día de retraso</string>
-    <string name="rel_overdue_many">%1$d días de retraso</string>
     <string name="rel_today">Hoy</string>
     <string name="rel_tomorrow">Mañana</string>
-    <string name="rel_in_days">En %1$d días</string>
 
     <string name="home_subtitle">Pruebas y suscripciones, bajo control</string>
-    <string name="detected_one">1 suscripción detectada — revisar</string>
-    <string name="detected_many">%1$d suscripciones detectadas — revisar</string>
     <string name="search_subscriptions_hint">Buscar suscripciones</string>
     <string name="filter_all">Todas</string>
     <string name="filter_active">Activas</string>
@@ -148,7 +142,6 @@
     <string name="monthly_spend_label">Gasto mensual</string>
     <string name="totals_empty_hint">Agrega una suscripción o prueba para ver el gasto mensual y anual.</string>
     <string name="home_summary_line">%1$s · %2$s/año · %3$s en los próximos 30 días · %4$d activas</string>
-    <string name="other_currency_summary">%1$s/año · %2$s en los próximos 30 días · %3$d activas</string>
     <string name="next_prefix">Siguiente:</string>
     <string name="reminders_off_title">Los recordatorios están desactivados</string>
     <string name="reminders_off_body">Sin notificaciones puedes perder el fin de una prueba. Activa las alertas para adelantarte.</string>
@@ -171,7 +164,6 @@
     <string name="cost_label">Costo</string>
     <string name="next_date_label">Próxima fecha</string>
     <string name="started_label">Inicio</string>
-    <string name="reminder_at_label">%1$d días antes a las 9:00</string>
     <string name="status_label">Estado</string>
     <string name="notes_label">Notas</string>
     <string name="template_label">Plantilla</string>
@@ -183,7 +175,6 @@
     <string name="paused_no_reminders_body">Pausado. Sin recordatorios.</string>
     <string name="mark_paid">Marcar pagado</string>
     <string name="mark_trial_ended">Marcar prueba terminada</string>
-    <string name="mark_ended">Marcar terminada</string>
     <string name="snooze_1d">Posponer 1 día</string>
     <string name="snooze_3d">Posponer 3 días</string>
     <string name="snooze_hint">Posponer mueve el próximo recordatorio (y la fecha registrada) esa cantidad de días.</string>
@@ -197,6 +188,7 @@
     <string name="scan_receipt">Escanear recibo</string>
     <string name="scanning_receipt">Escaneando recibo…</string>
     <string name="search_services_hint">Buscar servicios</string>
+    <string name="choose_service_hint">Elige un servicio</string>
     <string name="custom_entry_action">Entrada manual</string>
     <string name="service_label">Servicio</string>
     <string name="name_label">Nombre</string>
@@ -208,7 +200,6 @@
     <string name="trial_end_date_label">Fecha de fin de prueba</string>
     <string name="next_renewal_date_label">Próxima renovación</string>
     <string name="reminder_section_label">Recordatorio</string>
-    <string name="remind_days_before">%1$d días</string>
     <string name="notes_section_label">Notas</string>
     <string name="notes_hint">Notas (opcional)</string>
     <string name="cost_free_hint">0 para una prueba gratuita.</string>
@@ -216,12 +207,10 @@
     <string name="save_reminder">Guardar recordatorio</string>
     <string name="save_changes">Guardar cambios</string>
     <string name="check_fields_error">Revisa los campos marcados.</string>
-    <string name="invalid_cost_error">Introduce un costo válido, p. ej. 12.99</string>
     <string name="receipt_review_msg">Recibo escaneado: revísalo antes de guardar.</string>
     <string name="receipt_failed_msg">No se pudo leer el recibo. Prueba con una imagen más clara.</string>
     <string name="currency_label">Moneda</string>
-    <string name="pick_date_desc">Elegir fecha</string>
-    <string name="template_meta">%1$s · %2$s</string>
+
 
     <string name="drafts_title">Suscripciones detectadas</string>
     <string name="drafts_empty_title">Aún no se detectó nada</string>
@@ -233,6 +222,7 @@
     <string name="dismiss_action">Descartar</string>
 
     <string name="ob_eyebrow">RENEWALS</string>
+    <string name="ob_step_label">Paso %1$d de %2$d</string>
     <string name="ob1_title">Nunca te cobren de sorpresa</string>
     <string name="ob1_body">Te avisamos antes de que terminen las pruebas gratuitas y se renueven las suscripciones: sin cargos inesperados.</string>
     <string name="ob2_title">Agrega en segundos</string>
@@ -275,8 +265,6 @@
     <string name="default_currency_label">Moneda predeterminada</string>
     <string name="currency_hint">Se usa en elementos nuevos. Los existentes conservan su moneda.</string>
     <string name="default_reminder_label">Recordatorio predeterminado</string>
-    <string name="days_before_label">%1$d días antes</string>
-    <string name="save_default_lead">Guardar antelación</string>
     <string name="notifications_section">Notificaciones</string>
     <string name="reminders_9am_body">Los recordatorios llegarán a las 9:00.</string>
     <string name="banners_only_body">Solo verás avisos dentro de la app. Actívalos para recibir alertas.</string>
@@ -287,8 +275,6 @@
     <string name="detection_off_body">Opcional. Con tu permiso, vemos las notificaciones de facturación y preparamos borradores para confirmar. Nada se guarda sin tu toque.</string>
     <string name="allow_detection">Permitir detección</string>
     <string name="check_again">Comprobar de nuevo</string>
-    <string name="review_one">Revisar 1 suscripción detectada</string>
-    <string name="review_many">Revisar %1$d suscripciones detectadas</string>
     <string name="backup_section">Copia de seguridad</string>
     <string name="backup_hint">Exporta todo a un archivo JSON o importa una copia anterior. Sin cuenta.</string>
     <string name="export_backup">Exportar copia</string>
@@ -302,15 +288,14 @@
     <string name="status_app_lock_on">Bloqueo activado</string>
     <string name="privacy_settings_body">Privacidad: tus suscripciones quedan en este dispositivo. El inicio de sesión es solo para tu cuenta y la detección funciona en el dispositivo. Nada se sube sin sincronización.</string>
 
-    <string name="paywall_best_value">Mejor valor</string>
+    <string name="paywall_best_value">Cobro anual</string>
     <string name="paywall_monthly_equiv">≈ %1$s/mes</string>
-    <string name="paywall_secure_note">Los pagos los procesa Google Play de forma segura. Cancela cuando quieras en Play Store &gt; Pagos y suscripciones.</string>
+    <string name="paywall_secure_note">El pago lo gestiona Google Play. Cancela cuando quieras en Play Store &gt; Pagos y suscripciones.</string>
 
     <string name="stats_by_category">Gasto por categoría</string>
     <string name="stats_no_paid">Aún no hay elementos pagos activos.</string>
     <string name="stats_next30">Próximos 30 días: %1$s</string>
     <string name="stats_yearly_by_category">Gasto anual por categoría</string>
-    <string name="stats_biggest">El mayor: %1$s</string>
     <string name="stats_per_year">%1$s/año</string>
     <string name="stats_per_month">%1$s/mes</string>
 
@@ -318,9 +303,6 @@
     <string name="loading_label">Cargando…</string>
     <string name="continue_label">Continuar</string>
     <string name="add_item_desc">Agregar elemento</string>
-    <string name="reminder_lead_value">%1$d días</string>
-    <string name="remind_me_prefix">Recuérdame</string>
-    <string name="remind_before_suffix">antes</string>
 
     <string name="budget_section">Presupuesto mensual</string>
     <string name="budget_hint">Límite opcional para tu moneda principal. Nunca convertimos monedas.</string>
@@ -337,10 +319,7 @@
     <string name="budget_remaining">Queda %1$s este mes</string>
     <string name="budget_no_budget_hint">Define un presupuesto mensual en Ajustes para verlo aquí.</string>
     <string name="forecast_title">Próximos 90 días</string>
-    <string name="forecast_line">%1$s por pagar · %2$d cargos</string>
-    <string name="forecast_first">Primero: %1$s el %2$s</string>
     <string name="forecast_empty">Nada por pagar en los próximos 90 días.</string>
-    <string name="recap_title">Mi año en Renewals</string>
     <string name="recap_action">Resumen anual</string>
     <string name="recap_chooser_title">Compartir resumen anual</string>
     <string name="recap_subject">Mi año en Renewals</string>
@@ -378,15 +357,10 @@
     <string name="notif_mark_paid">Marcar pagado</string>
     <string name="notif_snooze_1d">Posponer 1 día</string>
 
-    <string name="paywall_save_vs_monthly">Ahorras %1$s frente al pago mensual</string>
-    <string name="paywall_trust_line">Sin anuncios · Cancela cuando quieras · Pago seguro con Google Play</string>
+    <string name="paywall_save_vs_monthly">El cobro anual cuesta %1$s menos que 12 pagos mensuales</string>
+    <string name="paywall_trust_line">Plan gratuito: %1$d elementos activos. Sin anuncios. El pago y la cancelación se gestionan en Google Play.</string>
 
-    <string name="ob_story_title">Acabas de ahorrar %1$s</string>
-    <string name="ob_story_body">Renewals te avisó 2 días antes de que la prueba se renovara. Un toque y listo.</string>
-    <string name="ob_story_chip">La prueba termina en 2 días</string>
-    <string name="settings_summary_title">De un vistazo</string>
     <string name="settings_summary_body">Cuenta, Premium, seguridad, apariencia, predeterminados y copias tienen su propia página. Elige una sección para abrirla.</string>
-    <string name="home_quick_actions">Acciones rápidas</string>
     <string name="detail_actions">Acciones</string>
 
     <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
@@ -411,12 +385,7 @@
     <string name="forecast_next_180">Próximos 180 días</string>
     <string name="forecast_next_365">Próximos 12 meses</string>
     <string name="forecast_due">%1$s por pagar</string>
-    <string name="forecast_charges">%1$d cargos</string>
     <string name="forecast_empty_window">Nada por pagar en este período.</string>
-    <string name="forecast_first_charge">Primero: %1$s · %2$s</string>
-    <string name="forecast_largest">El mayor: %1$s · %2$s</string>
-    <string name="forecast_heaviest_month">Mes más cargado: %1$s · %2$s</string>
-    <string name="forecast_no_charges">Sin cargos pagos previstos.</string>
 
     <string name="calendar_route">Calendario</string>
     <string name="calendar_title">Calendario</string>
@@ -424,7 +393,6 @@
     <string name="calendar_next_month">Mes siguiente</string>
     <string name="calendar_today">Hoy</string>
     <string name="calendar_month_total">%1$s por pagar este mes</string>
-    <string name="calendar_day_total">%1$s · %2$d elementos</string>
     <string name="calendar_empty_day">Nada por pagar este día.</string>
     <string name="calendar_empty_month">Nada por pagar este mes.</string>
     <string name="calendar_no_paid">Sin cargos pagos en este mes.</string>
@@ -478,7 +446,6 @@
     <string name="trial_guard_empty">Ninguna prueba termina en los próximos %1$d días.</string>
     <string name="trial_guard_total">Se cobrarán %1$s si no haces nada</string>
     <string name="price_rises_title">Subidas de precio</string>
-    <string name="price_rises_body">%1$s cuesta ahora %2$s más que cuando lo añadiste.</string>
     <string name="price_rises_empty">Aún no hay cambios de precio registrados.</string>
     <string name="price_rises_total">%1$s más en total</string>
     <string name="price_rises_row">%1$s más · %2$s</string>
@@ -489,8 +456,6 @@
     <string name="ob_notif_title">¿Activar recordatorios?</string>
     <string name="ob_notif_body">Recibe una alerta a las 9:00 antes de que terminen pruebas o se renueven suscripciones. Cámbialo cuando quieras en Ajustes.</string>
     <string name="ob_notif_allowed">Recordatorios activados</string>
-    <string name="theme_preview_light">Claro</string>
-    <string name="theme_preview_dark">Oscuro</string>
     <plurals name="home_trials_ending_count">
         <item quantity="one">%1$d prueba termina en 7 días</item>
         <item quantity="many">%1$d de pruebas terminan en 7 días</item>
@@ -540,7 +505,6 @@
     <string name="msg_duplicated">Duplicado: %1$s</string>
     <string name="msg_import_complete">Importación completada (%1$d elementos)</string>
     <string name="msg_import_complete_skipped">Importación completada (%1$d elementos, %2$d omitidos)</string>
-    <string name="msg_import_failed">Error al importar: %1$s</string>
     <string name="msg_import_failed_generic">Error al importar. El archivo de copia no es válido.</string>
     <string name="auth_err_credentials">Correo o contraseña incorrectos</string>
     <string name="auth_err_exists">Ya existe una cuenta con este correo</string>
@@ -550,13 +514,13 @@
     <string name="auth_err_google_failed">Error al iniciar sesión con Google. Inténtalo de nuevo.</string>
     <string name="auth_err_google_interrupted">Se interrumpió el inicio de sesión con Google. Inténtalo de nuevo.</string>
     <string name="auth_err_generic">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="auth_err_weak_password">La contraseña es demasiado débil</string>
+    <string name="auth_err_network">Sin conexión. Revisa tu red e inténtalo de nuevo.</string>
+    <string name="auth_err_too_many_attempts">Demasiados intentos. Espera un momento e inténtalo de nuevo.</string>
+    <string name="auth_err_biometric">No se pudo completar el desbloqueo biométrico. Inténtalo de nuevo o usa tu PIN.</string>
     <string name="auth_create_account">Crear cuenta</string>
-    <string name="ob_sample_music">Música en streaming</string>
-    <string name="ob_sample_design">Prueba de app de diseño</string>
-    <string name="ob_sample_gym">Membresía de gimnasio</string>
-    <string name="reminder_time_value">9:00</string>
     <string name="reminder_time_label">Hora</string>
-    <string name="billing_event_activated">Premium desbloqueado. ¡Gracias!</string>
+    <string name="billing_event_activated">Premium ya está activo.</string>
     <string name="billing_event_cancelled">Compra cancelada.</string>
     <string name="billing_event_purchase_failed">Error en la compra (código %1$d). Inténtalo de nuevo.</string>
     <string name="billing_event_restore_success">Premium restaurado.</string>
@@ -569,20 +533,15 @@
     <string name="status_export_failed">Error al exportar. Inténtalo de nuevo.</string>
     <string name="status_import_failed">Error al importar. Revisa el archivo e inténtalo de nuevo.</string>
     <string name="status_file_empty">El archivo seleccionado está vacío.</string>
-    <string name="filter_sheet_title">Filtros y orden</string>
     <string name="filter_status_label">Estado</string>
     <string name="filter_categories_label">Categorías</string>
     <string name="filter_sort_label">Ordenar por</string>
-    <string name="filter_reset_action">Restablecer</string>
-    <string name="filter_apply_action">Mostrar resultados</string>
     <string name="filter_clear_action">Borrar filtros</string>
     <string name="currency_picker_title">Elegir moneda</string>
     <string name="accent_label">Color de acento</string>
     <string name="accent_body">Cambia el color destacado en la app, el widget y los recordatorios.</string>
     <string name="price_sparkline_desc">Historial de precios</string>
-    <string name="price_change_none">Aún no hay cambios de precio registrados</string>
     <string name="widget_more_rows">+%1$d más</string>
-    <string name="forecast_section_title">Próximos cargos</string>
     <string name="app_theme_cupertino">Cupertino</string>
     <string name="app_theme_cupertino_hint">Calma familiar del sistema: superficies agrupadas, separadores finos y un azul nítido.</string>
     <string name="surface_effect_label">Efecto de superficie</string>
@@ -690,4 +649,31 @@
     <string name="import_replace_action">Reemplazar todo</string>
     <string name="notif_group_summary_title">%1$d recordatorios de renovación</string>
     <string name="notif_group_summary_text">Toca para revisar tus renovaciones</string>
+    <!-- Shared separators for Home-flow meta lines (translators control punctuation/spacing). -->
+    <string name="meta_pair">%1$s · %2$s</string>
+    <string name="currency_amount_pair">%1$s %2$s</string>
+    <string name="notes_counter">%1$d/%2$d</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="cancel_reason_count">%1$s · %2$d</string>
+    <string name="forecast_range_pair">%1$s – %2$s</string>
+    <string name="compact_currency_pair">%1$s · %2$s</string>
+    <string name="stats_per_year_biggest">%1$s/año · Mayor: %2$s</string>
+    <string name="a11y_forecast_summary">Gráfico de previsión. %1$s por pagar en los próximos %2$d días, %3$s.</string>
+    <string name="a11y_monthly_bars_summary">Gráfico de cargos mensuales. %1$s en los próximos %2$d días.</string>
+    <string name="a11y_chart_selected">Seleccionado: %1$s, %2$s</string>
+    <string name="calendar_month_picker">Elige mes y año</string>
+    <plurals name="calendar_month_count">
+        <item quantity="one">%1$d renovación este mes</item>
+        <item quantity="other">%1$d renovaciones este mes</item>
+    </plurals>
+    <!-- Appearance: dynamic colour and Standard/Glass chrome selector -->
+    <string name="dynamic_color_title">Usar colores del fondo de pantalla</string>
+    <string name="dynamic_color_hint">Material You tiñe los acentos desde tu fondo de pantalla. Desactivado mantiene el acento elegido.</string>
+    <string name="dynamic_color_unavailable">Requiere Android 12 o posterior. Tu acento elegido sigue activo en este dispositivo.</string>
+    <string name="surface_treatment_label">Estilo de la interfaz</string>
+    <string name="surface_treatment_body">Estándar usa barras y tarjetas rellenas. El cristal flota barras translúcidas sobre la aurora.</string>
+    <string name="surface_treatment_standard">Estándar</string>
+    <string name="surface_treatment_glass">Cristal</string>
+    <string name="surface_treatment_standard_hint">Interfaz rellena, contornos nítidos y sin desenfoque tras barras ni tarjetas.</string>
+    <string name="surface_treatment_glass_hint">Barras flotantes translúcidas con desenfoque en vivo; las tarjetas y listas siguen opacas.</string>
 </resources>

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "items": [
+    {
+      "name": "V2 Sync",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1099,
+      "currencyCode": "USD",
+      "startEpochDay": 20010,
+      "nextRenewalEpochDay": 20110,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 2,
+      "isActive": true,
+      "clientId": "v2-client",
+      "updatedAtEpochMs": 1700000000000,
+      "exportedAtEpochMs": 1700000000500
+    }
+  ]
+}

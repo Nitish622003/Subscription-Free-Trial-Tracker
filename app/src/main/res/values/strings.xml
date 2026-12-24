@@ -9,23 +9,23 @@
     <string name="widget_add_sub">Add a subscription to get started</string>
 
     <string name="paywall_title">Renewals Premium</string>
-    <string name="paywall_subtitle">Unlimited tracking. No ads. Ever.</string>
-    <string name="paywall_headline">Never run out of\nreminder space</string>
-    <string name="paywall_body">Free tracks %1$d active items. Premium unlocks unlimited tracking, so every subscription and trial is covered.</string>
-    <string name="paywall_benefit_unlimited">Unlimited active subscriptions &amp; trials</string>
-    <string name="paywall_benefit_private">Everything stays on your device — no ads, ever</string>
-    <string name="paywall_benefit_cancel">Cancel anytime in Google Play subscriptions</string>
+    <string name="paywall_headline">Free plan: %1$d active items</string>
+    <string name="paywall_body">The free plan tracks up to %1$d active subscriptions and trials. Premium removes that limit. Monthly plans are billed monthly and yearly plans once a year by Google Play; both renew automatically unless cancelled.</string>
+    <string name="paywall_benefit_unlimited">Unlimited active subscriptions and trials</string>
+    <string name="paywall_benefit_private">No ads. Subscription data stays on this device unless you sign in to sync.</string>
+    <string name="paywall_benefit_cancel">Cancel anytime in Google Play under Payments &amp; subscriptions</string>
     <string name="paywall_active_title">Premium is active</string>
-    <string name="paywall_active_body">Unlimited items unlocked for this account.</string>
-    <string name="paywall_preparing_title">Plans are being prepared</string>
-    <string name="paywall_preparing_body">Premium plans will appear here once they are live in Google Play. You are currently on the free plan (%1$d/%2$d active items).</string>
+    <string name="paywall_active_body">Unlimited active items are unlocked for this account.</string>
+    <string name="paywall_preparing_title">Plans are not available yet</string>
+    <string name="paywall_preparing_body">Google Play has not returned Premium plans yet. You are on the free plan (%1$d/%2$d active items).</string>
     <string name="paywall_restore">Restore purchase</string>
     <string name="paywall_subscribe">Subscribe</string>
     <string name="paywall_done">Done</string>
     <string name="paywall_monthly">Monthly</string>
     <string name="paywall_yearly">Yearly</string>
-    <string name="paywall_terms">Subscriptions auto-renew unless cancelled in Google Play. Manage or cancel anytime in Play Store &gt; Payments &amp; subscriptions. Price and currency shown by Google Play at purchase.</string>
-    <string name="paywall_not_ready">This plan is not available yet.</string>
+    <string name="paywall_plan_monthly_note">Billed monthly. Renews automatically unless cancelled.</string>
+    <string name="paywall_plan_yearly_note">Billed once a year. Renews automatically unless cancelled.</string>
+    <string name="paywall_terms">Monthly plans are billed monthly and yearly plans once a year. Subscriptions renew automatically unless cancelled in Google Play. Manage or cancel anytime in Play Store &gt; Payments &amp; subscriptions. Google Play shows the price and currency at purchase.</string>
 
     <string name="share_report_title">My subscription spend</string>
     <string name="share_action">Share</string>
@@ -63,7 +63,6 @@
     <string name="premium_settings_active_body">Unlimited items unlocked. Thank you!</string>
     <string name="premium_settings_free">Renewals Premium</string>
     <string name="premium_settings_free_body">You are on the free plan (%1$d active items).</string>
-    <string name="premium_settings_cta">See Premium plans</string>
     <string name="premium_footer_free">Free plan: %1$d active items.</string>
     <string name="premium_footer_active">Premium active — unlimited items.</string>
 
@@ -134,15 +133,10 @@
     <string name="rec_custom">Every X days</string>
     <string name="rec_one_time">One-time</string>
 
-    <string name="rel_overdue_one">1 day overdue</string>
-    <string name="rel_overdue_many">%1$d days overdue</string>
     <string name="rel_today">Today</string>
     <string name="rel_tomorrow">Tomorrow</string>
-    <string name="rel_in_days">In %1$d days</string>
 
     <string name="home_subtitle">Trials &amp; subscriptions, under control</string>
-    <string name="detected_one">1 detected subscription — review</string>
-    <string name="detected_many">%1$d detected subscriptions — review</string>
     <string name="search_subscriptions_hint">Search subscriptions</string>
     <string name="filter_all">All</string>
     <string name="filter_active">Active</string>
@@ -150,7 +144,6 @@
     <string name="monthly_spend_label">Monthly spend</string>
     <string name="totals_empty_hint">Add a subscription or trial to see monthly and yearly totals.</string>
     <string name="home_summary_line">%1$s · %2$s/year · %3$s due in next 30 days · %4$d active</string>
-    <string name="other_currency_summary">%1$s/year · %2$s due in next 30 days · %3$d active</string>
     <string name="next_prefix">Next:</string>
     <string name="reminders_off_title">Reminders are off</string>
     <string name="reminders_off_body">Without notifications you may miss a trial ending. Enable alerts to stay ahead.</string>
@@ -173,7 +166,6 @@
     <string name="cost_label">Cost</string>
     <string name="next_date_label">Next date</string>
     <string name="started_label">Started</string>
-    <string name="reminder_at_label">%1$d days before at 9:00 AM</string>
     <string name="status_label">Status</string>
     <string name="notes_label">Notes</string>
     <string name="template_label">Template</string>
@@ -185,7 +177,6 @@
     <string name="paused_no_reminders_body">Paused. No reminders.</string>
     <string name="mark_paid">Mark paid</string>
     <string name="mark_trial_ended">Mark trial ended</string>
-    <string name="mark_ended">Mark ended</string>
     <string name="snooze_1d">Snooze 1 day</string>
     <string name="snooze_3d">Snooze 3 days</string>
     <string name="snooze_hint">Snoozing moves the next reminder (and recorded date) by that many days.</string>
@@ -199,6 +190,7 @@
     <string name="scan_receipt">Scan receipt</string>
     <string name="scanning_receipt">Scanning receipt…</string>
     <string name="search_services_hint">Search services</string>
+    <string name="choose_service_hint">Choose a service</string>
     <string name="custom_entry_action">Custom entry</string>
     <string name="service_label">Service</string>
     <string name="name_label">Name</string>
@@ -210,7 +202,6 @@
     <string name="trial_end_date_label">Trial end date</string>
     <string name="next_renewal_date_label">Next renewal date</string>
     <string name="reminder_section_label">Reminder</string>
-    <string name="remind_days_before">%1$d days</string>
     <string name="notes_section_label">Notes</string>
     <string name="notes_hint">Notes (optional)</string>
     <string name="cost_free_hint">0 for a free trial.</string>
@@ -218,12 +209,10 @@
     <string name="save_reminder">Save reminder</string>
     <string name="save_changes">Save changes</string>
     <string name="check_fields_error">Check the highlighted fields.</string>
-    <string name="invalid_cost_error">Enter a valid cost, e.g. 12.99</string>
     <string name="receipt_review_msg">Receipt scanned — please review before saving.</string>
     <string name="receipt_failed_msg">Couldn\'t read that receipt. Try a clearer image.</string>
     <string name="currency_label">Currency</string>
-    <string name="pick_date_desc">Pick date</string>
-    <string name="template_meta">%1$s · %2$s</string>
+
 
     <string name="drafts_title">Detected subscriptions</string>
     <string name="drafts_empty_title">Nothing detected yet</string>
@@ -235,6 +224,7 @@
     <string name="dismiss_action">Dismiss</string>
 
     <string name="ob_eyebrow">RENEWAL TRACKER</string>
+    <string name="ob_step_label">Step %1$d of %2$d</string>
     <string name="ob1_title">Never get charged again</string>
     <string name="ob1_body">We warn you before free trials end and subscriptions renew — so there are no surprise charges.</string>
     <string name="ob2_title">Add in seconds</string>
@@ -277,8 +267,6 @@
     <string name="default_currency_label">Default currency</string>
     <string name="currency_hint">Used for new items. Existing items keep their own currency.</string>
     <string name="default_reminder_label">Default reminder</string>
-    <string name="days_before_label">%1$d days before</string>
-    <string name="save_default_lead">Save default lead</string>
     <string name="notifications_section">Notifications</string>
     <string name="reminders_9am_body">Reminders will arrive at 9:00 AM.</string>
     <string name="banners_only_body">You will only see in-app banners. Enable to get alerts.</string>
@@ -289,8 +277,6 @@
     <string name="detection_off_body">Optional. With your permission, we watch billing notifications on this device and draft subscriptions for you to confirm. Nothing is saved without your tap.</string>
     <string name="allow_detection">Allow detection</string>
     <string name="check_again">Check again</string>
-    <string name="review_one">Review 1 detected subscription</string>
-    <string name="review_many">Review %1$d detected subscriptions</string>
     <string name="backup_section">Backup</string>
     <string name="backup_hint">Export all items to a JSON file, or import a previous backup. No account needed.</string>
     <string name="export_backup">Export backup</string>
@@ -304,15 +290,14 @@
     <string name="status_app_lock_on">App lock on</string>
     <string name="privacy_settings_body">Privacy: your subscriptions stay on this device. Sign-in is only for your account, and billing detection runs entirely on-device. Nothing is uploaded without sync.</string>
 
-    <string name="paywall_best_value">Best value</string>
+    <string name="paywall_best_value">Billed yearly</string>
     <string name="paywall_monthly_equiv">≈ %1$s/month</string>
-    <string name="paywall_secure_note">Payments are processed securely by Google Play. You can cancel anytime in Play Store &gt; Payments &amp; subscriptions.</string>
+    <string name="paywall_secure_note">Payment is handled by Google Play. Cancel anytime in Play Store &gt; Payments &amp; subscriptions.</string>
 
     <string name="stats_by_category">Spending by category</string>
     <string name="stats_no_paid">No paid active items yet.</string>
     <string name="stats_next30">Next 30 days: %1$s</string>
     <string name="stats_yearly_by_category">Yearly spend by category</string>
-    <string name="stats_biggest">Biggest: %1$s</string>
     <string name="stats_per_year">%1$s/year</string>
     <string name="stats_per_month">%1$s/month</string>
 
@@ -320,9 +305,6 @@
     <string name="loading_label">Loading…</string>
     <string name="continue_label">Continue</string>
     <string name="add_item_desc">Add item</string>
-    <string name="reminder_lead_value">%1$d days</string>
-    <string name="remind_me_prefix">Remind me</string>
-    <string name="remind_before_suffix">before</string>
 
     <string name="budget_section">Monthly budget</string>
     <string name="budget_hint">Optional guardrail for your main currency. We never convert currencies.</string>
@@ -339,10 +321,7 @@
     <string name="budget_remaining">%1$s left this month</string>
     <string name="budget_no_budget_hint">Set a monthly budget in Settings to see your guardrail here.</string>
     <string name="forecast_title">Next 90 days</string>
-    <string name="forecast_line">%1$s due · %2$d charges</string>
-    <string name="forecast_first">First: %1$s on %2$s</string>
     <string name="forecast_empty">Nothing due in the next 90 days.</string>
-    <string name="recap_title">My Renewals year</string>
     <string name="recap_action">Year recap</string>
     <string name="recap_chooser_title">Share year recap</string>
     <string name="recap_subject">My Renewals year</string>
@@ -380,15 +359,10 @@
     <string name="notif_mark_paid">Mark paid</string>
     <string name="notif_snooze_1d">Snooze 1 day</string>
 
-    <string name="paywall_save_vs_monthly">You save %1$s vs paying monthly</string>
-    <string name="paywall_trust_line">No ads · Cancel anytime · Secure Google Play payment</string>
+    <string name="paywall_save_vs_monthly">Yearly billing costs %1$s less than 12 monthly payments</string>
+    <string name="paywall_trust_line">Free plan: %1$d active items. No ads. Payment and cancellation are handled by Google Play.</string>
 
-    <string name="ob_story_title">You just saved %1$s</string>
-    <string name="ob_story_body">Renewals warned you 2 days before the trial renewed. One tap, problem solved.</string>
-    <string name="ob_story_chip">Trial ending in 2 days</string>
-    <string name="settings_summary_title">At a glance</string>
     <string name="settings_summary_body">Account, premium, security, appearance, defaults and backups each have their own page. Pick a section to open it.</string>
-    <string name="home_quick_actions">Quick actions</string>
     <string name="detail_actions">Actions</string>
 
     <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
@@ -413,12 +387,7 @@
     <string name="forecast_next_180">Next 180 days</string>
     <string name="forecast_next_365">Next 12 months</string>
     <string name="forecast_due">%1$s due</string>
-    <string name="forecast_charges">%1$d charges</string>
     <string name="forecast_empty_window">Nothing due in this window.</string>
-    <string name="forecast_first_charge">First: %1$s · %2$s</string>
-    <string name="forecast_largest">Largest: %1$s · %2$s</string>
-    <string name="forecast_heaviest_month">Heaviest month: %1$s · %2$s</string>
-    <string name="forecast_no_charges">No paid charges forecast.</string>
 
     <string name="calendar_route">Calendar</string>
     <string name="calendar_title">Calendar</string>
@@ -426,7 +395,6 @@
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_month_total">%1$s due this month</string>
-    <string name="calendar_day_total">%1$s · %2$d items</string>
     <string name="calendar_empty_day">Nothing due on this day.</string>
     <string name="calendar_empty_month">Nothing due this month.</string>
     <string name="calendar_no_paid">No paid charges in this month.</string>
@@ -474,7 +442,6 @@
     <string name="trial_guard_empty">No trials ending in the next %1$d days.</string>
     <string name="trial_guard_total">%1$s will be charged if you do nothing</string>
     <string name="price_rises_title">Price rises</string>
-    <string name="price_rises_body">%1$s now costs %2$s more than when you added it.</string>
     <string name="price_rises_empty">No price changes recorded yet.</string>
     <string name="price_rises_total">Up %1$s in total</string>
     <string name="price_rises_row">%1$s more · %2$s</string>
@@ -485,8 +452,6 @@
     <string name="ob_notif_title">Turn on reminders?</string>
     <string name="ob_notif_body">Get a 9:00 AM alert before free trials convert or subscriptions renew. Change anytime in Settings.</string>
     <string name="ob_notif_allowed">Reminders enabled</string>
-    <string name="theme_preview_light">Light</string>
-    <string name="theme_preview_dark">Dark</string>
     <plurals name="home_trials_ending_count">
         <item quantity="one">%1$d free trial ending in 7 days</item>
         <item quantity="other">%1$d free trials ending in 7 days</item>
@@ -534,7 +499,6 @@
     <string name="msg_duplicated">Duplicated %1$s</string>
     <string name="msg_import_complete">Import complete (%1$d items)</string>
     <string name="msg_import_complete_skipped">Import complete (%1$d items, %2$d skipped)</string>
-    <string name="msg_import_failed">Import failed: %1$s</string>
     <string name="msg_import_failed_generic">Import failed. The backup file is not valid.</string>
     <string name="auth_err_credentials">Email or password is incorrect</string>
     <string name="auth_err_exists">An account with this email already exists</string>
@@ -544,13 +508,13 @@
     <string name="auth_err_google_failed">Google sign-in failed. Please try again.</string>
     <string name="auth_err_google_interrupted">Google sign-in was interrupted. Please try again.</string>
     <string name="auth_err_generic">Something went wrong. Please try again.</string>
+    <string name="auth_err_weak_password">Password is too weak</string>
+    <string name="auth_err_network">No connection. Check your network and try again.</string>
+    <string name="auth_err_too_many_attempts">Too many attempts. Please wait and try again.</string>
+    <string name="auth_err_biometric">Biometric unlock could not be completed. Try again or use your PIN.</string>
     <string name="auth_create_account">Create account</string>
-    <string name="ob_sample_music">Music streaming</string>
-    <string name="ob_sample_design">Design app trial</string>
-    <string name="ob_sample_gym">Gym membership</string>
-    <string name="reminder_time_value">9:00 AM</string>
     <string name="reminder_time_label">Time</string>
-    <string name="billing_event_activated">Premium unlocked. Thank you!</string>
+    <string name="billing_event_activated">Premium is now active.</string>
     <string name="billing_event_cancelled">Purchase cancelled.</string>
     <string name="billing_event_purchase_failed">Purchase failed (code %1$d). Please try again.</string>
     <string name="billing_event_restore_success">Premium restored.</string>
@@ -563,20 +527,15 @@
     <string name="status_export_failed">Export failed. Please try again.</string>
     <string name="status_import_failed">Import failed. Check the file and try again.</string>
     <string name="status_file_empty">The selected file is empty.</string>
-    <string name="filter_sheet_title">Filters &amp; sorting</string>
     <string name="filter_status_label">Status</string>
     <string name="filter_categories_label">Categories</string>
     <string name="filter_sort_label">Sort by</string>
-    <string name="filter_reset_action">Reset</string>
-    <string name="filter_apply_action">Show results</string>
     <string name="filter_clear_action">Clear filters</string>
     <string name="currency_picker_title">Choose currency</string>
     <string name="accent_label">Accent color</string>
     <string name="accent_body">Swap the highlight across the app, widget and reminders.</string>
     <string name="price_sparkline_desc">Price history over time</string>
-    <string name="price_change_none">No price change recorded yet</string>
     <string name="widget_more_rows">+%1$d more</string>
-    <string name="forecast_section_title">Upcoming forecast</string>
     <string name="app_theme_cupertino">Cupertino</string>
     <string name="app_theme_cupertino_hint">Familiar system calm - grouped surfaces, hairline separators, one clear blue.</string>
     <string name="surface_effect_label">Surface effect</string>
@@ -683,4 +642,31 @@
     <string name="import_replace_action">Replace all</string>
     <string name="notif_group_summary_title">%1$d renewal reminders</string>
     <string name="notif_group_summary_text">Tap to review your renewals</string>
+    <!-- Shared separators for Home-flow meta lines (translators control punctuation/spacing). -->
+    <string name="meta_pair">%1$s · %2$s</string>
+    <string name="currency_amount_pair">%1$s %2$s</string>
+    <string name="notes_counter">%1$d/%2$d</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="cancel_reason_count">%1$s · %2$d</string>
+    <string name="forecast_range_pair">%1$s – %2$s</string>
+    <string name="compact_currency_pair">%1$s · %2$s</string>
+    <string name="stats_per_year_biggest">%1$s/year · Biggest: %2$s</string>
+    <string name="a11y_forecast_summary">Forecast chart. %1$s due in the next %2$d days, %3$s.</string>
+    <string name="a11y_monthly_bars_summary">Monthly charges chart. %1$s over the next %2$d days.</string>
+    <string name="a11y_chart_selected">Selected: %1$s, %2$s</string>
+    <string name="calendar_month_picker">Choose month and year</string>
+    <plurals name="calendar_month_count">
+        <item quantity="one">%1$d renewal this month</item>
+        <item quantity="other">%1$d renewals this month</item>
+    </plurals>
+    <!-- Appearance: dynamic colour and Standard/Glass chrome selector -->
+    <string name="dynamic_color_title">Use wallpaper colors</string>
+    <string name="dynamic_color_hint">Material You tints accents from your wallpaper. Off keeps your chosen accent.</string>
+    <string name="dynamic_color_unavailable">Requires Android 12 or later. Your chosen accent stays active on this device.</string>
+    <string name="surface_treatment_label">Chrome style</string>
+    <string name="surface_treatment_body">Standard uses filled bars and cards. Glass chrome floats translucent bars over the aurora.</string>
+    <string name="surface_treatment_standard">Standard</string>
+    <string name="surface_treatment_glass">Glass chrome</string>
+    <string name="surface_treatment_standard_hint">Filled chrome, crisp outlines, no blur behind bars or cards.</string>
+    <string name="surface_treatment_glass_hint">Translucent floating bars with live blur; cards and lists stay opaque.</string>
 </resources>

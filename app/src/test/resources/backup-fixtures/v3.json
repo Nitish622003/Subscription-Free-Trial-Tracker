@@ -1,0 +1,21 @@
+{
+  "version": 3,
+  "items": [
+    {
+      "name": "V3 Dedupe",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1199,
+      "currencyCode": "USD",
+      "startEpochDay": 20020,
+      "nextRenewalEpochDay": 20120,
+      "recurrence": "YEARLY",
+      "reminderLeadDays": 7,
+      "isActive": true,
+      "notes": "version 3 note",
+      "templateKey": "spotify",
+      "clientId": "v3-client",
+      "updatedAtEpochMs": 1700000001000,
+      "exportedAtEpochMs": 1700000001500
+    }
+  ]
+}

@@ -38,8 +38,8 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.notifications.MarkPaidReceiver
-import com.app.myapplication.ui.design.theme.ThemeRegistry
-import com.app.myapplication.ui.design.theme.toColor
+import com.app.myapplication.ui.theme.RenewalColorResolver
+import com.app.myapplication.ui.theme.toColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -175,16 +175,16 @@ private suspend fun widgetPalette(context: Context): WidgetPalette {
         SettingsRepository.THEME_LIGHT -> false
         else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
-    val tokens = ThemeRegistry.tokens(themeKey, accentKey, dark)
+    val colors = RenewalColorResolver.colors(themeKey, accentKey, dark)
     return WidgetPalette(
-        background = tokens.background.toColor(),
-        surface = tokens.surface.toColor(),
-        ink = tokens.onBackground.toColor(),
-        muted = tokens.muted.toColor(),
-        primary = tokens.primary.toColor(),
-        onPrimary = tokens.onPrimary.toColor(),
-        outline = tokens.outlineSoft.toColor(),
-        urgent = tokens.error.toColor()
+        background = colors.background.toColor(),
+        surface = colors.surface.toColor(),
+        ink = colors.onBackground.toColor(),
+        muted = colors.onSurfaceVariant.toColor(),
+        primary = colors.primary.toColor(),
+        onPrimary = colors.onPrimary.toColor(),
+        outline = colors.outlineVariant.toColor(),
+        urgent = colors.error.toColor()
     )
 }
 
@@ -200,7 +200,11 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
         context.getString(R.string.widget_no_spend)
     }
     val subtitle = if (primary != null) {
-        primary.currencyCode + " \u00B7 " + MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(R.string.widget_year_suffix)
+        context.getString(
+            R.string.meta_pair,
+            primary.currencyCode,
+            MoneyUtils.format(primary.yearlyMinor, primary.currencyCode) + context.getString(R.string.widget_year_suffix)
+        )
     } else {
         context.getString(R.string.widget_add_sub)
     }
@@ -219,7 +223,11 @@ private suspend fun loadWidgetData(context: Context): WidgetData {
             } else {
                 context.getString(R.string.widget_free)
             },
-            whenText = DateUtils.relativeLabel(days) + " \u00B7 " + date.format(fmt),
+            whenText = context.getString(
+                R.string.meta_pair,
+                DateUtils.relativeLabel(days),
+                date.format(fmt)
+            ),
             urgent = days in 0..2,
             markPaidLabel = paidLabel
         )

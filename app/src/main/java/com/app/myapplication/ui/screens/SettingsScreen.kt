@@ -1,16 +1,16 @@
 package com.app.myapplication.ui.screens
 
-import android.text.format.DateFormat as AndroidDateFormat
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
+import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,50 +29,44 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.CURRENCIES
 import com.app.myapplication.data.LocalBackupStore
@@ -85,52 +79,111 @@ import com.app.myapplication.security.BiometricAvailability
 import com.app.myapplication.security.PinHasher
 import com.app.myapplication.security.biometricAvailability
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.design.components.AppButton
-import com.app.myapplication.ui.design.components.AppButtonStyle
-import com.app.myapplication.ui.design.components.AppChip
-import com.app.myapplication.ui.design.components.AppDialog
-import com.app.myapplication.ui.design.components.AppListRow
-import com.app.myapplication.ui.design.components.AppSearchField
-import com.app.myapplication.ui.design.components.AppSegmentedControl
-import com.app.myapplication.ui.design.components.AppTextField
-import com.app.myapplication.ui.design.components.InfoBanner
-import com.app.myapplication.ui.design.components.LeadDaysPicker
-import com.app.myapplication.ui.design.components.SwitchRow
-import com.app.myapplication.ui.design.components.categoryLabel
-import com.app.myapplication.ui.design.components.recurrenceLabel
-import com.app.myapplication.ui.design.effects.GlassCard
-import com.app.myapplication.ui.design.effects.GlassTopBar
-import com.app.myapplication.ui.design.icons.AppIcons
-import com.app.myapplication.ui.design.theme.AccentId
-import com.app.myapplication.ui.design.theme.AppTheme
-import com.app.myapplication.ui.design.theme.AppThemeId
-import com.app.myapplication.ui.design.theme.Layout
-import com.app.myapplication.ui.design.theme.dockClearanceWithInsets
-import com.app.myapplication.ui.design.theme.Spacing
-import com.app.myapplication.ui.design.theme.SurfaceEffectId
-import com.app.myapplication.ui.design.theme.ThemeRegistry
-import com.app.myapplication.ui.design.theme.ThemeTokens
-import com.app.myapplication.ui.design.theme.blendArgb
-import com.app.myapplication.ui.design.theme.toColor
-import dev.chrisbanes.haze.HazeState
+import com.app.myapplication.ui.components.AppButton
+import com.app.myapplication.ui.components.AppButtonStyle
+import com.app.myapplication.ui.components.AppCard
+import com.app.myapplication.ui.components.AppDialog
+import com.app.myapplication.ui.components.AppFilterChip
+import com.app.myapplication.ui.components.AppIcons
+import com.app.myapplication.ui.components.AppSegmentedControl
+import com.app.myapplication.ui.components.AppTextField
+import com.app.myapplication.ui.components.AppTopBar
+import com.app.myapplication.ui.components.IconTile
+import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.ListRow
+import com.app.myapplication.ui.components.SearchField
+import com.app.myapplication.ui.components.SwitchRow
+import com.app.myapplication.ui.components.categoryLabel
+import com.app.myapplication.ui.components.recurrenceLabel
+import com.app.myapplication.ui.theme.AccentKey
+import com.app.myapplication.ui.theme.HapticSemantic
+import com.app.myapplication.ui.theme.Layout
+import com.app.myapplication.ui.theme.RenewalColors
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.SurfaceTreatment
+import com.app.myapplication.ui.theme.ThemeKey
+import com.app.myapplication.ui.theme.resolveRenewalColors
+import com.app.myapplication.ui.theme.surfaceTreatmentFor
+import com.app.myapplication.ui.theme.toColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** Settings hub destinations; each opens a focused, compact sub-page. */
-private enum class SettingsPage(@StringRes val titleRes: Int) {
-    HUB(R.string.settings_title),
-    ACCOUNT(R.string.account_section),
-    PREMIUM(R.string.premium_section),
-    SECURITY(R.string.security_section),
-    APPEARANCE(R.string.appearance_label),
-    DEFAULTS(R.string.defaults_section),
-    NOTIFICATIONS(R.string.notifications_section),
-    BACKUP(R.string.backup_section)
+private const val EFFECT_GLASS_KEY = "glass"
+private const val EFFECT_STANDARD_KEY = "solid"
+private val SETTINGS_EFFECT_KEYS = listOf("glass", "solid", "soft", "tinted", "neumorphic", "outline")
+
+@StringRes
+private fun themeNameRes(key: ThemeKey): Int = when (key) {
+    ThemeKey.SAGE -> R.string.app_theme_sage
+    ThemeKey.OCEAN -> R.string.app_theme_ocean
+    ThemeKey.CLAY -> R.string.app_theme_clay
+    ThemeKey.FOREST -> R.string.app_theme_forest
+    ThemeKey.SAND -> R.string.app_theme_sand
+    ThemeKey.MIDNIGHT -> R.string.app_theme_midnight
+    ThemeKey.ROSE -> R.string.app_theme_rose
+    ThemeKey.MONO -> R.string.app_theme_mono
+    ThemeKey.CUPERTINO -> R.string.app_theme_cupertino
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@StringRes
+private fun themeHintRes(key: ThemeKey): Int = when (key) {
+    ThemeKey.SAGE -> R.string.app_theme_sage_hint
+    ThemeKey.OCEAN -> R.string.app_theme_ocean_hint
+    ThemeKey.CLAY -> R.string.app_theme_clay_hint
+    ThemeKey.FOREST -> R.string.app_theme_forest_hint
+    ThemeKey.SAND -> R.string.app_theme_sand_hint
+    ThemeKey.MIDNIGHT -> R.string.app_theme_midnight_hint
+    ThemeKey.ROSE -> R.string.app_theme_rose_hint
+    ThemeKey.MONO -> R.string.app_theme_mono_hint
+    ThemeKey.CUPERTINO -> R.string.app_theme_cupertino_hint
+}
+
+@StringRes
+private fun accentNameRes(key: AccentKey): Int = when (key) {
+    AccentKey.DEFAULT -> R.string.accent_default
+    AccentKey.MINT -> R.string.accent_mint
+    AccentKey.CYAN -> R.string.accent_cyan
+    AccentKey.COBALT -> R.string.accent_cobalt
+    AccentKey.VIOLET -> R.string.accent_violet
+    AccentKey.MAGENTA -> R.string.accent_magenta
+    AccentKey.ROSE -> R.string.accent_rose
+    AccentKey.CORAL -> R.string.accent_coral
+    AccentKey.AMBER -> R.string.accent_amber
+    AccentKey.LIME -> R.string.accent_lime
+    AccentKey.MONO -> R.string.accent_mono
+}
+
+@StringRes
+private fun effectNameRes(key: String): Int = when (key) {
+    "solid" -> R.string.surface_effect_solid
+    "soft" -> R.string.surface_effect_soft
+    "tinted" -> R.string.surface_effect_tinted
+    "neumorphic" -> R.string.surface_effect_neumorphic
+    "outline" -> R.string.surface_effect_outline
+    else -> R.string.surface_effect_glass
+}
+
+@StringRes
+private fun effectHintRes(key: String): Int = when (key) {
+    "solid" -> R.string.surface_effect_solid_hint
+    "soft" -> R.string.surface_effect_soft_hint
+    "tinted" -> R.string.surface_effect_tinted_hint
+    "neumorphic" -> R.string.surface_effect_neumorphic_hint
+    "outline" -> R.string.surface_effect_outline_hint
+    else -> R.string.surface_effect_glass_hint
+}
+
+private fun normalizedEffectKey(key: String): String =
+    if (key in SETTINGS_EFFECT_KEYS) key else EFFECT_GLASS_KEY
+
+/**
+ * Settings hub. Account, Premium, Security, Appearance, Defaults, Notifications and
+ * Backup are real typed navigation destinations in the shell; each opens its own
+ * full-screen page with a stock Material 3 top app bar and back stack handling.
+ */
 @Composable
 fun SettingsScreen(
     vm: AppViewModel,
@@ -138,70 +191,894 @@ fun SettingsScreen(
     onOpenDrafts: () -> Unit,
     onOpenPaywall: () -> Unit,
     onOpenBilling: () -> Unit,
-    hazeState: HazeState? = null
+    onOpenAccount: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
+    onOpenAppearance: () -> Unit = {},
+    onOpenDefaults: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenBackup: () -> Unit = {}
 ) {
-    val currency by vm.settings.currencyCode.collectAsState(initial = "USD")
-    val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsState(initial = 0L)
-    val lead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
-    val themeMode by vm.settings.themeMode.collectAsState(initial = SettingsRepository.THEME_SYSTEM)
-    val appThemeKey by vm.settings.appThemeKey.collectAsState(initial = AppThemeId.SAGE.key)
-    val accentKey by vm.settings.accentKey.collectAsState(initial = AccentId.DEFAULT.key)
-    val surfaceEffectKey by vm.settings.surfaceEffectKey.collectAsState(initial = SurfaceEffectId.GLASS.key)
-    val selectedTheme = AppThemeId.fromKey(appThemeKey)
-    val selectedAccent = AccentId.fromKey(accentKey)
-    val selectedEffect = SurfaceEffectId.fromKey(surfaceEffectKey)
-    val items by vm.items.collectAsState()
-    val authUser by vm.authUser.collectAsState()
-    val draftCount by vm.pendingDraftCount.collectAsState()
-    val isPremium by vm.billing.isPremium.collectAsState()
-    val appLockOn by vm.appLockEnabled.collectAsState()
-    val pinHash by vm.pinHash.collectAsState()
-    val customTemplates by vm.templates.collectAsState()
-    val scheduledBackupEnabled by vm.settings.scheduledBackupEnabled.collectAsState(initial = false)
-    val backupIntervalDays by vm.settings.backupIntervalDays.collectAsState(initial = 7)
-    val backupLastMs by vm.settings.backupLastEpochMs.collectAsState(initial = 0L)
+    val currency by vm.settings.currencyCode.collectAsStateWithLifecycle(
+        initialValue = MoneyUtils.defaultCurrencyCode()
+    )
+    val lead by vm.settings.defaultLeadDays.collectAsStateWithLifecycle(initialValue = 2)
+    val appThemeKey by vm.settings.appThemeKey.collectAsStateWithLifecycle(initialValue = ThemeKey.SAGE.key)
+    val accentKey by vm.settings.accentKey.collectAsStateWithLifecycle(initialValue = AccentKey.DEFAULT.key)
+    val surfaceEffectKey by vm.settings.surfaceEffectKey.collectAsStateWithLifecycle(initialValue = EFFECT_GLASS_KEY)
+    val authUser by vm.authUser.collectAsStateWithLifecycle()
+    val isPremium by vm.billing.isPremium.collectAsStateWithLifecycle()
+    val appLockOn by vm.appLockEnabled.collectAsStateWithLifecycle()
 
-    val tokens = AppTheme.tokens
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val backupConfiguration = LocalConfiguration.current
-    val backupLocale = remember(backupConfiguration) {
-        ConfigurationCompat.getLocales(backupConfiguration).get(0) ?: Locale.ROOT
+    var notifGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
     }
-    val backupIs24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
-    val formatPaymentTime = rememberPaymentTimestampFormatter()
-    var pendingImport by remember { mutableStateOf<AppViewModel.ImportPreview?>(null) }
-
-    var pageName by rememberSaveable { mutableStateOf(SettingsPage.HUB.name) }
-    val page = runCatching { SettingsPage.valueOf(pageName) }.getOrDefault(SettingsPage.HUB)
-
-    var leadStatus by remember { mutableStateOf<String?>(null) }
-    var budgetStatus by remember { mutableStateOf<String?>(null) }
-    var backupStatus by remember { mutableStateOf<String?>(null) }
-    var permissionStatus by remember { mutableStateOf<String?>(null) }
-    var securityStatus by remember { mutableStateOf<String?>(null) }
-
-    var budgetDraft by remember(monthlyBudgetMinor) {
-        mutableStateOf(if (monthlyBudgetMinor > 0L) MoneyUtils.minorToText(monthlyBudgetMinor) else "")
+    var detectionGranted by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner) {
+        fun refreshPermissions() {
+            notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            detectionGranted = NotificationAccess.isEnabled(context)
+        }
+        refreshPermissions()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshPermissions()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var budgetError by remember { mutableStateOf(false) }
+
+    val leadSummary = if (lead == 0) {
+        stringResource(R.string.lead_on_day)
+    } else {
+        pluralStringResource(R.plurals.days_count, lead, lead)
+    }
+    val appearanceSummary = joinedMeta(
+        listOf(
+            stringResource(themeNameRes(ThemeKey.fromKey(appThemeKey))),
+            stringResource(accentNameRes(AccentKey.fromKey(accentKey))),
+            stringResource(effectNameRes(normalizedEffectKey(surfaceEffectKey)))
+        )
+    )
+    val notificationsSummary = joinedMeta(
+        listOf(
+            stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
+            stringResource(R.string.detection_section),
+            stringResource(if (detectionGranted) R.string.state_on else R.string.state_off)
+        )
+    )
+    val defaultsSummary = joinedMeta(listOf(currency, leadSummary))
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = Layout.edge,
+                end = Layout.edge,
+                top = Spacing.lg,
+                bottom = Spacing.xxl
+            )
+    ) {
+        Text(
+            text = stringResource(R.string.settings_title),
+            style = RenewalTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            text = stringResource(R.string.settings_summary_body),
+            style = RenewalTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Spacing.lg))
+
+        SettingsGroupCard {
+            ListRow(
+                title = stringResource(R.string.account_section),
+                subtitle = authUser?.email ?: stringResource(R.string.not_signed_in),
+                leadingIcon = AppIcons.User,
+                showChevron = true,
+                onClick = onOpenAccount
+            )
+            SettingsDivider()
+            ListRow(
+                title = stringResource(R.string.premium_section),
+                subtitle = if (isPremium) {
+                    stringResource(R.string.premium_settings_active)
+                } else {
+                    stringResource(R.string.premium_footer_free, FreePremiumManager.FREE_ITEM_LIMIT)
+                },
+                leadingContent = {
+                    IconTile(
+                        icon = AppIcons.Crown,
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                },
+                showChevron = true,
+                onClick = onOpenPremium
+            )
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        SettingsGroupCard {
+            ListRow(
+                title = stringResource(R.string.security_section),
+                subtitle = stringResource(if (appLockOn) R.string.lock_settings_on else R.string.lock_settings_off),
+                leadingContent = {
+                    IconTile(
+                        icon = AppIcons.Lock,
+                        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        content = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                showChevron = true,
+                onClick = onOpenSecurity
+            )
+            SettingsDivider()
+            ListRow(
+                title = stringResource(R.string.appearance_label),
+                subtitle = appearanceSummary,
+                leadingIcon = AppIcons.Palette,
+                showChevron = true,
+                onClick = onOpenAppearance
+            )
+            SettingsDivider()
+            ListRow(
+                title = stringResource(R.string.defaults_section),
+                subtitle = defaultsSummary,
+                leadingContent = {
+                    IconTile(
+                        icon = AppIcons.Wallet,
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                },
+                showChevron = true,
+                onClick = onOpenDefaults
+            )
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        SettingsGroupCard {
+            ListRow(
+                title = stringResource(R.string.notifications_section),
+                subtitle = notificationsSummary,
+                leadingIcon = AppIcons.Bell,
+                showChevron = true,
+                onClick = onOpenNotifications
+            )
+            SettingsDivider()
+            ListRow(
+                title = stringResource(R.string.backup_section),
+                subtitle = stringResource(R.string.backup_hub_body),
+                leadingContent = {
+                    IconTile(
+                        icon = AppIcons.Download,
+                        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        content = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                showChevron = true,
+                onClick = onOpenBackup
+            )
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        InfoBanner(
+            text = stringResource(R.string.privacy_settings_body),
+            icon = AppIcons.Shield,
+            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+            content = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        Text(
+            text = if (isPremium) {
+                stringResource(R.string.premium_footer_active)
+            } else {
+                stringResource(R.string.premium_footer_free, FreePremiumManager.FREE_ITEM_LIMIT)
+            },
+            style = RenewalTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun SettingsAccountScreen(
+    vm: AppViewModel,
+    onSignIn: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val authUser by vm.authUser.collectAsStateWithLifecycle()
+    SettingsSubScaffold(
+        title = stringResource(R.string.account_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            val user = authUser
+            if (user == null) {
+                Text(
+                    text = stringResource(R.string.not_signed_in),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.guest_hint),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                AppButton(
+                    label = stringResource(R.string.auth_signin),
+                    onClick = onSignIn,
+                    style = AppButtonStyle.TONAL,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text(
+                    text = user.email ?: stringResource(R.string.signed_in_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (vm.isStubAuth) {
+                    Text(
+                        text = stringResource(R.string.demo_local_only),
+                        style = RenewalTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                AppButton(
+                    label = stringResource(R.string.sign_out),
+                    onClick = { vm.signOut() },
+                    style = AppButtonStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsPremiumScreen(
+    vm: AppViewModel,
+    onOpenPaywall: () -> Unit,
+    onOpenBilling: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val isPremium by vm.billing.isPremium.collectAsStateWithLifecycle()
+    SettingsSubScaffold(
+        title = stringResource(R.string.premium_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            Text(
+                text = if (isPremium) {
+                    stringResource(R.string.premium_settings_active)
+                } else {
+                    stringResource(R.string.premium_settings_free)
+                },
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = if (isPremium) {
+                    stringResource(R.string.premium_settings_active_body)
+                } else {
+                    stringResource(R.string.premium_settings_free_body, FreePremiumManager.FREE_ITEM_LIMIT)
+                },
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            AppButton(
+                label = if (isPremium) {
+                    stringResource(R.string.billing_section)
+                } else {
+                    stringResource(R.string.billing_open_plans)
+                },
+                onClick = { if (isPremium) onOpenBilling() else onOpenPaywall() },
+                style = if (isPremium) AppButtonStyle.OUTLINE else AppButtonStyle.PRIMARY,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsSecurityScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
+    val appLockOn by vm.appLockEnabled.collectAsStateWithLifecycle()
+    val pinHash by vm.pinHash.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val biometric = remember(context) { biometricAvailability(context) }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
     var pinConfirm by remember { mutableStateOf("") }
     var pinErrorRes by remember { mutableStateOf<Int?>(null) }
+    var securityStatus by remember { mutableStateOf<String?>(null) }
+    val appLockOnMsg = stringResource(R.string.status_app_lock_on)
 
+    SettingsSubScaffold(
+        title = stringResource(R.string.security_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            SwitchRow(
+                title = stringResource(R.string.lock_settings_title),
+                subtitle = if (appLockOn) {
+                    stringResource(R.string.lock_settings_on)
+                } else {
+                    stringResource(R.string.lock_settings_off)
+                },
+                checked = appLockOn,
+                onCheckedChange = { enabled ->
+                    if (enabled) {
+                        pin = ""
+                        pinConfirm = ""
+                        pinErrorRes = null
+                        showPinDialog = true
+                    } else {
+                        vm.setAppLockWithPin(false, null)
+                    }
+                },
+                icon = AppIcons.Lock
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = when (biometric) {
+                    BiometricAvailability.AVAILABLE -> stringResource(R.string.lock_bio_available)
+                    BiometricAvailability.NO_HARDWARE -> stringResource(R.string.lock_bio_no_hw)
+                    BiometricAvailability.NONE_ENROLLED -> stringResource(R.string.lock_bio_none)
+                    else -> stringResource(R.string.lock_bio_unavailable)
+                },
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (appLockOn && pinHash.isNotBlank()) {
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.lock_pinned_fallback),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            securityStatus?.let { text ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = text,
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+
+    if (showPinDialog) {
+        AppDialog(
+            title = stringResource(R.string.lock_pin_dialog_title),
+            body = stringResource(R.string.lock_pin_dialog_body),
+            confirmLabel = stringResource(R.string.lock_turn_on),
+            onConfirm = {
+                when {
+                    !PinHasher.isValidPinFormat(pin) -> pinErrorRes = R.string.lock_pin_invalid
+                    pin != pinConfirm -> pinErrorRes = R.string.lock_pin_mismatch
+                    else -> {
+                        vm.setAppLockWithPin(true, pin)
+                        showPinDialog = false
+                        securityStatus = appLockOnMsg
+                    }
+                }
+            },
+            onDismiss = { showPinDialog = false },
+            dismissLabel = stringResource(R.string.lock_cancel),
+            icon = AppIcons.Fingerprint,
+            extraContent = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    AppTextField(
+                        value = pin,
+                        onValueChange = { value -> pin = value.filter { it.isDigit() }.take(8) },
+                        label = stringResource(R.string.lock_pin_label),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    )
+                    Spacer(Modifier.height(Spacing.sm))
+                    AppTextField(
+                        value = pinConfirm,
+                        onValueChange = { value -> pinConfirm = value.filter { it.isDigit() }.take(8) },
+                        label = stringResource(R.string.lock_pin_confirm),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    )
+                    pinErrorRes?.let { res ->
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            text = stringResource(res),
+                            style = RenewalTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun SettingsAppearanceScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
+    val themeMode by vm.settings.themeMode.collectAsStateWithLifecycle(
+        initialValue = SettingsRepository.THEME_SYSTEM
+    )
+    val appThemeKey by vm.settings.appThemeKey.collectAsStateWithLifecycle(initialValue = ThemeKey.SAGE.key)
+    val accentKey by vm.settings.accentKey.collectAsStateWithLifecycle(initialValue = AccentKey.DEFAULT.key)
+    val surfaceEffectKey by vm.settings.surfaceEffectKey.collectAsStateWithLifecycle(initialValue = EFFECT_GLASS_KEY)
+    val dynamicColorEnabled by vm.settings.dynamicColorEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
+
+    val selectedTheme = remember(appThemeKey) { ThemeKey.fromKey(appThemeKey) }
+    val selectedAccent = remember(accentKey) { AccentKey.fromKey(accentKey) }
+    val selectedEffectKey = remember(surfaceEffectKey) { normalizedEffectKey(surfaceEffectKey) }
+    val treatment = surfaceTreatmentFor(selectedEffectKey)
+    val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    SettingsSubScaffold(
+        title = stringResource(R.string.appearance_label),
+        onBack = onBack
+    ) {
+        AppCard {
+            Text(
+                text = stringResource(R.string.appearance_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.theme_settings_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            val modes = listOf(
+                SettingsRepository.THEME_SYSTEM,
+                SettingsRepository.THEME_LIGHT,
+                SettingsRepository.THEME_DARK
+            )
+            AppSegmentedControl(
+                options = listOf(
+                    stringResource(R.string.theme_system),
+                    stringResource(R.string.theme_light),
+                    stringResource(R.string.theme_dark)
+                ),
+                selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0),
+                onSelect = { index -> scope.launch { vm.settings.setThemeMode(modes[index]) } },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        AppCard {
+            SwitchRow(
+                title = stringResource(R.string.dynamic_color_title),
+                subtitle = stringResource(
+                    if (dynamicColorSupported) R.string.dynamic_color_hint else R.string.dynamic_color_unavailable
+                ),
+                checked = dynamicColorEnabled && dynamicColorSupported,
+                onCheckedChange = { enabled ->
+                    if (dynamicColorSupported) {
+                        scope.launch { vm.settings.setDynamicColorEnabled(enabled) }
+                    }
+                },
+                icon = AppIcons.Palette,
+                enabled = dynamicColorSupported
+            )
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.theme_palette_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.theme_palette_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(themeHintRes(selectedTheme)),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            val pairs = ThemeKey.entries.chunked(2)
+            pairs.forEachIndexed { index, pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    pair.forEach { theme ->
+                        ThemeChoiceCard(
+                            theme = theme,
+                            selected = theme == selectedTheme,
+                            accent = selectedAccent,
+                            onClick = { scope.launch { vm.settings.setAppThemeKey(theme.key) } },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
+            }
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.accent_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.accent_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                AccentKey.entries.forEach { accent ->
+                    AccentSwatch(
+                        accent = accent,
+                        theme = selectedTheme,
+                        selected = accent == selectedAccent,
+                        onClick = { scope.launch { vm.settings.setAccentKey(accent.key) } }
+                    )
+                }
+            }
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.surface_treatment_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.surface_treatment_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            AppSegmentedControl(
+                options = listOf(
+                    stringResource(R.string.surface_treatment_standard),
+                    stringResource(R.string.surface_treatment_glass)
+                ),
+                selectedIndex = if (treatment == SurfaceTreatment.STANDARD) 0 else 1,
+                onSelect = { index ->
+                    val targetTreatment = if (index == 0) SurfaceTreatment.STANDARD else SurfaceTreatment.GLASS_CHROME
+                    if (targetTreatment != treatment) {
+                        val targetKey = if (targetTreatment == SurfaceTreatment.STANDARD) {
+                            EFFECT_STANDARD_KEY
+                        } else {
+                            EFFECT_GLASS_KEY
+                        }
+                        scope.launch { vm.settings.setSurfaceEffectKey(targetKey) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(
+                    if (treatment == SurfaceTreatment.STANDARD) {
+                        R.string.surface_treatment_standard_hint
+                    } else {
+                        R.string.surface_treatment_glass_hint
+                    }
+                ),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.surface_effect_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.surface_effect_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(effectHintRes(selectedEffectKey)),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            val pairs = SETTINGS_EFFECT_KEYS.chunked(2)
+            pairs.forEachIndexed { index, pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    pair.forEach { effectKey ->
+                        SurfaceEffectChoiceCard(
+                            effectKey = effectKey,
+                            selected = effectKey == selectedEffectKey,
+                            onClick = { scope.launch { vm.settings.setSurfaceEffectKey(effectKey) } },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsDefaultsScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
+    val currency by vm.settings.currencyCode.collectAsStateWithLifecycle(
+        initialValue = MoneyUtils.defaultCurrencyCode()
+    )
+    val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsStateWithLifecycle(initialValue = 0L)
+    val lead by vm.settings.defaultLeadDays.collectAsStateWithLifecycle(initialValue = 2)
+    val scope = rememberCoroutineScope()
+
+    var leadStatus by remember { mutableStateOf<String?>(null) }
+    var budgetStatus by remember { mutableStateOf<String?>(null) }
+    var budgetDraft by remember(monthlyBudgetMinor) {
+        mutableStateOf(if (monthlyBudgetMinor > 0L) MoneyUtils.minorToText(monthlyBudgetMinor) else "")
+    }
+    var budgetError by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var currencyQuery by remember { mutableStateOf("") }
 
-    var notifGranted by remember { mutableStateOf(true) }
+    val leadSavedMsg = stringResource(R.string.status_lead_saved)
+    val budgetSavedMsg = stringResource(R.string.budget_saved)
+    val budgetInvalidMsg = stringResource(R.string.budget_invalid)
+
+    SettingsSubScaffold(
+        title = stringResource(R.string.defaults_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            Text(
+                text = stringResource(R.string.default_currency_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.currency_hint),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            ListRow(
+                title = currency,
+                leadingIcon = AppIcons.Wallet,
+                showChevron = true,
+                onClick = { showCurrencyPicker = true }
+            )
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.default_reminder_label),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.lead_picker_hint),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            SingleLeadDaysPicker(
+                value = lead,
+                onValueChange = { days ->
+                    scope.launch {
+                        vm.settings.setDefaultLeadDays(days)
+                        leadStatus = leadSavedMsg
+                    }
+                }
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                text = if (lead == 0) {
+                    stringResource(R.string.lead_preview_today)
+                } else {
+                    pluralStringResource(R.plurals.lead_preview_days, lead, lead)
+                },
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            leadStatus?.let { text ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = text,
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.budget_section),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.budget_hint),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            AppTextField(
+                value = budgetDraft,
+                onValueChange = { text ->
+                    budgetDraft = text.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                    budgetError = false
+                },
+                label = stringResource(R.string.budget_amount_label),
+                placeholder = "0.00",
+                isError = budgetError,
+                supportingText = if (budgetError) {
+                    budgetInvalidMsg
+                } else {
+                    stringResource(R.string.budget_amount_hint)
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                AppButton(
+                    label = stringResource(R.string.budget_save),
+                    onClick = {
+                        val parsed = if (budgetDraft.isBlank()) 0L else MoneyUtils.parseToMinor(budgetDraft)
+                        if (parsed == null || parsed < 0L || parsed > SettingsRepository.MAX_MONTHLY_BUDGET_MINOR) {
+                            budgetError = true
+                        } else {
+                            budgetError = false
+                            scope.launch {
+                                vm.settings.setMonthlyBudgetMinor(parsed)
+                                budgetStatus = budgetSavedMsg
+                            }
+                        }
+                    },
+                    style = AppButtonStyle.TONAL,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppButton(
+                    label = stringResource(R.string.budget_clear),
+                    onClick = {
+                        budgetDraft = ""
+                        budgetError = false
+                        scope.launch {
+                            vm.settings.setMonthlyBudgetMinor(0L)
+                            budgetStatus = budgetSavedMsg
+                        }
+                    },
+                    style = AppButtonStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            budgetStatus?.let { text ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = text,
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+
+    if (showCurrencyPicker) {
+        AppDialog(
+            title = stringResource(R.string.default_currency_label),
+            body = stringResource(R.string.currency_hint),
+            confirmLabel = stringResource(R.string.cancel_label),
+            onConfirm = { showCurrencyPicker = false },
+            onDismiss = { showCurrencyPicker = false },
+            icon = AppIcons.Wallet,
+            extraContent = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    SearchField(
+                        value = currencyQuery,
+                        onValueChange = { currencyQuery = it },
+                        placeholder = stringResource(R.string.search_services_hint),
+                        modifier = Modifier.fillMaxWidth(),
+                        clearDescription = stringResource(R.string.bulk_clear_selection)
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    CURRENCIES
+                        .filter { currencyQuery.isBlank() || it.contains(currencyQuery.trim(), ignoreCase = true) }
+                        .forEach { code ->
+                            ListRow(
+                                title = code,
+                                leadingIcon = AppIcons.Wallet,
+                                showChevron = code == currency,
+                                onClick = {
+                                    scope.launch { vm.settings.setCurrency(code) }
+                                    showCurrencyPicker = false
+                                }
+                            )
+                        }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun SettingsNotificationsScreen(
+    vm: AppViewModel,
+    onOpenDrafts: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val draftCount by vm.pendingDraftCount.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var notifGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+    }
     var detectionGranted by remember { mutableStateOf(false) }
+    var permissionStatus by remember { mutableStateOf<String?>(null) }
+
     fun refreshPermissions() {
         notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
         detectionGranted = NotificationAccess.isEnabled(context)
     }
+
     DisposableEffect(lifecycleOwner) {
         refreshPermissions()
         val observer = LifecycleEventObserver { _, event ->
@@ -210,12 +1087,139 @@ fun SettingsScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
     val notifAllowedMsg = stringResource(R.string.status_notif_allowed)
     val notifDeniedMsg = stringResource(R.string.status_notif_denied)
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifGranted = granted
         permissionStatus = if (granted) notifAllowedMsg else notifDeniedMsg
     }
+
+    SettingsSubScaffold(
+        title = stringResource(R.string.notifications_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            ListRow(
+                title = stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
+                subtitle = stringResource(
+                    if (notifGranted) R.string.reminders_9am_body else R.string.banners_only_body
+                ),
+                leadingIcon = if (notifGranted) AppIcons.Bell else AppIcons.BellOff,
+                trailingContent = if (notifGranted) {
+                    { GrantedCheck() }
+                } else {
+                    null
+                }
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                AppButton(
+                    label = stringResource(R.string.allow_notifications),
+                    onClick = { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    style = AppButtonStyle.TONAL,
+                    compact = true
+                )
+                AppButton(
+                    label = stringResource(R.string.open_settings_action),
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                        )
+                    },
+                    style = AppButtonStyle.TEXT,
+                    compact = true
+                )
+            }
+            permissionStatus?.let { text ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = text,
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(Spacing.lg))
+            ListRow(
+                title = stringResource(if (detectionGranted) R.string.allowed_label else R.string.paused_label),
+                subtitle = stringResource(
+                    if (detectionGranted) R.string.detection_on_body else R.string.detection_off_body
+                ),
+                leadingIcon = AppIcons.Scan,
+                trailingContent = if (detectionGranted) {
+                    { GrantedCheck() }
+                } else {
+                    null
+                }
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                AppButton(
+                    label = stringResource(R.string.allow_detection),
+                    onClick = {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                            } catch (_: Exception) {
+                                // No settings surface available on this device.
+                            }
+                        }
+                    },
+                    style = AppButtonStyle.TONAL,
+                    compact = true
+                )
+                AppButton(
+                    label = stringResource(R.string.check_again),
+                    onClick = { detectionGranted = NotificationAccess.isEnabled(context) },
+                    style = AppButtonStyle.TEXT,
+                    compact = true
+                )
+            }
+            if (draftCount > 0) {
+                Spacer(Modifier.height(Spacing.sm))
+                AppButton(
+                    label = pluralStringResource(R.plurals.subscriptions_detected_count, draftCount, draftCount),
+                    onClick = onOpenDrafts,
+                    style = AppButtonStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsBackupScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
+    val items by vm.items.collectAsStateWithLifecycle()
+    val customTemplates by vm.templates.collectAsStateWithLifecycle()
+    val scheduledBackupEnabled by vm.settings.scheduledBackupEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val backupIntervalDays by vm.settings.backupIntervalDays.collectAsStateWithLifecycle(initialValue = 7)
+    val backupLastMs by vm.settings.backupLastEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backupConfiguration = LocalConfiguration.current
+    val backupLocale = remember(backupConfiguration) {
+        ConfigurationCompat.getLocales(backupConfiguration).get(0) ?: Locale.ROOT
+    }
+    val backupIs24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
+    val formatPaymentTime = rememberPaymentTimestampFormatter()
+    var pendingImport by remember { mutableStateOf<AppViewModel.ImportPreview?>(null) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
 
     val backupExportedMsg = stringResource(R.string.status_backup_exported, items.size)
     val csvExportedMsg = stringResource(R.string.status_csv_exported, items.size)
@@ -225,25 +1229,27 @@ fun SettingsScreen(
     val importFailedMsg = stringResource(R.string.status_import_failed)
     val fileEmptyMsg = stringResource(R.string.status_file_empty)
     val localBackupSavedMsg = stringResource(R.string.status_local_backup_saved)
-    val leadSavedMsg = stringResource(R.string.status_lead_saved)
-    val budgetSavedMsg = stringResource(R.string.budget_saved)
-    val budgetInvalidMsg = stringResource(R.string.budget_invalid)
-    val appLockOnMsg = stringResource(R.string.status_app_lock_on)
 
-    val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+    val createDoc = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
                 val json = vm.exportJson()
                 context.contentResolver.openOutputStream(uri)?.use { out -> out.write(json.toByteArray()) }
+                    ?: error("Cannot open output stream")
                 backupStatus = backupExportedMsg
             }.onFailure { backupStatus = exportFailedMsg }
         }
     }
-    val createCsvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+    val createCsvDoc = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
                 val csv = vm.exportCsv()
                 context.contentResolver.openOutputStream(uri)?.use { out -> out.write(csv.toByteArray()) }
+                    ?: error("Cannot open output stream")
                 backupStatus = csvExportedMsg
             }.onFailure { backupStatus = exportFailedMsg }
         }
@@ -276,884 +1282,205 @@ fun SettingsScreen(
         }
     }
 
-    BackHandler(enabled = page != SettingsPage.HUB) { pageName = SettingsPage.HUB.name }
+    SettingsSubScaffold(
+        title = stringResource(R.string.backup_section),
+        onBack = onBack
+    ) {
+        AppCard {
+            Text(
+                text = stringResource(R.string.backup_hint),
+                style = RenewalTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                AppButton(
+                    label = stringResource(R.string.export_backup),
+                    onClick = { createDoc.launch("renewal-tracker-backup.json") },
+                    style = AppButtonStyle.TONAL,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppButton(
+                    label = stringResource(R.string.import_backup),
+                    onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) },
+                    style = AppButtonStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                AppButton(
+                    label = stringResource(R.string.csv_export_action),
+                    onClick = { createCsvDoc.launch("renewals.csv") },
+                    style = AppButtonStyle.OUTLINE,
+                    icon = AppIcons.FileSpreadsheet,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppButton(
+                    label = stringResource(R.string.excel_export_action),
+                    onClick = { createExcelDoc.launch("renewals-report.xlsx") },
+                    style = AppButtonStyle.OUTLINE,
+                    icon = AppIcons.FileSpreadsheet,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            backupStatus?.let { text ->
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = text,
+                    style = RenewalTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        key(page) {
-            when (page) {
-                SettingsPage.HUB -> SettingsHubScaffold(hazeState = hazeState) {
-                    val user = authUser
-                    val leadSummary = if (lead == 0) {
-                        stringResource(R.string.lead_on_day)
+        AppCard {
+            SwitchRow(
+                title = stringResource(R.string.scheduled_backup_title),
+                subtitle = stringResource(R.string.scheduled_backup_subtitle),
+                checked = scheduledBackupEnabled,
+                onCheckedChange = { vm.setScheduledBackup(it) },
+                icon = AppIcons.Shield
+            )
+            if (scheduledBackupEnabled) {
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.backup_interval_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    listOf(1, 3, 7, 14, 30).forEach { days ->
+                        AppFilterChip(
+                            label = when (days) {
+                                1 -> stringResource(R.string.backup_interval_daily)
+                                7 -> stringResource(R.string.backup_interval_weekly)
+                                30 -> stringResource(R.string.backup_interval_monthly)
+                                else -> pluralStringResource(R.plurals.backup_interval_days, days, days)
+                            },
+                            selected = backupIntervalDays == days,
+                            onClick = { vm.setBackupIntervalDays(days) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                text = if (backupLastMs > 0L) {
+                    stringResource(R.string.backup_last_run, formatPaymentTime(backupLastMs))
+                } else {
+                    stringResource(R.string.backup_never_run)
+                },
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            AppButton(
+                label = stringResource(R.string.backup_now_action),
+                onClick = {
+                    vm.backupNowLocal { ok ->
+                        backupStatus = if (ok) localBackupSavedMsg else exportFailedMsg
+                    }
+                },
+                style = AppButtonStyle.TONAL,
+                icon = AppIcons.Download,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (backupLastMs > 0L) {
+                Spacer(Modifier.height(Spacing.xs))
+                AppButton(
+                    label = stringResource(R.string.restore_local_action),
+                    onClick = {
+                        scope.launch {
+                            val latestJson = withContext(Dispatchers.IO) {
+                                LocalBackupStore.list(context).firstOrNull()?.let { latest ->
+                                    runCatching { LocalBackupStore.readText(latest.file) }.getOrNull()
+                                }
+                            }
+                            if (latestJson == null) {
+                                backupStatus = importFailedMsg
+                            } else {
+                                vm.buildImportPreview(latestJson).fold(
+                                    onSuccess = { preview -> pendingImport = preview },
+                                    onFailure = { backupStatus = importFailedMsg }
+                                )
+                            }
+                        }
+                    },
+                    style = AppButtonStyle.OUTLINE,
+                    icon = AppIcons.Undo,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.backup_local_hint),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        AppCard {
+            Text(
+                text = stringResource(R.string.custom_templates_title),
+                style = RenewalTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.custom_templates_hint),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            if (customTemplates.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.custom_templates_empty),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                customTemplates.forEachIndexed { index, template ->
+                    val costPart = if (template.costMinor > 0L) {
+                        MoneyUtils.format(template.costMinor, template.currencyCode)
                     } else {
-                        pluralStringResource(R.plurals.days_count, lead, lead)
+                        null
                     }
-                    val appearanceSummary = listOf(
-                        stringResource(selectedTheme.nameRes),
-                        stringResource(selectedAccent.labelRes),
-                        stringResource(selectedEffect.nameRes)
-                    ).joinToString(" · ")
-                    val notificationsSummary = listOf(
-                        stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
-                        stringResource(R.string.detection_section),
-                        stringResource(if (detectionGranted) R.string.state_on else R.string.state_off)
-                    ).joinToString(" · ")
-
-                    SettingsGroupCard(hazeState) {
-                        AppListRow(
-                            title = stringResource(R.string.account_section),
-                            subtitle = user?.email ?: stringResource(R.string.not_signed_in),
-                            icon = AppIcons.User,
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.ACCOUNT.name }
+                    val meta = joinedMeta(
+                        listOfNotNull(
+                            categoryLabel(template.category),
+                            recurrenceLabel(template.recurrence),
+                            costPart,
+                            ReminderPlan.formatTime(
+                                template.reminderTimeMinutes,
+                                backupIs24Hour,
+                                backupLocale
+                            )
                         )
-                        SettingsDivider()
-                        AppListRow(
-                            title = stringResource(R.string.premium_section),
-                            subtitle = if (isPremium) {
-                                stringResource(R.string.premium_settings_active)
-                            } else {
-                                stringResource(R.string.premium_footer_free, FreePremiumManager.FREE_ITEM_LIMIT)
-                            },
-                            icon = AppIcons.Crown,
-                            iconContainer = tokens.tertiaryContainer.toColor(),
-                            iconContent = tokens.onTertiaryContainer.toColor(),
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.PREMIUM.name }
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.sm))
-                    SettingsGroupCard(hazeState) {
-                        AppListRow(
-                            title = stringResource(R.string.security_section),
-                            subtitle = stringResource(if (appLockOn) R.string.lock_settings_on else R.string.lock_settings_off),
-                            icon = AppIcons.Lock,
-                            iconContainer = tokens.surfaceHigh.toColor(),
-                            iconContent = tokens.onSurface.toColor(),
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.SECURITY.name }
-                        )
-                        SettingsDivider()
-                        AppListRow(
-                            title = stringResource(R.string.appearance_label),
-                            subtitle = appearanceSummary,
-                            icon = AppIcons.Palette,
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.APPEARANCE.name }
-                        )
-                        SettingsDivider()
-                        AppListRow(
-                            title = stringResource(R.string.defaults_section),
-                            subtitle = "$currency · $leadSummary",
-                            icon = AppIcons.Wallet,
-                            iconContainer = tokens.tertiaryContainer.toColor(),
-                            iconContent = tokens.onTertiaryContainer.toColor(),
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.DEFAULTS.name }
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.sm))
-                    SettingsGroupCard(hazeState) {
-                        AppListRow(
-                            title = stringResource(R.string.notifications_section),
-                            subtitle = notificationsSummary,
-                            icon = AppIcons.Bell,
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.NOTIFICATIONS.name }
-                        )
-                        SettingsDivider()
-                        AppListRow(
-                            title = stringResource(R.string.backup_section),
-                            subtitle = stringResource(R.string.backup_hub_body),
-                            icon = AppIcons.Download,
-                            iconContainer = tokens.surfaceHigh.toColor(),
-                            iconContent = tokens.onSurface.toColor(),
-                            showChevron = true,
-                            onClick = { pageName = SettingsPage.BACKUP.name }
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.lg))
-                    InfoBanner(
-                        text = stringResource(R.string.privacy_settings_body),
-                        icon = AppIcons.Shield,
-                        container = tokens.surfaceHigh.toColor(),
-                        content = tokens.muted.toColor()
                     )
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        text = if (isPremium) {
-                            stringResource(R.string.premium_footer_active)
-                        } else {
-                            stringResource(R.string.premium_footer_free, FreePremiumManager.FREE_ITEM_LIMIT)
-                        },
-                        style = AppTheme.type.bodySmall,
-                        color = tokens.muted.toColor()
-                    )
-                }
-
-                SettingsPage.ACCOUNT -> SettingsSubScaffold(
-                    title = stringResource(R.string.account_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        val user = authUser
-                        if (user == null) {
-                            Text(
-                                text = stringResource(R.string.not_signed_in),
-                                style = AppTheme.type.titleSmall,
-                                color = tokens.onSurface.toColor()
-                            )
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(
-                                text = stringResource(R.string.guest_hint),
-                                style = AppTheme.type.bodySmall,
-                                color = tokens.muted.toColor()
-                            )
-                            Spacer(Modifier.height(Spacing.sm))
+                    ListRow(
+                        title = template.name,
+                        subtitle = meta,
+                        titleMaxLines = Int.MAX_VALUE,
+                        subtitleMaxLines = Int.MAX_VALUE,
+                        trailingContent = {
                             AppButton(
-                                label = stringResource(R.string.auth_signin),
-                                onClick = onSignIn,
-                                style = AppButtonStyle.TONAL,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            Text(
-                                text = user.email ?: stringResource(R.string.signed_in_label),
-                                style = AppTheme.type.titleSmall,
-                                color = tokens.onSurface.toColor()
-                            )
-                            if (vm.isStubAuth) {
-                                Text(
-                                    text = stringResource(R.string.demo_local_only),
-                                    style = AppTheme.type.bodySmall,
-                                    color = tokens.muted.toColor()
-                                )
-                            }
-                            Spacer(Modifier.height(Spacing.sm))
-                            AppButton(
-                                label = stringResource(R.string.sign_out),
-                                onClick = { vm.signOut() },
-                                style = AppButtonStyle.OUTLINE,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                SettingsPage.PREMIUM -> SettingsSubScaffold(
-                    title = stringResource(R.string.premium_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = if (isPremium) {
-                                stringResource(R.string.premium_settings_active)
-                            } else {
-                                stringResource(R.string.premium_settings_free)
-                            },
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = if (isPremium) {
-                                stringResource(R.string.premium_settings_active_body)
-                            } else {
-                                stringResource(R.string.premium_settings_free_body, FreePremiumManager.FREE_ITEM_LIMIT)
-                            },
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        AppButton(
-                            label = if (isPremium) {
-                                stringResource(R.string.billing_section)
-                            } else {
-                                stringResource(R.string.billing_open_plans)
-                            },
-                            onClick = { if (isPremium) onOpenBilling() else onOpenPaywall() },
-                            style = if (isPremium) AppButtonStyle.OUTLINE else AppButtonStyle.PRIMARY,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                SettingsPage.SECURITY -> SettingsSubScaffold(
-                    title = stringResource(R.string.security_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        SwitchRow(
-                            title = stringResource(R.string.lock_settings_title),
-                            subtitle = if (appLockOn) {
-                                stringResource(R.string.lock_settings_on)
-                            } else {
-                                stringResource(R.string.lock_settings_off)
-                            },
-                            checked = appLockOn,
-                            onCheckedChange = { on ->
-                                if (on) {
-                                    pin = ""
-                                    pinConfirm = ""
-                                    pinErrorRes = null
-                                    showPinDialog = true
-                                } else {
-                                    vm.setAppLockWithPin(false, null)
-                                }
-                            },
-                            icon = AppIcons.Lock
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = when (remember(context) { biometricAvailability(context) }) {
-                                BiometricAvailability.AVAILABLE -> stringResource(R.string.lock_bio_available)
-                                BiometricAvailability.NO_HARDWARE -> stringResource(R.string.lock_bio_no_hw)
-                                BiometricAvailability.NONE_ENROLLED -> stringResource(R.string.lock_bio_none)
-                                else -> stringResource(R.string.lock_bio_unavailable)
-                            },
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        if (appLockOn && pinHash.isNotBlank()) {
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(
-                                text = stringResource(R.string.lock_pinned_fallback),
-                                style = AppTheme.type.bodySmall,
-                                color = tokens.muted.toColor()
-                            )
-                        }
-                        securityStatus?.let { text ->
-                            Spacer(Modifier.height(8.dp))
-                            Text(text = text, style = AppTheme.type.bodySmall, color = tokens.primary.toColor())
-                        }
-                    }
-                }
-
-                SettingsPage.APPEARANCE -> SettingsSubScaffold(
-                    title = stringResource(R.string.appearance_label),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.appearance_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.theme_settings_body),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        val modes = listOf(
-                            SettingsRepository.THEME_SYSTEM,
-                            SettingsRepository.THEME_LIGHT,
-                            SettingsRepository.THEME_DARK
-                        )
-                        AppSegmentedControl(
-                            options = listOf(
-                                stringResource(R.string.theme_system),
-                                stringResource(R.string.theme_light),
-                                stringResource(R.string.theme_dark)
-                            ),
-                            selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0),
-                            onSelect = { index -> scope.launch { vm.settings.setThemeMode(modes[index]) } },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.theme_palette_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.theme_palette_body),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(selectedTheme.blurbRes),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.primary.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        val pairs = AppThemeId.entries.chunked(2)
-                        pairs.forEachIndexed { index, pair ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                pair.forEach { theme ->
-                                    ThemeChoiceCard(
-                                        theme = theme,
-                                        selected = theme == selectedTheme,
-                                        accent = selectedAccent,
-                                        onClick = { scope.launch { vm.settings.setAppThemeKey(theme.key) } },
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    )
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                            if (index != pairs.lastIndex) Spacer(Modifier.height(12.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.accent_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.accent_body),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            AccentId.entries.forEach { accent ->
-                                AccentSwatch(
-                                    accent = accent,
-                                    theme = selectedTheme,
-                                    selected = accent == selectedAccent,
-                                    onClick = { scope.launch { vm.settings.setAccentKey(accent.key) } }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.surface_effect_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.surface_effect_body),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(selectedEffect.blurbRes),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.primary.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        val pairs = SurfaceEffectId.entries.chunked(2)
-                        pairs.forEachIndexed { index, pair ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                pair.forEach { effect ->
-                                    SurfaceEffectChoiceCard(
-                                        effect = effect,
-                                        selected = effect == selectedEffect,
-                                        onClick = {
-                                            scope.launch { vm.settings.setSurfaceEffectKey(effect.key) }
-                                        },
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    )
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                            if (index != pairs.lastIndex) Spacer(Modifier.height(12.dp))
-                        }
-                    }
-                }
-
-                SettingsPage.DEFAULTS -> SettingsSubScaffold(
-                    title = stringResource(R.string.defaults_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.default_currency_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.currency_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        AppListRow(
-                            title = currency,
-                            icon = AppIcons.Wallet,
-                            showChevron = true,
-                            onClick = { showCurrencyPicker = true }
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.default_reminder_label),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.lead_picker_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        LeadDaysPicker(
-                            value = lead,
-                            onValueChange = { days ->
-                                scope.launch {
-                                    vm.settings.setDefaultLeadDays(days)
-                                    leadStatus = leadSavedMsg
-                                }
-                            }
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        Text(
-                            text = if (lead == 0) {
-                                stringResource(R.string.lead_preview_today)
-                            } else {
-                                pluralStringResource(R.plurals.lead_preview_days, lead, lead)
-                            },
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        leadStatus?.let { text ->
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(text = text, style = AppTheme.type.bodySmall, color = tokens.primary.toColor())
-                        }
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.budget_section),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.budget_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        AppTextField(
-                            value = budgetDraft,
-                            onValueChange = { text ->
-                                budgetDraft = text.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
-                                budgetError = false
-                            },
-                            label = stringResource(R.string.budget_amount_label),
-                            placeholder = "0.00",
-                            isError = budgetError,
-                            supportingText = if (budgetError) {
-                                budgetInvalidMsg
-                            } else {
-                                stringResource(R.string.budget_amount_hint)
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            AppButton(
-                                label = stringResource(R.string.budget_save),
-                                onClick = {
-                                    val parsed = if (budgetDraft.isBlank()) 0L else MoneyUtils.parseToMinor(budgetDraft)
-                                    if (parsed == null || parsed < 0L || parsed > SettingsRepository.MAX_MONTHLY_BUDGET_MINOR) {
-                                        budgetError = true
-                                    } else {
-                                        budgetError = false
-                                        scope.launch {
-                                            vm.settings.setMonthlyBudgetMinor(parsed)
-                                            budgetStatus = budgetSavedMsg
-                                        }
-                                    }
-                                },
-                                style = AppButtonStyle.TONAL,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            AppButton(
-                                label = stringResource(R.string.budget_clear),
-                                onClick = {
-                                    budgetDraft = ""
-                                    budgetError = false
-                                    scope.launch {
-                                        vm.settings.setMonthlyBudgetMinor(0L)
-                                        budgetStatus = budgetSavedMsg
-                                    }
-                                },
-                                style = AppButtonStyle.OUTLINE,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        budgetStatus?.let { text ->
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(text = text, style = AppTheme.type.bodySmall, color = tokens.primary.toColor())
-                        }
-                    }
-                }
-
-                SettingsPage.NOTIFICATIONS -> SettingsSubScaffold(
-                    title = stringResource(R.string.notifications_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (notifGranted) AppIcons.Bell else AppIcons.BellOff,
-                                contentDescription = null,
-                                tint = tokens.primary.toColor(),
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
-                                style = AppTheme.type.titleSmall,
-                                color = tokens.onSurface.toColor(),
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (notifGranted) {
-                                Icon(
-                                    imageVector = AppIcons.Check,
-                                    contentDescription = null,
-                                    tint = tokens.primary.toColor(),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(if (notifGranted) R.string.reminders_9am_body else R.string.banners_only_body),
-                            style = AppTheme.type.bodyMedium,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            AppButton(
-                                label = stringResource(R.string.allow_notifications),
-                                onClick = { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                style = AppButtonStyle.TONAL,
-                                compact = true
-                            )
-                            AppButton(
-                                label = stringResource(R.string.open_settings_action),
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.fromParts("package", context.packageName, null)
-                                        )
-                                    )
-                                },
+                                label = stringResource(R.string.delete_label),
+                                onClick = { vm.deleteTemplate(template.id) },
                                 style = AppButtonStyle.TEXT,
                                 compact = true
                             )
                         }
-                        permissionStatus?.let { text ->
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(text = text, style = AppTheme.type.bodySmall, color = tokens.muted.toColor())
-                        }
-                        Spacer(Modifier.height(Spacing.lg))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AppIcons.Scan,
-                                contentDescription = null,
-                                tint = tokens.primary.toColor(),
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(if (detectionGranted) R.string.allowed_label else R.string.paused_label),
-                                style = AppTheme.type.titleSmall,
-                                color = tokens.onSurface.toColor(),
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (detectionGranted) {
-                                Icon(
-                                    imageVector = AppIcons.Check,
-                                    contentDescription = null,
-                                    tint = tokens.primary.toColor(),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(if (detectionGranted) R.string.detection_on_body else R.string.detection_off_body),
-                            style = AppTheme.type.bodyMedium,
-                            color = tokens.muted.toColor()
+                    )
+                    if (index != customTemplates.lastIndex) {
+                        HorizontalDivider(
+                            thickness = Layout.hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant
                         )
-                        Spacer(Modifier.height(Spacing.sm))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            AppButton(
-                                label = stringResource(R.string.allow_detection),
-                                onClick = {
-                                    try {
-                                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                    } catch (_: Exception) {
-                                        try {
-                                            context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                },
-                                style = AppButtonStyle.TONAL,
-                                compact = true
-                            )
-                            AppButton(
-                                label = stringResource(R.string.check_again),
-                                onClick = { detectionGranted = NotificationAccess.isEnabled(context) },
-                                style = AppButtonStyle.TEXT,
-                                compact = true
-                            )
-                        }
-                        if (draftCount > 0) {
-                            Spacer(Modifier.height(Spacing.sm))
-                            AppButton(
-                                label = pluralStringResource(R.plurals.subscriptions_detected_count, draftCount, draftCount),
-                                onClick = onOpenDrafts,
-                                style = AppButtonStyle.OUTLINE,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                SettingsPage.BACKUP -> SettingsSubScaffold(
-                    title = stringResource(R.string.backup_section),
-                    hazeState = hazeState,
-                    onBack = { pageName = SettingsPage.HUB.name }
-                ) {
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.backup_hint),
-                            style = AppTheme.type.bodyMedium,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            AppButton(
-                                label = stringResource(R.string.export_backup),
-                                onClick = { createDoc.launch("renewal-tracker-backup.json") },
-                                style = AppButtonStyle.TONAL,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            AppButton(
-                                label = stringResource(R.string.import_backup),
-                                onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) },
-                                style = AppButtonStyle.OUTLINE,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Spacer(Modifier.height(Spacing.sm))
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            AppButton(
-                                label = stringResource(R.string.csv_export_action),
-                                onClick = { createCsvDoc.launch("renewals.csv") },
-                                style = AppButtonStyle.OUTLINE,
-                                icon = AppIcons.FileSpreadsheet,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            AppButton(
-                                label = stringResource(R.string.excel_export_action),
-                                onClick = { createExcelDoc.launch("renewals-report.xlsx") },
-                                style = AppButtonStyle.OUTLINE,
-                                icon = AppIcons.FileSpreadsheet,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        backupStatus?.let { text ->
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(text = text, style = AppTheme.type.bodyMedium, color = tokens.onSurface.toColor())
-                        }
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        SwitchRow(
-                            title = stringResource(R.string.scheduled_backup_title),
-                            subtitle = stringResource(R.string.scheduled_backup_subtitle),
-                            checked = scheduledBackupEnabled,
-                            onCheckedChange = { vm.setScheduledBackup(it) },
-                            icon = AppIcons.Shield
-                        )
-                        if (scheduledBackupEnabled) {
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(
-                                text = stringResource(R.string.backup_interval_label),
-                                style = AppTheme.type.titleSmall,
-                                color = tokens.onSurface.toColor()
-                            )
-                            Spacer(Modifier.height(Spacing.xs))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                            ) {
-                                listOf(1, 3, 7, 14, 30).forEach { days ->
-                                    AppChip(
-                                        label = when (days) {
-                                            1 -> stringResource(R.string.backup_interval_daily)
-                                            7 -> stringResource(R.string.backup_interval_weekly)
-                                            30 -> stringResource(R.string.backup_interval_monthly)
-                                            else -> pluralStringResource(R.plurals.backup_interval_days, days, days)
-                                        },
-                                        selected = backupIntervalDays == days,
-                                        onClick = { vm.setBackupIntervalDays(days) }
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(Spacing.sm))
-                        Text(
-                            text = if (backupLastMs > 0L) {
-                                stringResource(R.string.backup_last_run, formatPaymentTime(backupLastMs))
-                            } else {
-                                stringResource(R.string.backup_never_run)
-                            },
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        AppButton(
-                            label = stringResource(R.string.backup_now_action),
-                            onClick = {
-                                vm.backupNowLocal { ok ->
-                                    backupStatus = if (ok) localBackupSavedMsg else exportFailedMsg
-                                }
-                            },
-                            style = AppButtonStyle.TONAL,
-                            icon = AppIcons.Download,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (backupLastMs > 0L) {
-                            Spacer(Modifier.height(Spacing.xs))
-                            AppButton(
-                                label = stringResource(R.string.restore_local_action),
-                                onClick = {
-                                    scope.launch {
-                                        val latestJson = withContext(Dispatchers.IO) {
-                                            LocalBackupStore.list(context).firstOrNull()?.let { latest ->
-                                                runCatching { LocalBackupStore.readText(latest.file) }.getOrNull()
-                                            }
-                                        }
-                                        if (latestJson == null) {
-                                            backupStatus = importFailedMsg
-                                        } else {
-                                            vm.buildImportPreview(latestJson).fold(
-                                                onSuccess = { preview -> pendingImport = preview },
-                                                onFailure = { backupStatus = importFailedMsg }
-                                            )
-                                        }
-                                    }
-                                },
-                                style = AppButtonStyle.OUTLINE,
-                                icon = AppIcons.Undo,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.backup_local_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    GlassCard(hazeState = hazeState, shape = AppTheme.shapes.xlShape) {
-                        Text(
-                            text = stringResource(R.string.custom_templates_title),
-                            style = AppTheme.type.titleSmall,
-                            color = tokens.onSurface.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.custom_templates_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = tokens.muted.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        if (customTemplates.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.custom_templates_empty),
-                                style = AppTheme.type.bodySmall,
-                                color = tokens.muted.toColor()
-                            )
-                        } else {
-                            customTemplates.forEachIndexed { index, template ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = Spacing.xs),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = template.name,
-                                            style = AppTheme.type.titleSmall,
-                                            color = tokens.onSurface.toColor()
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        val costPart = if (template.costMinor > 0L) {
-                                            MoneyUtils.format(template.costMinor, template.currencyCode)
-                                        } else {
-                                            null
-                                        }
-                                        Text(
-                                            text = listOfNotNull(
-                                                categoryLabel(template.category),
-                                                recurrenceLabel(template.recurrence),
-                                                costPart,
-                                                ReminderPlan.formatTime(
-                                                    template.reminderTimeMinutes,
-                                                    backupIs24Hour,
-                                                    backupLocale
-                                                )
-                                            ).joinToString(" \u00B7 "),
-                                            style = AppTheme.type.bodySmall,
-                                            color = tokens.muted.toColor()
-                                        )
-                                    }
-                                    Spacer(Modifier.width(Spacing.sm))
-                                    AppButton(
-                                        label = stringResource(R.string.delete_label),
-                                        onClick = { vm.deleteTemplate(template.id) },
-                                        style = AppButtonStyle.TEXT,
-                                        compact = true
-                                    )
-                                }
-                                if (index != customTemplates.lastIndex) {
-                                    HorizontalDivider(color = tokens.outlineSoft.toColor())
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -1185,229 +1512,160 @@ fun SettingsScreen(
             dismissLabel = stringResource(R.string.cancel_label),
             icon = AppIcons.Upload,
             extraContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xxs)
+                ) {
                     summaryLines.forEach { line ->
                         Text(
                             text = line,
-                            style = AppTheme.type.bodyMedium,
-                            color = tokens.onSurface.toColor()
+                            style = RenewalTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                AppButton(
-                    label = stringResource(R.string.import_replace_action),
-                    onClick = { applyImport(true) },
-                    style = AppButtonStyle.DANGER,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        )
-    }
-
-    if (showPinDialog) {
-        AppDialog(
-            title = stringResource(R.string.lock_pin_dialog_title),
-            body = stringResource(R.string.lock_pin_dialog_body),
-            confirmLabel = stringResource(R.string.lock_turn_on),
-            onConfirm = {
-                when {
-                    !PinHasher.isValidPinFormat(pin) -> pinErrorRes = R.string.lock_pin_invalid
-                    pin != pinConfirm -> pinErrorRes = R.string.lock_pin_mismatch
-                    else -> {
-                        vm.setAppLockWithPin(true, pin)
-                        showPinDialog = false
-                        securityStatus = appLockOnMsg
-                    }
-                }
-            },
-            onDismiss = { showPinDialog = false },
-            dismissLabel = stringResource(R.string.lock_cancel),
-            icon = AppIcons.Fingerprint,
-            extraContent = {
-                AppTextField(
-                    value = pin,
-                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },
-                    label = stringResource(R.string.lock_pin_label),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                AppTextField(
-                    value = pinConfirm,
-                    onValueChange = { pinConfirm = it.filter { c -> c.isDigit() }.take(8) },
-                    label = stringResource(R.string.lock_pin_confirm),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                )
-                pinErrorRes?.let { res ->
                     Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = stringResource(res),
-                        style = AppTheme.type.bodySmall,
-                        color = tokens.error.toColor()
+                    AppButton(
+                        label = stringResource(R.string.import_replace_action),
+                        onClick = { applyImport(true) },
+                        style = AppButtonStyle.DANGER,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         )
-    }
-
-    if (showCurrencyPicker) {
-        AppDialog(
-            title = stringResource(R.string.default_currency_label),
-            body = stringResource(R.string.currency_hint),
-            confirmLabel = stringResource(R.string.cancel_label),
-            onConfirm = { showCurrencyPicker = false },
-            onDismiss = { showCurrencyPicker = false },
-            icon = AppIcons.Wallet,
-            extraContent = {
-                AppSearchField(
-                    value = currencyQuery,
-                    onValueChange = { currencyQuery = it },
-                    placeholder = stringResource(R.string.search_services_hint),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    CURRENCIES
-                        .filter { currencyQuery.isBlank() || it.contains(currencyQuery.trim(), ignoreCase = true) }
-                        .forEach { code ->
-                            AppListRow(
-                                title = code,
-                                icon = AppIcons.Wallet,
-                                showChevron = code == currency,
-                                onClick = {
-                                    scope.launch { vm.settings.setCurrency(code) }
-                                    showCurrencyPicker = false
-                                }
-                            )
-                        }
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun SettingsHubScaffold(
-    hazeState: HazeState?,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val tokens = AppTheme.tokens
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = Spacing.lg,
-                end = Spacing.lg,
-                top = Spacing.lg,
-                bottom = dockClearanceWithInsets()
-            )
-    ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = AppTheme.type.displaySmall,
-            color = tokens.onBackground.toColor()
-        )
-        Spacer(Modifier.height(Spacing.xxs))
-        Text(
-            text = stringResource(R.string.settings_summary_body),
-            style = AppTheme.type.bodySmall,
-            color = tokens.muted.toColor()
-        )
-        Spacer(Modifier.height(Spacing.lg))
-        content()
     }
 }
 
 @Composable
 private fun SettingsSubScaffold(
     title: String,
-    hazeState: HazeState?,
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = Spacing.lg,
-                end = Spacing.lg,
-                top = Spacing.lg,
-                bottom = dockClearanceWithInsets()
-            )
+            .navigationBarsPadding()
     ) {
-        GlassTopBar(
-            hazeState = hazeState,
+        AppTopBar(
             title = title,
             onBack = onBack,
             backContentDescription = stringResource(R.string.back_label)
         )
-        Spacer(Modifier.height(Spacing.lg))
-        content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = Layout.edge,
+                    end = Layout.edge,
+                    top = Spacing.xs,
+                    bottom = Spacing.xxl
+                ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            content = content
+        )
     }
 }
 
 @Composable
-private fun SettingsGroupCard(
-    hazeState: HazeState?,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    GlassCard(
-        hazeState = hazeState,
-        shape = AppTheme.shapes.xlShape,
-        contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.xxs)
-    ) {
-        content()
-    }
+private fun SettingsGroupCard(content: @Composable ColumnScope.() -> Unit) {
+    AppCard(
+        contentPadding = PaddingValues(vertical = Spacing.xxs),
+        content = content
+    )
 }
 
 @Composable
 private fun SettingsDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.md)
-            .height(1.dp)
-            .background(AppTheme.tokens.outlineSoft.toColor().copy(alpha = 0.65f))
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = Spacing.md),
+        thickness = Layout.hairline,
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SingleLeadDaysPicker(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val presets = (listOf(0, 1, 2, 3, 5, 7, 14, 30) + value.coerceIn(0, 30)).distinct().sorted()
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        presets.forEach { days ->
+            AppFilterChip(
+                label = if (days == 0) {
+                    stringResource(R.string.lead_on_day)
+                } else {
+                    pluralStringResource(R.plurals.days_count, days, days)
+                },
+                selected = days == value,
+                onClick = { onValueChange(days) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun GrantedCheck() {
+    Icon(
+        imageVector = AppIcons.Check,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(18.dp)
+    )
+}
+
+@Composable
+private fun joinedMeta(parts: List<String>): String = when (parts.size) {
+    0 -> ""
+    1 -> parts[0]
+    2 -> stringResource(R.string.meta_pair, parts[0], parts[1])
+    3 -> stringResource(
+        R.string.meta_pair,
+        stringResource(R.string.meta_pair, parts[0], parts[1]),
+        parts[2]
+    )
+    else -> stringResource(
+        R.string.meta_pair,
+        stringResource(R.string.meta_pair, parts[0], parts[1]),
+        stringResource(R.string.meta_pair, parts[2], parts[3])
     )
 }
 
 @Composable
 private fun ThemeChoiceCard(
-    theme: AppThemeId,
+    theme: ThemeKey,
     selected: Boolean,
-    accent: AccentId,
+    accent: AccentKey,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tokens = AppTheme.tokens
-    val light = remember(theme, accent) { ThemeRegistry.tokens(theme.key, accent.key, false) }
-    val dark = remember(theme, accent) { ThemeRegistry.tokens(theme.key, accent.key, true) }
-    val shape = AppTheme.shapes.lgShape
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) tokens.surfaceHigh.toColor() else tokens.surface.toColor())
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) tokens.primary.toColor() else tokens.outlineSoft.toColor(),
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp)
+    val colors = MaterialTheme.colorScheme
+    val light = remember(theme, accent) { resolveRenewalColors(theme, accent, false) }
+    val dark = remember(theme, accent) { resolveRenewalColors(theme, accent, true) }
+    AppCard(
+        onClick = onClick,
+        modifier = modifier.semantics { this.selected = selected },
+        containerColor = if (selected) colors.surfaceContainerHigh else colors.surface,
+        contentPadding = PaddingValues(Spacing.sm),
+        border = BorderStroke(
+            width = if (selected) Layout.hairline * 2f else Layout.hairline,
+            color = if (selected) colors.primary else colors.outlineVariant
+        )
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(AppTheme.shapes.smShape)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
         ) {
             ThemePreviewHalf(light, Modifier.weight(1f))
             ThemePreviewHalf(dark, Modifier.weight(1f))
@@ -1415,69 +1673,62 @@ private fun ThemeChoiceCard(
         Spacer(Modifier.height(Spacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(theme.nameRes),
-                style = AppTheme.type.labelMedium,
-                color = tokens.onSurface.toColor(),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 9.5.sp,
-                    maxFontSize = 13.sp,
-                    stepSize = 0.5.sp
-                ),
+                text = stringResource(themeNameRes(theme)),
+                style = RenewalTheme.typography.labelMedium,
+                color = colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             if (selected) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = tokens.primary.toColor(),
+                    tint = colors.primary,
                     modifier = Modifier.size(16.dp)
                 )
             }
         }
         if (selected) {
-            Spacer(Modifier.height(Spacing.xs))
+            Spacer(Modifier.height(Spacing.xxs))
             Text(
-                text = stringResource(theme.blurbRes),
-                style = AppTheme.type.bodySmall,
-                color = tokens.muted.toColor()
+                text = stringResource(themeHintRes(theme)),
+                style = RenewalTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
         }
     }
 }
 
 @Composable
-private fun ThemePreviewHalf(tokens: ThemeTokens, modifier: Modifier = Modifier) {
+private fun ThemePreviewHalf(colors: RenewalColors, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .fillMaxSize()
-            .background(tokens.background.toColor())
-            .padding(8.dp)
+            .heightIn(min = Layout.primaryControl)
+            .clip(RenewalTheme.shapes.shape)
+            .background(colors.background.toColor())
+            .padding(Spacing.xs)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(16.dp)
                     .clip(CircleShape)
-                    .background(tokens.primary.toColor())
+                    .background(colors.primary.toColor())
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.xxs))
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.8f)
-                    .height(5.dp)
-                    .clip(AppTheme.shapes.pill)
-                    .background(tokens.primaryContainer.toColor())
+                    .height(Spacing.xxs)
+                    .clip(RenewalTheme.shapes.pillShape)
+                    .background(colors.primaryContainer.toColor())
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.xxs))
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.55f)
-                    .height(4.dp)
-                    .clip(AppTheme.shapes.pill)
-                    .background(tokens.muted.toColor().copy(alpha = 0.5f))
+                    .height(Spacing.xxs)
+                    .clip(RenewalTheme.shapes.pillShape)
+                    .background(colors.onSurfaceVariant.toColor().copy(alpha = 0.5f))
             )
         }
     }
@@ -1485,269 +1736,163 @@ private fun ThemePreviewHalf(tokens: ThemeTokens, modifier: Modifier = Modifier)
 
 @Composable
 private fun AccentSwatch(
-    accent: AccentId,
-    theme: AppThemeId,
+    accent: AccentKey,
+    theme: ThemeKey,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tokens = AppTheme.tokens
-    val swatch = remember(accent, theme) { ThemeRegistry.swatchArgb(theme, accent) }
-    val color = swatch.toColor()
-    val checkTint = if (color.luminance() > 0.55f) Color.Black else Color.White
+    val colors = MaterialTheme.colorScheme
+    val resolved = remember(theme, accent) { resolveRenewalColors(theme, accent, false) }
+    val swatch = resolved.primary.toColor()
+    val checkTint = resolved.onPrimary.toColor()
+    val haptics = RenewalTheme.haptics
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(64.dp)
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .clip(RenewalTheme.shapes.shape)
+            .semantics { this.selected = selected }
+            .clickable {
+                haptics.perform(HapticSemantic.Selection)
+                onClick()
+            }
     ) {
         Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(color)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) tokens.onSurface.toColor() else tokens.outlineSoft.toColor(),
-                    shape = CircleShape
-                ),
+            modifier = Modifier.size(Layout.touchTarget),
             contentAlignment = Alignment.Center
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = AppIcons.Check,
-                    contentDescription = null,
-                    tint = checkTint,
-                    modifier = Modifier.size(18.dp)
-                )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .border(
+                        width = if (selected) Layout.hairline * 2f else Layout.hairline,
+                        color = if (selected) colors.onSurface else colors.outlineVariant,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = null,
+                        tint = checkTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(Spacing.xs))
         Text(
-            text = stringResource(accent.labelRes),
-            style = AppTheme.type.labelSmall,
-            color = if (selected) tokens.onSurface.toColor() else tokens.muted.toColor(),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+            text = stringResource(accentNameRes(accent)),
+            style = RenewalTheme.typography.labelSmall,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = 8.5.sp,
-                maxFontSize = 12.sp,
-                stepSize = 0.5.sp
-            )
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
 @Composable
 private fun SurfaceEffectChoiceCard(
-    effect: SurfaceEffectId,
+    effectKey: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tokens = AppTheme.tokens
-    val shape = AppTheme.shapes.lgShape
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) tokens.surfaceHigh.toColor() else tokens.surface.toColor().copy(alpha = 0.92f))
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) tokens.primary.toColor() else tokens.outlineSoft.toColor(),
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp)
+    val colors = MaterialTheme.colorScheme
+    AppCard(
+        onClick = onClick,
+        modifier = modifier.semantics { this.selected = selected },
+        containerColor = if (selected) colors.surfaceContainerHigh else colors.surface,
+        contentPadding = PaddingValues(Spacing.sm),
+        border = BorderStroke(
+            width = if (selected) Layout.hairline * 2f else Layout.hairline,
+            color = if (selected) colors.primary else colors.outlineVariant
+        )
     ) {
-        SurfaceEffectPreview(effect)
+        SurfaceEffectPreview(effectKey)
         Spacer(Modifier.height(Spacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(effect.nameRes),
-                style = AppTheme.type.labelMedium,
-                color = tokens.onSurface.toColor(),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 9.5.sp,
-                    maxFontSize = 13.sp,
-                    stepSize = 0.5.sp
-                ),
+                text = stringResource(effectNameRes(effectKey)),
+                style = RenewalTheme.typography.labelMedium,
+                color = colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             if (selected) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = tokens.primary.toColor(),
+                    tint = colors.primary,
                     modifier = Modifier.size(16.dp)
                 )
             }
         }
-        Spacer(Modifier.height(Spacing.xs))
+        Spacer(Modifier.height(Spacing.xxs))
         Text(
-            text = stringResource(effect.blurbRes),
-            style = AppTheme.type.bodySmall,
-            color = tokens.muted.toColor()
+            text = stringResource(effectHintRes(effectKey)),
+            style = RenewalTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant
         )
     }
 }
 
 @Composable
-private fun SurfaceEffectPreview(effect: SurfaceEffectId, modifier: Modifier = Modifier) {
-    val tokens = AppTheme.tokens
-    val isDark = tokens.isDark
-    val shape = AppTheme.shapes.smShape
-    val surface = tokens.surface.toColor()
-    val primary = tokens.primary.toColor()
-    val outlineSoft = tokens.outlineSoft.toColor()
-    val ink = tokens.onSurface.toColor()
-    val shadow = tokens.shadowTint.toColor()
-    val neuBaseArgb = blendArgb(tokens.surface, tokens.background, 0.52f)
+private fun SurfaceEffectPreview(effectKey: String, modifier: Modifier = Modifier) {
+    val colors = RenewalTheme.colors
+    val shape = RenewalTheme.shapes.shape
+    val treatment = surfaceTreatmentFor(effectKey)
+    val standardFill = (if (colors.isDark) colors.surfaceContainer else colors.surface).toColor()
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .heightIn(min = Layout.touchTarget)
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        tokens.auroraA.toColor(),
-                        tokens.auroraB.toColor(),
-                        tokens.tertiary.toColor()
-                    )
-                )
-            ),
+            .background(colors.surfaceContainerHigh.toColor())
+            .padding(Spacing.xs),
         contentAlignment = Alignment.Center
     ) {
-        when (effect) {
-            SurfaceEffectId.GLASS -> Box(
-                Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(24.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.56f)
+                .heightIn(min = Spacing.md)
+                .clip(RenewalTheme.shapes.pillShape)
+                .background(colors.primaryContainer.toColor())
+        )
+        when (treatment) {
+            SurfaceTreatment.GLASS_CHROME -> Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.82f)
+                    .heightIn(min = Spacing.xxl)
                     .clip(shape)
                     .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDark) 0.20f else 0.55f),
-                                surface.copy(alpha = if (isDark) 0.10f else 0.22f)
-                            )
-                        )
+                        colors.glassTint.toColor().copy(alpha = colors.glassAlpha.coerceIn(0f, 1f))
                     )
+                    .border(Layout.hairline, colors.glassBorder.toColor(), shape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.xs)
+                        .heightIn(min = Spacing.xxs)
+                        .clip(RenewalTheme.shapes.pillShape)
+                        .background(colors.glassHighlight.toColor().copy(alpha = 0.45f))
+                )
+            }
+            SurfaceTreatment.STANDARD -> Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.82f)
+                    .heightIn(min = Spacing.xxl)
+                    .clip(shape)
+                    .background(standardFill)
                     .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.95f),
-                                outlineSoft.copy(alpha = 0.25f)
-                            )
-                        ),
-                        shape
+                        width = Layout.hairline,
+                        color = colors.outlineVariant.toColor()
+                            .copy(alpha = if (colors.isDark) 0.85f else 0.80f),
+                        shape = shape
                     )
             )
-            SurfaceEffectId.SOLID -> Box(
-                Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(24.dp)
-                    .clip(shape)
-                    .background(surface)
-                    .border(1.dp, outlineSoft, shape)
-            )
-            SurfaceEffectId.SOFT -> Box(
-                Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(24.dp)
-                    .shadow(6.dp, shape, clip = false, ambientColor = shadow, spotColor = shadow)
-                    .clip(shape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                blendArgb(tokens.surface, 0xFFFFFFFF, if (isDark) 0.06f else 0.45f).toColor(),
-                                surface
-                            )
-                        )
-                    )
-                    .border(1.dp, outlineSoft.copy(alpha = 0.5f), shape)
-            )
-            SurfaceEffectId.TINTED -> Box(
-                Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(24.dp)
-                    .clip(shape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                blendArgb(tokens.surface, tokens.primaryContainer, if (isDark) 0.62f else 0.48f).toColor(),
-                                blendArgb(tokens.surface, tokens.primaryContainer, if (isDark) 0.30f else 0.20f).toColor()
-                            )
-                        )
-                    )
-                    .border(1.dp, primary.copy(alpha = 0.55f), shape)
-            )
-            SurfaceEffectId.NEUMORPHIC -> Box(
-                Modifier.fillMaxWidth(0.8f).height(24.dp)
-            ) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .offset(x = 2.dp, y = 2.dp)
-                        .clip(shape)
-                        .background(if (isDark) Color.Black.copy(alpha = 0.55f) else shadow.copy(alpha = 0.28f))
-                )
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .offset(x = (-2).dp, y = (-2).dp)
-                        .clip(shape)
-                        .background(Color.White.copy(alpha = if (isDark) 0.10f else 0.85f))
-                )
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(shape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    blendArgb(neuBaseArgb, 0xFFFFFFFF, if (isDark) 0.06f else 0.5f).toColor(),
-                                    neuBaseArgb.toColor(),
-                                    blendArgb(neuBaseArgb, 0xFF000000, if (isDark) 0.26f else 0.07f).toColor()
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (isDark) 0.24f else 0.85f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f)
-                                )
-                            ),
-                            shape
-                        )
-                )
-            }
-            SurfaceEffectId.OUTLINE -> Box(
-                Modifier.fillMaxWidth(0.8f).height(24.dp)
-            ) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .offset(x = 3.dp, y = 3.dp)
-                        .clip(shape)
-                        .background(ink.copy(alpha = if (isDark) 0.55f else 0.85f))
-                )
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(shape)
-                        .background(surface)
-                        .border(1.5.dp, ink.copy(alpha = if (isDark) 0.8f else 0.9f), shape)
-                )
-            }
         }
     }
 }

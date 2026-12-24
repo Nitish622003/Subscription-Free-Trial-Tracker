@@ -7,6 +7,13 @@ import kotlinx.serialization.Serializable
 @Serializable data object InsightsRoute
 @Serializable data object CalendarRoute
 @Serializable data object SettingsRoute
+@Serializable data object SettingsAccountRoute
+@Serializable data object SettingsPremiumRoute
+@Serializable data object SettingsSecurityRoute
+@Serializable data object SettingsAppearanceRoute
+@Serializable data object SettingsDefaultsRoute
+@Serializable data object SettingsNotificationsRoute
+@Serializable data object SettingsBackupRoute
 @Serializable data object AddRoute
 @Serializable data object OnboardingRoute
 @Serializable data object SignInRoute
@@ -45,6 +52,14 @@ fun Any.destinationSpec(): DestinationSpec = when (this) {
         showsAddAction = true,
         paneBehavior = PaneBehavior.FULL_SCREEN
     )
+    SettingsAccountRoute, SettingsPremiumRoute, SettingsSecurityRoute, SettingsAppearanceRoute,
+    SettingsDefaultsRoute, SettingsNotificationsRoute, SettingsBackupRoute ->
+        DestinationSpec(
+            topLevel = false,
+            hidesDock = true,
+            showsAddAction = false,
+            paneBehavior = PaneBehavior.FULL_SCREEN
+        )
     is DetailRoute -> DestinationSpec(
         topLevel = false,
         hidesDock = true,

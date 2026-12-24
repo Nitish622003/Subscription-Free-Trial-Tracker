@@ -1,8 +1,6 @@
 package com.app.myapplication.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -41,30 +38,30 @@ import com.app.myapplication.R
 import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.design.components.AppButton
-import com.app.myapplication.ui.design.components.AppButtonStyle
-import com.app.myapplication.ui.design.components.AppDialog
-import com.app.myapplication.ui.design.components.AppIconButton
-import com.app.myapplication.ui.design.components.AppIconButtonStyle
-import com.app.myapplication.ui.design.components.AppTextField
-import com.app.myapplication.ui.design.components.BrandMark
-import com.app.myapplication.ui.design.components.InfoBanner
-import com.app.myapplication.ui.design.effects.GlassCard
-import com.app.myapplication.ui.design.effects.pressScale
-import com.app.myapplication.ui.design.icons.AppIcons
-import com.app.myapplication.ui.design.theme.AppTheme
-import com.app.myapplication.ui.design.theme.CardContentPadding
-import com.app.myapplication.ui.design.theme.Spacing
-import com.app.myapplication.ui.design.theme.toColor
+import com.app.myapplication.ui.components.AppButton
+import com.app.myapplication.ui.components.AppButtonStyle
+import com.app.myapplication.ui.components.AppCard
+import com.app.myapplication.ui.components.AppDialog
+import com.app.myapplication.ui.components.AppIconButton
+import com.app.myapplication.ui.components.AppIconButtonStyle
+import com.app.myapplication.ui.components.AppIcons
+import com.app.myapplication.ui.components.AppTextField
+import com.app.myapplication.ui.components.BrandMark
+import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.Overline
 import com.app.myapplication.ui.localizedAuthError
 import com.app.myapplication.ui.localizedValidationMessage
+import com.app.myapplication.ui.theme.Layout
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.toColor
 
 // ---------------------------------------------------------------------------
 // Shared auth chrome
 // ---------------------------------------------------------------------------
 
 /**
- * Editorial auth shell: transparent over the app's root aurora backdrop, safe-area + IME
+ * Auth shell: transparent over the app's root Layer 1 background, safe-area + IME
  * aware, scrollable on short screens and capped to a readable column width on tablets.
  */
 @Composable
@@ -74,7 +71,7 @@ private fun AuthScaffold(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tokens = AppTheme.tokens
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -86,11 +83,15 @@ private fun AuthScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.xl)
+                .padding(horizontal = Layout.edge)
                 .padding(top = Spacing.xs, bottom = Spacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
+            ) {
                 AppIconButton(
                     icon = AppIcons.Back,
                     contentDescription = stringResource(R.string.back_label),
@@ -100,22 +101,18 @@ private fun AuthScaffold(
                 Spacer(Modifier.height(Spacing.lg))
                 BrandMark(size = 56)
                 Spacer(Modifier.height(Spacing.md))
-                Text(
-                    text = stringResource(R.string.app_name).uppercase(),
-                    style = AppTheme.type.overline,
-                    color = tokens.primary.toColor()
-                )
+                Overline(text = stringResource(R.string.app_name))
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = title,
-                    style = AppTheme.type.displayLarge,
-                    color = tokens.onBackground.toColor()
+                    style = RenewalTheme.typography.displayLarge,
+                    color = colors.onBackground
                 )
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
                     text = subtitle,
-                    style = AppTheme.type.bodyLarge,
-                    color = tokens.muted.toColor()
+                    style = RenewalTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant
                 )
                 Spacer(Modifier.height(Spacing.xl))
                 content()
@@ -133,42 +130,15 @@ private fun DemoBanner(vm: AppViewModel) {
     )
 }
 
-/** Server/auth failures are stored raw and always resolved through [localizedAuthError]. */
+/** Auth failures hold typed codes and are always resolved through [localizedAuthError]. */
 @Composable
 private fun AuthErrorBanner(message: String?) {
     val text = localizedAuthError(message) ?: return
     InfoBanner(
         text = text,
         icon = AppIcons.AlertTriangle,
-        container = AppTheme.tokens.errorContainer.toColor(),
-        content = AppTheme.tokens.onErrorContainer.toColor()
-    )
-}
-
-@Composable
-private fun AuthTextLink(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val tokens = AppTheme.tokens
-    val interaction = remember { MutableInteractionSource() }
-    Text(
-        text = text,
-        style = AppTheme.type.labelMedium,
-        color = if (enabled) tokens.primary.toColor() else tokens.muted.toColor(),
-        modifier = modifier
-            .pressScale(interaction, enabled = enabled, pressedScale = 0.95f)
-            .clip(AppTheme.shapes.pill)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(bounded = false, color = tokens.primary.toColor()),
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm)
+        container = MaterialTheme.colorScheme.errorContainer,
+        content = MaterialTheme.colorScheme.onErrorContainer
     )
 }
 
@@ -183,7 +153,6 @@ private fun AuthPasswordField(
     keyboardType: KeyboardType = KeyboardType.Password
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    val tokens = AppTheme.tokens
     AppTextField(
         value = value,
         onValueChange = onValueChange,
@@ -191,22 +160,14 @@ private fun AuthPasswordField(
         modifier = modifier,
         leadingIcon = AppIcons.Lock,
         trailingIcon = {
-            val interaction = remember { MutableInteractionSource() }
-            Text(
-                text = stringResource(if (visible) R.string.hide_label else R.string.show_label),
-                style = AppTheme.type.labelMedium,
-                color = if (enabled) tokens.primary.toColor() else tokens.muted.toColor(),
-                modifier = Modifier
-                    .pressScale(interaction, enabled = enabled, pressedScale = 0.94f)
-                    .clip(AppTheme.shapes.pill)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = ripple(bounded = false, color = tokens.primary.toColor()),
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClick = { visible = !visible }
-                    )
-                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+            AppIconButton(
+                icon = AppIcons.Eye,
+                contentDescription = stringResource(
+                    if (visible) R.string.hide_label else R.string.show_label
+                ),
+                onClick = { visible = !visible },
+                style = AppIconButtonStyle.GHOST,
+                enabled = enabled
             )
         },
         isError = errorText != null,
@@ -220,26 +181,31 @@ private fun AuthPasswordField(
 
 @Composable
 private fun PasswordStrength(label: String, level: Int) {
-    val tokens = AppTheme.tokens
+    val renewal = RenewalTheme.colors
     val strengthColor = when (level) {
-        1 -> tokens.error
-        2 -> tokens.warning
-        else -> tokens.success
-    }.toColor()
-    Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
+        1 -> renewal.error.toColor()
+        2 -> renewal.warning.toColor()
+        else -> renewal.success.toColor()
+    }
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.xs)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
         ) {
             repeat(3) { index ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(4.dp)
-                        .clip(AppTheme.shapes.pill)
+                        .height(Spacing.xxs)
+                        .clip(RenewalTheme.shapes.pillShape)
                         .background(
-                            if (index < level) strengthColor else tokens.outlineSoft.toColor(),
-                            AppTheme.shapes.pill
+                            if (index < level) strengthColor else track,
+                            RenewalTheme.shapes.pillShape
                         )
                 )
             }
@@ -247,7 +213,7 @@ private fun PasswordStrength(label: String, level: Int) {
         Spacer(Modifier.height(Spacing.xs))
         Text(
             text = label,
-            style = AppTheme.type.bodySmall,
+            style = RenewalTheme.typography.bodySmall,
             color = strengthColor
         )
     }
@@ -257,13 +223,14 @@ private fun PasswordStrength(label: String, level: Int) {
 // Screens
 // ---------------------------------------------------------------------------
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SignInScreen(
     vm: AppViewModel,
     onSignUp: () -> Unit,
     onForgot: () -> Unit,
     onDone: () -> Unit,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -284,13 +251,7 @@ fun SignInScreen(
             DemoBanner(vm)
             Spacer(Modifier.height(Spacing.md))
         }
-        GlassCard(
-            hazeState = null,
-            modifier = Modifier.fillMaxWidth(),
-            shape = AppTheme.shapes.xlShape,
-            contentPadding = CardContentPadding,
-            elevation = 10.dp
-        ) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             AppTextField(
                 value = email,
                 onValueChange = { email = it; serverError = null },
@@ -315,9 +276,11 @@ fun SignInScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                AuthTextLink(
-                    text = stringResource(R.string.auth_forgot),
+                AppButton(
+                    label = stringResource(R.string.auth_forgot),
                     onClick = onForgot,
+                    style = AppButtonStyle.TEXT,
+                    compact = true,
                     enabled = !busy
                 )
             }
@@ -337,7 +300,7 @@ fun SignInScreen(
                             busy = false
                             when (r) {
                                 is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.message
+                                is AuthResult.Failure -> serverError = r.code
                             }
                         }
                     }
@@ -357,7 +320,7 @@ fun SignInScreen(
                             busy = false
                             when (r) {
                                 is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.message
+                                is AuthResult.Failure -> serverError = r.code
                             }
                         }
                     },
@@ -379,11 +342,12 @@ fun SignInScreen(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SignUpScreen(
     vm: AppViewModel,
     onBackToSignIn: () -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -419,13 +383,7 @@ fun SignUpScreen(
             DemoBanner(vm)
             Spacer(Modifier.height(Spacing.md))
         }
-        GlassCard(
-            hazeState = null,
-            modifier = Modifier.fillMaxWidth(),
-            shape = AppTheme.shapes.xlShape,
-            contentPadding = CardContentPadding,
-            elevation = 10.dp
-        ) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             AppTextField(
                 value = email,
                 onValueChange = { email = it; serverError = null },
@@ -478,7 +436,7 @@ fun SignUpScreen(
                             busy = false
                             when (r) {
                                 is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.message
+                                is AuthResult.Failure -> serverError = r.code
                             }
                         }
                     }
@@ -499,8 +457,12 @@ fun SignUpScreen(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
-fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun ForgotPasswordScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
     var email by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -519,13 +481,7 @@ fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
             DemoBanner(vm)
             Spacer(Modifier.height(Spacing.md))
         }
-        GlassCard(
-            hazeState = null,
-            modifier = Modifier.fillMaxWidth(),
-            shape = AppTheme.shapes.xlShape,
-            contentPadding = CardContentPadding,
-            elevation = 10.dp
-        ) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             AppTextField(
                 value = email,
                 onValueChange = { email = it; serverError = null },
@@ -556,7 +512,7 @@ fun ForgotPasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                                     sentTo = r.user.email ?: email
                                     showDialog = true
                                 }
-                                is AuthResult.Failure -> serverError = r.message
+                                is AuthResult.Failure -> serverError = r.code
                             }
                         }
                     }

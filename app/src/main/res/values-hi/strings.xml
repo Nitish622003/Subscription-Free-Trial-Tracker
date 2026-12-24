@@ -9,23 +9,23 @@
     <string name="widget_add_sub">शुरू करने के लिए सदस्यता जोड़ें</string>
 
     <string name="paywall_title">Renewals Premium</string>
-    <string name="paywall_subtitle">असीमित ट्रैकिंग। कोई विज्ञापन नहीं। कभी नहीं।</string>
-    <string name="paywall_headline">रिमाइंडर की जगह कभी खत्म न हो</string>
-    <string name="paywall_body">मुफ़्त प्लान में %1$d सक्रिय आइटम ट्रैक होते हैं। Premium से असीमित ट्रैकिंग खुलती है, ताकि हर सदस्यता और ट्रायल कवर हो।</string>
+    <string name="paywall_headline">मुफ़्त प्लान: %1$d सक्रिय आइटम</string>
+    <string name="paywall_body">मुफ़्त प्लान %1$d तक सक्रिय सदस्यताएँ और ट्रायल ट्रैक करता है। Premium यह सीमा हटा देता है। Google Play मासिक प्लान हर महीने और वार्षिक प्लान साल में एक बार बिल करता है; दोनों रद्द न करने पर अपने आप नवीनीकृत होते हैं।</string>
     <string name="paywall_benefit_unlimited">असीमित सक्रिय सदस्यताएँ और ट्रायल</string>
-    <string name="paywall_benefit_private">सब कुछ आपके डिवाइस पर रहता है — कोई विज्ञापन नहीं, कभी नहीं</string>
-    <string name="paywall_benefit_cancel">Google Play सदस्यताओं में कभी भी रद्द करें</string>
+    <string name="paywall_benefit_private">कोई विज्ञापन नहीं। साइन इन करके सिंक न करें तब तक सदस्यता डेटा इसी डिवाइस पर रहता है।</string>
+    <string name="paywall_benefit_cancel">Google Play में भुगतान और सदस्यताएँ में कभी भी रद्द करें</string>
     <string name="paywall_active_title">Premium सक्रिय है</string>
-    <string name="paywall_active_body">इस खाते के लिए असीमित आइटम खुल गए हैं।</string>
-    <string name="paywall_preparing_title">प्लान तैयार किए जा रहे हैं</string>
-    <string name="paywall_preparing_body">Premium प्लान Google Play पर लाइव होते ही यहाँ दिखेंगे। आप अभी मुफ़्त प्लान पर हैं (%1$d/%2$d सक्रिय आइटम)।</string>
+    <string name="paywall_active_body">इस खाते के लिए असीमित सक्रिय आइटम खुल गए हैं।</string>
+    <string name="paywall_preparing_title">प्लान अभी उपलब्ध नहीं हैं</string>
+    <string name="paywall_preparing_body">Google Play ने अभी Premium प्लान नहीं दिए हैं। आप मुफ़्त प्लान पर हैं (%1$d/%2$d सक्रिय आइटम)।</string>
     <string name="paywall_restore">खरीद बहाल करें</string>
     <string name="paywall_subscribe">सदस्यता लें</string>
     <string name="paywall_done">हो गया</string>
     <string name="paywall_monthly">मासिक</string>
     <string name="paywall_yearly">वार्षिक</string>
-    <string name="paywall_terms">सदस्यताएँ अपने आप नवीनीकृत होती हैं, जब तक आप Google Play में रद्द न करें। Play Store &gt; भुगतान और सदस्यताएँ में कभी भी प्रबंधित या रद्द करें। खरीद के समय Google Play कीमत और मुद्रा दिखाता है।</string>
-    <string name="paywall_not_ready">यह प्लान अभी उपलब्ध नहीं है।</string>
+    <string name="paywall_plan_monthly_note">हर महीने बिल। रद्द न करने पर अपने आप नवीनीकृत होता है।</string>
+    <string name="paywall_plan_yearly_note">साल में एक बार बिल। रद्द न करने पर अपने आप नवीनीकृत होता है।</string>
+    <string name="paywall_terms">मासिक प्लान हर महीने और वार्षिक प्लान साल में एक बार बिल होते हैं। सदस्यताएँ अपने आप नवीनीकृत होती हैं, जब तक Google Play में रद्द न करें। Play Store &gt; भुगतान और सदस्यताएँ में कभी भी प्रबंधित या रद्द करें। खरीद के समय Google Play कीमत और मुद्रा दिखाता है।</string>
 
     <string name="share_report_title">मेरा सदस्यता खर्च</string>
     <string name="share_action">साझा करें</string>
@@ -63,7 +63,6 @@
     <string name="premium_settings_active_body">असीमित आइटम खुले हैं। धन्यवाद!</string>
     <string name="premium_settings_free">Renewals Premium</string>
     <string name="premium_settings_free_body">आप मुफ़्त प्लान पर हैं (%1$d सक्रिय आइटम)।</string>
-    <string name="premium_settings_cta">Premium प्लान देखें</string>
     <string name="premium_footer_free">मुफ़्त प्लान: %1$d सक्रिय आइटम।</string>
     <string name="premium_footer_active">Premium सक्रिय — असीमित आइटम।</string>
 
@@ -132,15 +131,10 @@
     <string name="rec_custom">हर X दिन</string>
     <string name="rec_one_time">एक बार</string>
 
-    <string name="rel_overdue_one">1 दिन की देरी</string>
-    <string name="rel_overdue_many">%1$d दिन की देरी</string>
     <string name="rel_today">आज</string>
     <string name="rel_tomorrow">कल</string>
-    <string name="rel_in_days">%1$d दिनों में</string>
 
     <string name="home_subtitle">ट्रायल और सदस्यताएँ, नियंत्रण में</string>
-    <string name="detected_one">1 सदस्यता मिली — समीक्षा करें</string>
-    <string name="detected_many">%1$d सदस्यताएँ मिलीं — समीक्षा करें</string>
     <string name="search_subscriptions_hint">सदस्यताएँ खोजें</string>
     <string name="filter_all">सभी</string>
     <string name="filter_active">सक्रिय</string>
@@ -148,7 +142,6 @@
     <string name="monthly_spend_label">मासिक खर्च</string>
     <string name="totals_empty_hint">मासिक और वार्षिक कुल देखने के लिए सदस्यता या ट्रायल जोड़ें।</string>
     <string name="home_summary_line">%1$s · %2$s/वर्ष · अगले 30 दिनों में %3$s देय · %4$d सक्रिय</string>
-    <string name="other_currency_summary">%1$s/वर्ष · अगले 30 दिनों में %2$s देय · %3$d सक्रिय</string>
     <string name="next_prefix">अगला:</string>
     <string name="reminders_off_title">रिमाइंडर बंद हैं</string>
     <string name="reminders_off_body">सूचनाओं के बिना आप ट्रायल खत्म होना चूक सकते हैं। आगे रहने के लिए अलर्ट चालू करें।</string>
@@ -171,7 +164,6 @@
     <string name="cost_label">कीमत</string>
     <string name="next_date_label">अगली तारीख</string>
     <string name="started_label">शुरुआत</string>
-    <string name="reminder_at_label">9:00 बजे से %1$d दिन पहले</string>
     <string name="status_label">स्थिति</string>
     <string name="notes_label">नोट्स</string>
     <string name="template_label">टेम्पलेट</string>
@@ -183,7 +175,6 @@
     <string name="paused_no_reminders_body">रुका हुआ। कोई रिमाइंडर नहीं।</string>
     <string name="mark_paid">भुगतान किया</string>
     <string name="mark_trial_ended">ट्रायल समाप्त चिह्नित करें</string>
-    <string name="mark_ended">समाप्त चिह्नित करें</string>
     <string name="snooze_1d">1 दिन स्थगित करें</string>
     <string name="snooze_3d">3 दिन स्थगित करें</string>
     <string name="snooze_hint">स्थगित करने से अगला रिमाइंडर (और दर्ज तारीख) उतने दिनों आगे बढ़ता है।</string>
@@ -197,6 +188,7 @@
     <string name="scan_receipt">रसीद स्कैन करें</string>
     <string name="scanning_receipt">रसीद स्कैन हो रही है…</string>
     <string name="search_services_hint">सेवाएँ खोजें</string>
+    <string name="choose_service_hint">सेवा चुनें</string>
     <string name="custom_entry_action">कस्टम प्रविष्टि</string>
     <string name="service_label">सेवा</string>
     <string name="name_label">नाम</string>
@@ -208,7 +200,6 @@
     <string name="trial_end_date_label">ट्रायल समाप्ति तारीख</string>
     <string name="next_renewal_date_label">अगला नवीनीकरण</string>
     <string name="reminder_section_label">रिमाइंडर</string>
-    <string name="remind_days_before">%1$d दिन</string>
     <string name="notes_section_label">नोट्स</string>
     <string name="notes_hint">नोट्स (वैकल्पिक)</string>
     <string name="cost_free_hint">मुफ़्त ट्रायल के लिए 0।</string>
@@ -216,12 +207,10 @@
     <string name="save_reminder">रिमाइंडर सहेजें</string>
     <string name="save_changes">बदलाव सहेजें</string>
     <string name="check_fields_error">चिह्नित फ़ील्ड जाँचें।</string>
-    <string name="invalid_cost_error">मान्य कीमत डालें, जैसे 12.99</string>
     <string name="receipt_review_msg">रसीद स्कैन हो गई — सहेजने से पहले समीक्षा करें।</string>
     <string name="receipt_failed_msg">रसीद पढ़ी नहीं जा सकी। स्पष्ट छवि आज़माएँ।</string>
     <string name="currency_label">मुद्रा</string>
-    <string name="pick_date_desc">तारीख चुनें</string>
-    <string name="template_meta">%1$s · %2$s</string>
+
 
     <string name="drafts_title">मिली सदस्यताएँ</string>
     <string name="drafts_empty_title">अभी कुछ नहीं मिला</string>
@@ -233,6 +222,7 @@
     <string name="dismiss_action">खारिज करें</string>
 
     <string name="ob_eyebrow">RENEWALS</string>
+    <string name="ob_step_label">चरण %1$d / %2$d</string>
     <string name="ob1_title">फिर कभी अचानक पैसे न कटें</string>
     <string name="ob1_body">मुफ़्त ट्रायल खत्म होने और सदस्यताएँ नवीनीकृत होने से पहले हम चेतावनी देते हैं — कोई सरप्राइज़ चार्ज नहीं।</string>
     <string name="ob2_title">सेकंडों में जोड़ें</string>
@@ -275,8 +265,6 @@
     <string name="default_currency_label">डिफ़ॉल्ट मुद्रा</string>
     <string name="currency_hint">नए आइटमों के लिए। मौजूदा आइटम अपनी मुद्रा रखते हैं।</string>
     <string name="default_reminder_label">डिफ़ॉल्ट रिमाइंडर</string>
-    <string name="days_before_label">%1$d दिन पहले</string>
-    <string name="save_default_lead">डिफ़ॉल्ट अवधि सहेजें</string>
     <string name="notifications_section">सूचनाएँ</string>
     <string name="reminders_9am_body">रिमाइंडर सुबह 9:00 बजे आएँगे।</string>
     <string name="banners_only_body">आपको सिर्फ़ ऐप में बैनर दिखेंगे। अलर्ट के लिए चालू करें।</string>
@@ -287,8 +275,6 @@
     <string name="detection_off_body">वैकल्पिक। आपकी अनुमति से हम बिलिंग सूचनाएँ देखते हैं और पुष्टि के लिए ड्राफ़्ट बनाते हैं। आपकी टैप के बिना कुछ सहेजा नहीं जाता।</string>
     <string name="allow_detection">पहचान अनुमति दें</string>
     <string name="check_again">फिर जाँचें</string>
-    <string name="review_one">1 मिली सदस्यता देखें</string>
-    <string name="review_many">%1$d मिली सदस्यताएँ देखें</string>
     <string name="backup_section">बैकअप</string>
     <string name="backup_hint">सभी आइटम JSON फ़ाइल में निर्यात करें, या पिछला बैकअप आयात करें। खाता ज़रूरी नहीं।</string>
     <string name="export_backup">बैकअप निर्यात करें</string>
@@ -302,15 +288,14 @@
     <string name="status_app_lock_on">ऐप लॉक चालू</string>
     <string name="privacy_settings_body">गोपनीयता: आपकी सदस्यताएँ इसी डिवाइस पर रहती हैं। साइन-इन सिर्फ़ आपके खाते के लिए है और पहचान पूरी तरह डिवाइस पर चलती है। सिंक के बिना कुछ अपलोड नहीं होता।</string>
 
-    <string name="paywall_best_value">सर्वोत्तम मूल्य</string>
+    <string name="paywall_best_value">साल में एक बार बिल</string>
     <string name="paywall_monthly_equiv">≈ %1$s/माह</string>
-    <string name="paywall_secure_note">भुगतान Google Play द्वारा सुरक्षित रूप से संसाधित होते हैं। आप Play Store &gt; भुगतान और सदस्यताएँ में कभी भी रद्द कर सकते हैं।</string>
+    <string name="paywall_secure_note">भुगतान Google Play संभालता है। Play Store &gt; भुगतान और सदस्यताएँ में कभी भी रद्द करें।</string>
 
     <string name="stats_by_category">श्रेणी अनुसार खर्च</string>
     <string name="stats_no_paid">अभी कोई सशुल्क सक्रिय आइटम नहीं।</string>
     <string name="stats_next30">अगले 30 दिन: %1$s</string>
     <string name="stats_yearly_by_category">श्रेणी अनुसार वार्षिक खर्च</string>
-    <string name="stats_biggest">सबसे बड़ा: %1$s</string>
     <string name="stats_per_year">%1$s/वर्ष</string>
     <string name="stats_per_month">%1$s/माह</string>
 
@@ -318,9 +303,6 @@
     <string name="loading_label">लोड हो रहा है…</string>
     <string name="continue_label">जारी रखें</string>
     <string name="add_item_desc">आइटम जोड़ें</string>
-    <string name="reminder_lead_value">%1$d दिन</string>
-    <string name="remind_me_prefix">मुझे याद दिलाएँ</string>
-    <string name="remind_before_suffix">पहले</string>
 
     <string name="budget_section">मासिक बजट</string>
     <string name="budget_hint">आपकी मुख्य मुद्रा के लिए वैकल्पिक सीमा। हम मुद्रा कभी नहीं बदलते।</string>
@@ -337,10 +319,7 @@
     <string name="budget_remaining">इस महीने %1$s बाकी</string>
     <string name="budget_no_budget_hint">यहाँ देखने के लिए सेटिंग्स में मासिक बजट सेट करें।</string>
     <string name="forecast_title">अगले 90 दिन</string>
-    <string name="forecast_line">%1$s देय · %2$d चार्ज</string>
-    <string name="forecast_first">पहला: %2$s को %1$s</string>
     <string name="forecast_empty">अगले 90 दिनों में कुछ देय नहीं।</string>
-    <string name="recap_title">Renewals में मेरा साल</string>
     <string name="recap_action">साल का सारांश</string>
     <string name="recap_chooser_title">साल का सारांश साझा करें</string>
     <string name="recap_subject">Renewals में मेरा साल</string>
@@ -378,15 +357,10 @@
     <string name="notif_mark_paid">भुगतान किया</string>
     <string name="notif_snooze_1d">1 दिन स्थगित करें</string>
 
-    <string name="paywall_save_vs_monthly">मासिक भुगतान के मुकाबले आप %1$s बचाते हैं</string>
-    <string name="paywall_trust_line">कोई विज्ञापन नहीं · कभी भी रद्द करें · सुरक्षित Google Play भुगतान</string>
+    <string name="paywall_save_vs_monthly">वार्षिक बिल 12 मासिक भुगतानों से %1$s कम है</string>
+    <string name="paywall_trust_line">मुफ़्त प्लान: %1$d सक्रिय आइटम। कोई विज्ञापन नहीं। भुगतान और रद्द करना Google Play में होता है।</string>
 
-    <string name="ob_story_title">आपने अभी %1$s बचाया</string>
-    <string name="ob_story_body">ट्रायल नवीनीकृत होने से 2 दिन पहले Renewals ने चेतावनी दी। एक टैप, समस्या हल।</string>
-    <string name="ob_story_chip">ट्रायल 2 दिनों में खत्म</string>
-    <string name="settings_summary_title">एक नज़र में</string>
     <string name="settings_summary_body">खाता, Premium, सुरक्षा, दिखावट, डिफ़ॉल्ट और बैकअप के अपने-अपने पृष्ठ हैं। खोलने के लिए कोई अनुभाग चुनें।</string>
-    <string name="home_quick_actions">त्वरित कार्रवाइयाँ</string>
     <string name="detail_actions">कार्रवाइयाँ</string>
 
     <string name="a11y_card_summary">%1$s, %2$s, %3$s</string>
@@ -411,12 +385,7 @@
     <string name="forecast_next_180">अगले 180 दिन</string>
     <string name="forecast_next_365">अगले 12 महीने</string>
     <string name="forecast_due">%1$s देय</string>
-    <string name="forecast_charges">%1$d चार्ज</string>
     <string name="forecast_empty_window">इस अवधि में कुछ देय नहीं।</string>
-    <string name="forecast_first_charge">पहला: %1$s · %2$s</string>
-    <string name="forecast_largest">सबसे बड़ा: %1$s · %2$s</string>
-    <string name="forecast_heaviest_month">सबसे भारी महीना: %1$s · %2$s</string>
-    <string name="forecast_no_charges">कोई सशुल्क चार्ज पूर्वानुमान नहीं।</string>
 
     <string name="calendar_route">कैलेंडर</string>
     <string name="calendar_title">कैलेंडर</string>
@@ -424,7 +393,6 @@
     <string name="calendar_next_month">अगला महीना</string>
     <string name="calendar_today">आज</string>
     <string name="calendar_month_total">इस महीने %1$s देय</string>
-    <string name="calendar_day_total">%1$s · %2$d आइटम</string>
     <string name="calendar_empty_day">इस दिन कुछ देय नहीं।</string>
     <string name="calendar_empty_month">इस महीने कुछ देय नहीं।</string>
     <string name="calendar_no_paid">इस महीने कोई सशुल्क चार्ज नहीं।</string>
@@ -472,7 +440,6 @@
     <string name="trial_guard_empty">अगले %1$d दिनों में कोई ट्रायल खत्म नहीं हो रहा।</string>
     <string name="trial_guard_total">कुछ न करने पर %1$s चार्ज होगा</string>
     <string name="price_rises_title">कीमत बढ़ी</string>
-    <string name="price_rises_body">%1$s अब जोड़ने के समय से %2$s ज़्यादा है।</string>
     <string name="price_rises_empty">अभी कोई कीमत बदलाव दर्ज नहीं।</string>
     <string name="price_rises_total">कुल %1$s ज़्यादा</string>
     <string name="price_rises_row">%1$s ज़्यादा · %2$s</string>
@@ -483,8 +450,6 @@
     <string name="ob_notif_title">रिमाइंडर चालू करें?</string>
     <string name="ob_notif_body">ट्रायल खत्म होने या सब्सक्रिप्शन रिन्यू होने से पहले सुबह 9:00 बजे अलर्ट पाएं। सेटिंग्स में कभी भी बदलें।</string>
     <string name="ob_notif_allowed">रिमाइंडर चालू</string>
-    <string name="theme_preview_light">लाइट</string>
-    <string name="theme_preview_dark">डार्क</string>
     <plurals name="home_trials_ending_count">
         <item quantity="one">%1$d ट्रायल 7 दिनों में खत्म होगा</item>
         <item quantity="other">%1$d ट्रायल 7 दिनों में खत्म होंगे</item>
@@ -532,7 +497,6 @@
     <string name="msg_duplicated">डुप्लिकेट किया गया: %1$s</string>
     <string name="msg_import_complete">आयात पूर्ण (%1$d आइटम)</string>
     <string name="msg_import_complete_skipped">आयात पूर्ण (%1$d आइटम, %2$d छोड़े गए)</string>
-    <string name="msg_import_failed">आयात विफल: %1$s</string>
     <string name="msg_import_failed_generic">आयात विफल। बैकअप फ़ाइल मान्य नहीं है।</string>
     <string name="auth_err_credentials">ईमेल या पासवर्ड गलत है</string>
     <string name="auth_err_exists">इस ईमेल से खाता पहले से मौजूद है</string>
@@ -542,13 +506,13 @@
     <string name="auth_err_google_failed">Google साइन-इन विफल रहा। कृपया पुनः प्रयास करें।</string>
     <string name="auth_err_google_interrupted">Google साइन-इन बाधित हुआ। कृपया पुनः प्रयास करें।</string>
     <string name="auth_err_generic">कुछ गलत हो गया। कृपया पुनः प्रयास करें।</string>
+    <string name="auth_err_weak_password">पासवर्ड बहुत कमज़ोर है</string>
+    <string name="auth_err_network">कनेक्शन नहीं है। अपना नेटवर्क जाँचें और फिर से कोशिश करें।</string>
+    <string name="auth_err_too_many_attempts">बहुत अधिक प्रयास। कृपया प्रतीक्षा करें और फिर से कोशिश करें।</string>
+    <string name="auth_err_biometric">बायोमेट्रिक अनलॉक पूरा नहीं हो सका। फिर से कोशिश करें या अपना PIN इस्तेमाल करें।</string>
     <string name="auth_create_account">खाता बनाएँ</string>
-    <string name="ob_sample_music">संगीत स्ट्रीमिंग</string>
-    <string name="ob_sample_design">डिज़ाइन ऐप ट्रायल</string>
-    <string name="ob_sample_gym">जिम सदस्यता</string>
-    <string name="reminder_time_value">9:00 AM</string>
     <string name="reminder_time_label">समय</string>
-    <string name="billing_event_activated">प्रीमियम अनलॉक हो गया। धन्यवाद!</string>
+    <string name="billing_event_activated">Premium अब सक्रिय है।</string>
     <string name="billing_event_cancelled">खरीदारी रद्द कर दी गई।</string>
     <string name="billing_event_purchase_failed">खरीदारी विफल (कोड %1$d)। कृपया पुनः प्रयास करें।</string>
     <string name="billing_event_restore_success">प्रीमियम पुनर्स्थापित हुआ।</string>
@@ -561,20 +525,15 @@
     <string name="status_export_failed">निर्यात विफल। कृपया पुनः प्रयास करें।</string>
     <string name="status_import_failed">आयात विफल। फ़ाइल जाँचें और पुनः प्रयास करें।</string>
     <string name="status_file_empty">चयनित फ़ाइल खाली है।</string>
-    <string name="filter_sheet_title">फ़िल्टर और क्रम</string>
     <string name="filter_status_label">स्थिति</string>
     <string name="filter_categories_label">श्रेणियाँ</string>
     <string name="filter_sort_label">क्रमबद्ध करें</string>
-    <string name="filter_reset_action">रीसेट</string>
-    <string name="filter_apply_action">परिणाम दिखाएँ</string>
     <string name="filter_clear_action">फ़िल्टर हटाएँ</string>
     <string name="currency_picker_title">मुद्रा चुनें</string>
     <string name="accent_label">एक्सेंट रंग</string>
     <string name="accent_body">ऐप, विजेट और रिमाइंडर में हाइलाइट रंग बदलें।</string>
     <string name="price_sparkline_desc">समय के साथ मूल्य इतिहास</string>
-    <string name="price_change_none">अभी तक कोई मूल्य परिवर्तन दर्ज नहीं</string>
     <string name="widget_more_rows">+%1$d और</string>
-    <string name="forecast_section_title">आगामी अनुमान</string>
     <string name="app_theme_cupertino">क्यूपर्टिनो</string>
     <string name="app_theme_cupertino_hint">परिचित सिस्टम शांति - समूहित सतहें, पतली विभाजक रेखाएँ, एक स्पष्ट नीला।</string>
     <string name="surface_effect_label">सतह प्रभाव</string>
@@ -681,4 +640,31 @@
     <string name="import_replace_action">सब बदलें</string>
     <string name="notif_group_summary_title">%1$d नवीनीकरण रिमाइंडर</string>
     <string name="notif_group_summary_text">अपने नवीनीकरण देखने के लिए टैप करें</string>
+    <!-- Shared separators for Home-flow meta lines (translators control punctuation/spacing). -->
+    <string name="meta_pair">%1$s · %2$s</string>
+    <string name="currency_amount_pair">%1$s %2$s</string>
+    <string name="notes_counter">%1$d/%2$d</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="cancel_reason_count">%1$s · %2$d</string>
+    <string name="forecast_range_pair">%1$s – %2$s</string>
+    <string name="compact_currency_pair">%1$s · %2$s</string>
+    <string name="stats_per_year_biggest">%1$s/वर्ष · सबसे बड़ा: %2$s</string>
+    <string name="a11y_forecast_summary">पूर्वानुमान चार्ट। अगले %2$d दिनों में %1$s देय, %3$s।</string>
+    <string name="a11y_monthly_bars_summary">मासिक शुल्क चार्ट। अगले %2$d दिनों में %1$s।</string>
+    <string name="a11y_chart_selected">चयनित: %1$s, %2$s</string>
+    <string name="calendar_month_picker">महीना और साल चुनें</string>
+    <plurals name="calendar_month_count">
+        <item quantity="one">इस महीने %1$d नवीनीकरण</item>
+        <item quantity="other">इस महीने %1$d नवीनीकरण</item>
+    </plurals>
+    <!-- Appearance: dynamic colour and Standard/Glass chrome selector -->
+    <string name="dynamic_color_title">वॉलपेपर के रंग इस्तेमाल करें</string>
+    <string name="dynamic_color_hint">Material You आपके वॉलपेपर से एक्सेंट रंग लेता है। बंद रहने पर आपका चुना हुआ एक्सेंट बना रहता है।</string>
+    <string name="dynamic_color_unavailable">Android 12 या उसके बाद के संस्करण पर उपलब्ध है। इस डिवाइस पर आपका चुना हुआ एक्सेंट ही रहेगा।</string>
+    <string name="surface_treatment_label">क्रोम शैली</string>
+    <string name="surface_treatment_body">मानक भरी हुई बार और कार्ड दिखाता है। ग्लास क्रोम ऑरोरा के ऊपर पारदर्शी बार तैराता है।</string>
+    <string name="surface_treatment_standard">मानक</string>
+    <string name="surface_treatment_glass">ग्लास क्रोम</string>
+    <string name="surface_treatment_standard_hint">भरी हुई क्रोम, साफ़ रूपरेखा, बार या कार्ड के पीछे कोई धुंधलापन नहीं।</string>
+    <string name="surface_treatment_glass_hint">लाइव ब्लर के साथ पारदर्शी तैरती बारें; कार्ड और सूचियाँ अपारदर्शी रहती हैं।</string>
 </resources>

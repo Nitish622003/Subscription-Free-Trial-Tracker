@@ -1,11 +1,8 @@
 package com.app.myapplication.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,13 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -37,36 +32,39 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.app.myapplication.R
+import com.app.myapplication.auth.AuthErrorCodes
 import com.app.myapplication.security.PinHasher
 import com.app.myapplication.security.canUseBiometric
 import com.app.myapplication.security.showBiometricPrompt
-import com.app.myapplication.ui.design.components.AppButton
-import com.app.myapplication.ui.design.components.AppButtonStyle
-import com.app.myapplication.ui.design.components.AppTextField
-import com.app.myapplication.ui.design.components.BrandMark
-import com.app.myapplication.ui.design.components.InfoBanner
-import com.app.myapplication.ui.design.effects.GlassCard
-import com.app.myapplication.ui.design.effects.HeroSurface
-import com.app.myapplication.ui.design.icons.AppIcons
-import com.app.myapplication.ui.design.theme.AppTheme
-import com.app.myapplication.ui.design.theme.Spacing
-import com.app.myapplication.ui.design.theme.toColor
+import com.app.myapplication.ui.components.AppButton
+import com.app.myapplication.ui.components.AppButtonStyle
+import com.app.myapplication.ui.components.AppCard
+import com.app.myapplication.ui.components.AppIcons
+import com.app.myapplication.ui.components.AppTextField
+import com.app.myapplication.ui.components.BrandMark
+import com.app.myapplication.ui.components.IconTile
+import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.Overline
 import com.app.myapplication.ui.localizedAuthError
+import com.app.myapplication.ui.theme.Layout
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.Spacing
 
 /**
  * Shown on cold start when app lock is enabled. Biometric/device credential is preferred;
  * a PIN (if set) is the fallback. [onUnlocked] is called only after a successful check.
  *
- * Transparent over the root aurora backdrop; safe-area, IME and small-screen aware.
+ * Safe-area, IME and small-screen aware; biometric error text is always a typed code
+ * resolved through [localizedAuthError], never raw platform text.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun LockScreen(
     activity: FragmentActivity,
     pinHash: String,
-    onUnlocked: () -> Unit
+    onUnlocked: () -> Unit,
 ) {
-    val tokens = AppTheme.tokens
-    val shapes = AppTheme.shapes
+    val colors = MaterialTheme.colorScheme
     var pin by remember { mutableStateOf("") }
     var pinErrorRes by remember { mutableStateOf<Int?>(null) }
     var attempts by remember { mutableStateOf(0) }
@@ -88,11 +86,11 @@ fun LockScreen(
                     title = promptTitle,
                     subtitle = promptSubtitle,
                     onSuccess = onUnlocked,
-                    onError = { message -> biometricError = message }
+                    onError = { code -> biometricError = code }
                 )
             } catch (e: Exception) {
-                // Never surface the raw platform error text; mapped through localizedAuthError.
-                biometricError = e.message ?: ""
+                // Never surface raw platform error text; use the typed failure code.
+                biometricError = AuthErrorCodes.BIOMETRIC_FAILED
             }
         }
     }
@@ -109,71 +107,45 @@ fun LockScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.xl, vertical = Spacing.xxl),
+                .padding(horizontal = Layout.edge, vertical = Spacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 440.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 BrandMark(size = 64)
                 Spacer(Modifier.height(Spacing.lg))
-
-                HeroSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = shapes.xlShape
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(Spacing.xl)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(shapes.lgShape)
-                                    .background(tokens.onHero.toColor().copy(alpha = 0.14f), shapes.lgShape)
-                                    .border(1.dp, tokens.onHero.toColor().copy(alpha = 0.24f), shapes.lgShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Lock,
-                                    contentDescription = null,
-                                    tint = tokens.onHero.toColor(),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Text(
-                                text = stringResource(R.string.app_name).uppercase(),
-                                style = AppTheme.type.overline,
-                                color = tokens.onHeroMuted.toColor()
-                            )
-                        }
-                        Spacer(Modifier.height(Spacing.lg))
-                        Text(
-                            text = stringResource(R.string.app_lock_title),
-                            style = AppTheme.type.displayMedium,
-                            color = tokens.onHero.toColor()
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = stringResource(R.string.app_lock_subtitle),
-                            style = AppTheme.type.bodyMedium,
-                            color = tokens.onHeroMuted.toColor()
-                        )
-                    }
+                    IconTile(
+                        icon = AppIcons.Lock,
+                        container = colors.primaryContainer,
+                        content = colors.onPrimaryContainer,
+                        size = Layout.touchTarget
+                    )
+                    Overline(text = stringResource(R.string.app_name))
                 }
-
+                Spacer(Modifier.height(Spacing.md))
+                Text(
+                    text = stringResource(R.string.app_lock_title),
+                    style = RenewalTheme.typography.headlineLarge,
+                    color = colors.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.app_lock_subtitle),
+                    style = RenewalTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(Spacing.lg))
-
-                GlassCard(
-                    hazeState = null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = shapes.xlShape,
-                    contentPadding = PaddingValues(Spacing.lg),
-                    elevation = 10.dp
-                ) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
                     if (biometricOk) {
                         AppButton(
                             label = stringResource(R.string.app_lock_biometric),
@@ -186,8 +158,8 @@ fun LockScreen(
                             InfoBanner(
                                 text = biometricErrorText,
                                 icon = AppIcons.AlertTriangle,
-                                container = tokens.errorContainer.toColor(),
-                                content = tokens.onErrorContainer.toColor()
+                                container = colors.errorContainer,
+                                content = colors.onErrorContainer
                             )
                         }
                     }
@@ -197,8 +169,8 @@ fun LockScreen(
                             Spacer(Modifier.height(Spacing.md))
                             Text(
                                 text = stringResource(R.string.app_lock_pin_hint),
-                                style = AppTheme.type.bodySmall,
-                                color = tokens.muted.toColor(),
+                                style = RenewalTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )

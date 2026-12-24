@@ -1,46 +1,43 @@
 package com.app.myapplication.ui.screens
 
 import android.net.Uri
+import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,19 +46,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
-import android.text.format.DateFormat as AndroidDateFormat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.CURRENCIES
 import com.app.myapplication.data.CustomTemplate
@@ -79,39 +74,37 @@ import com.app.myapplication.ocr.MlKitTextRecognizer
 import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.UiMessage
 import com.app.myapplication.ui.ValidationMessages
+import com.app.myapplication.ui.components.AppButton
+import com.app.myapplication.ui.components.AppButtonStyle
+import com.app.myapplication.ui.components.AppCard
+import com.app.myapplication.ui.components.HeroRingDecoration
+import com.app.myapplication.ui.components.AppDatePickerDialog
+import com.app.myapplication.ui.components.AppDialog
+import com.app.myapplication.ui.components.AppDropdownField
+import com.app.myapplication.ui.components.AppFilterChip
+import com.app.myapplication.ui.components.AppIcons
+import com.app.myapplication.ui.components.AppPickerField
+import com.app.myapplication.ui.components.AppSheet
+import com.app.myapplication.ui.components.AppTextField
+import com.app.myapplication.ui.components.AppTimePicker
+import com.app.myapplication.ui.components.AppTopBar
+import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.ListRow
+import com.app.myapplication.ui.components.MultiLeadDaysPicker
+import com.app.myapplication.ui.components.Overline
+import com.app.myapplication.ui.components.SearchField
+import com.app.myapplication.ui.components.SectionTitle
+import com.app.myapplication.ui.components.SwitchRow
+import com.app.myapplication.ui.components.categoryIcon
+import com.app.myapplication.ui.components.categoryLabel
+import com.app.myapplication.ui.components.formatDate
+import com.app.myapplication.ui.components.recurrenceLabel
+import com.app.myapplication.ui.components.rememberAppTimePickerState
 import com.app.myapplication.ui.localizedValidationMessage
-import com.app.myapplication.ui.design.components.AppButton
-import com.app.myapplication.ui.design.components.AppButtonStyle
-import com.app.myapplication.ui.design.components.AppChip
-import com.app.myapplication.ui.design.components.AppDialog
-import com.app.myapplication.ui.design.components.AppDatePickerDialog
-import com.app.myapplication.ui.design.components.AppSearchField
-import com.app.myapplication.ui.design.components.AppTextField
-import com.app.myapplication.ui.design.components.IconTile
-import com.app.myapplication.ui.design.components.InfoBanner
-import com.app.myapplication.ui.design.components.LeadDaysPicker
-import com.app.myapplication.ui.design.components.MultiLeadDaysPicker
-import com.app.myapplication.ui.design.components.Overline
-import com.app.myapplication.ui.design.components.SectionTitle
-import com.app.myapplication.ui.design.components.SwitchRow
-import com.app.myapplication.ui.design.components.categoryColorPair
-import com.app.myapplication.ui.design.components.categoryLabel
-import com.app.myapplication.ui.design.components.formatDate
-import com.app.myapplication.ui.design.components.recurrenceLabel
-import com.app.myapplication.ui.design.effects.GlassCard
-import com.app.myapplication.ui.design.effects.GlassSheet
-import com.app.myapplication.ui.design.effects.GlassTopBar
-import com.app.myapplication.ui.design.effects.HeroSurface
-import com.app.myapplication.ui.design.effects.glassSurface
-import com.app.myapplication.ui.design.icons.AppIcons
-import com.app.myapplication.ui.design.icons.categoryIcon
-import com.app.myapplication.ui.design.theme.AppTheme
-import com.app.myapplication.ui.design.theme.DenseCardPadding
-import com.app.myapplication.ui.design.theme.Layout
-import com.app.myapplication.ui.design.theme.dockClearanceWithInsets
-import com.app.myapplication.ui.design.theme.Spacing
-import com.app.myapplication.ui.design.theme.toColor
-import dev.chrisbanes.haze.HazeState
+import com.app.myapplication.ui.theme.Layout
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.toColor
 import java.time.LocalDate
 import java.util.Currency
 import java.util.Locale
@@ -119,7 +112,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Add / edit flow rebuilt on the glass design system.
+ * Add / edit flow built on the renewal design system tokens and shared components.
  *
  * All legacy fields are preserved (templates, OCR, free toggle, custom recurrence,
  * reminder lead, notes) and the free-limit bug is fixed: hitting the free cap on a new
@@ -132,7 +125,6 @@ fun AddEditScreen(
     existing: RenewalItem?,
     onDone: () -> Unit,
     onBack: () -> Unit,
-    hazeState: HazeState? = null
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -140,13 +132,17 @@ fun AddEditScreen(
     val locale = remember(configuration) {
         ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
     }
-    val defaultCurrency by vm.settings.currencyCode.collectAsState(initial = MoneyUtils.defaultCurrencyCode())
-    val defaultLead by vm.settings.defaultLeadDays.collectAsState(initial = 2)
-    val items by vm.items.collectAsState()
-    val customTemplates by vm.templates.collectAsState()
-    val isPremium by vm.isPremium.collectAsState()
+    val defaultCurrency by vm.settings.currencyCode.collectAsStateWithLifecycle(
+        initialValue = MoneyUtils.defaultCurrencyCode()
+    )
+    val defaultLead by vm.settings.defaultLeadDays.collectAsStateWithLifecycle(initialValue = 2)
+    val items by vm.items.collectAsStateWithLifecycle()
+    val customTemplates by vm.templates.collectAsStateWithLifecycle()
+    val isPremium by vm.isPremium.collectAsStateWithLifecycle()
     val canAdd = remember(items, isPremium) { vm.canAdd() }
     val is24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
     var categoryKey by rememberSaveable(existing?.id) {
@@ -502,15 +498,11 @@ fun AddEditScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .imePadding()
     ) {
         Column(Modifier.fillMaxSize()) {
-            GlassTopBar(
-                hazeState = hazeState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+            AppTopBar(
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(
                     if (existing == null) R.string.add_item_title else R.string.edit_item_title
                 ),
@@ -525,25 +517,25 @@ fun AddEditScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = Spacing.lg,
-                    end = Spacing.lg,
+                    start = Layout.edge,
+                    end = Layout.edge,
                     top = Spacing.xs,
-                    bottom = dockClearanceWithInsets()
+                    bottom = Layout.dockClearance
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 if (existing == null && !canAdd) {
-                    item {
+                    item(key = "free-limit-banner", contentType = "banner") {
                         InfoBanner(
                             text = stringResource(R.string.free_limit_banner),
                             icon = AppIcons.Lock,
-                            container = AppTheme.tokens.warningContainer.toColor(),
-                            content = AppTheme.tokens.onWarningContainer.toColor()
+                            container = RenewalTheme.colors.warningContainer.toColor(),
+                            content = RenewalTheme.colors.onWarningContainer.toColor()
                         )
                     }
                 }
                 if (draftRestored) {
-                    item {
+                    item(key = "draft-restored-banner", contentType = "banner") {
                         InfoBanner(
                             text = stringResource(R.string.draft_restored),
                             icon = AppIcons.Refresh,
@@ -557,39 +549,52 @@ fun AddEditScreen(
                     }
                 }
                 ocrNotice?.let { notice ->
-                    item {
+                    item(key = "ocr-notice-banner", contentType = "banner") {
                         InfoBanner(
                             text = notice,
                             icon = if (ocrSucceeded) AppIcons.CheckCircle else AppIcons.AlertTriangle,
                             actionLabel = stringResource(R.string.dismiss_action),
                             onAction = { ocrNotice = null },
                             container = if (ocrSucceeded) {
-                                AppTheme.tokens.successContainer.toColor()
+                                RenewalTheme.colors.successContainer.toColor()
                             } else {
-                                AppTheme.tokens.errorContainer.toColor()
+                                RenewalTheme.colors.errorContainer.toColor()
                             },
                             content = if (ocrSucceeded) {
-                                AppTheme.tokens.onSuccessContainer.toColor()
+                                RenewalTheme.colors.onSuccessContainer.toColor()
                             } else {
-                                AppTheme.tokens.onErrorContainer.toColor()
+                                RenewalTheme.colors.onErrorContainer.toColor()
                             }
                         )
                     }
                 }
 
                 if (existing == null) {
-                    item {
-                        HeroSurface(Modifier.fillMaxWidth()) {
+                    item(key = "quick-add-hero", contentType = "hero") {
+                        val hero = RenewalTheme.colors
+                        val heroShape = RenewalTheme.shapes.shape
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(heroShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(hero.heroStart.toColor(), hero.heroEnd.toColor())
+                                    ),
+                                    heroShape
+                                )
+                        ) {
+                            HeroRingDecoration(Modifier.matchParentSize())
                             Column(Modifier.padding(Spacing.lg)) {
                                 Overline(
                                     text = stringResource(R.string.quick_add_label),
-                                    color = AppTheme.tokens.onHeroMuted.toColor()
+                                    color = hero.onHeroMuted.toColor()
                                 )
                                 Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = stringResource(R.string.service_label),
-                                    style = AppTheme.type.headlineSmall,
-                                    color = AppTheme.tokens.onHero.toColor()
+                                    style = RenewalTheme.typography.headlineSmall,
+                                    color = hero.onHero.toColor()
                                 )
                                 Spacer(Modifier.height(Spacing.md))
                                 val quickAddButtons: @Composable (Modifier) -> Unit = { buttonModifier ->
@@ -608,7 +613,7 @@ fun AddEditScreen(
                                             label = stringResource(R.string.custom_entry_action),
                                             onClick = { showTemplates = false },
                                             modifier = buttonModifier,
-                                            style = AppButtonStyle.OUTLINE,
+                                            style = AppButtonStyle.TONAL,
                                             icon = AppIcons.Edit,
                                             compact = true
                                         )
@@ -617,7 +622,7 @@ fun AddEditScreen(
                                             label = stringResource(R.string.quick_add_label),
                                             onClick = { showTemplates = true },
                                             modifier = buttonModifier,
-                                            style = AppButtonStyle.OUTLINE,
+                                            style = AppButtonStyle.TONAL,
                                             icon = AppIcons.Sparkles,
                                             compact = true
                                         )
@@ -638,7 +643,7 @@ fun AddEditScreen(
                 }
 
                 if (existing == null && showTemplates) {
-                    item {
+                    item(key = "templates-header", contentType = "section_header") {
                         SectionTitle(
                             title = stringResource(R.string.service_label),
                             overline = stringResource(R.string.quick_add_label),
@@ -646,8 +651,8 @@ fun AddEditScreen(
                             onAction = { showTemplates = false }
                         )
                     }
-                    item {
-                        AppSearchField(
+                    item(key = "templates-search", contentType = "search_field") {
+                        SearchField(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = stringResource(R.string.search_services_hint)
@@ -658,47 +663,39 @@ fun AddEditScreen(
                             it.name.contains(query, ignoreCase = true) ||
                             it.key.contains(query, ignoreCase = true)
                     }
-                    if (filtered.isEmpty()) {
-                        item {
-                            GlassCard(hazeState = hazeState) {
+                    item(key = "templates-dropdown", contentType = "dropdown") {
+                        if (filtered.isEmpty()) {
+                            AppCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = stringResource(R.string.no_matching_items),
-                                    style = AppTheme.type.bodyMedium,
-                                    color = AppTheme.tokens.muted.toColor()
+                                    style = RenewalTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    } else {
-                        items(
-                            items = filtered.chunked(2),
-                            key = { row -> row.joinToString("|") { it.key } }
-                        ) { row ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                            ) {
-                                row.forEach { template ->
-                                    TemplateCard(
-                                        template = template,
-                                        selected = templateKey == template.key && name == template.name,
-                                        hazeState = hazeState,
-                                        onClick = {
-                                            val custom = customTemplates.firstOrNull { "custom_${it.id}" == template.key }
-                                            if (custom != null) applyCustomTemplate(custom) else applyTemplate(template)
-                                        },
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    )
-                                }
-                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                        } else {
+                            val selectedIndex = filtered.indexOfFirst {
+                                it.key == templateKey && it.name == name
                             }
+                            AppDropdownField(
+                                label = stringResource(R.string.service_label),
+                                value = filtered.getOrNull(selectedIndex)?.name
+                                    ?: stringResource(R.string.choose_service_hint),
+                                options = filtered.map { it.name },
+                                selectedIndex = selectedIndex,
+                                onSelect = { index ->
+                                    filtered.getOrNull(index)?.let { template ->
+                                        val custom = customTemplates.firstOrNull { "custom_${it.id}" == template.key }
+                                        if (custom != null) applyCustomTemplate(custom) else applyTemplate(template)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
 
-                item {
-                    GlassCard(hazeState = hazeState) {
+                item(key = "form-service", contentType = "form_card") {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         FormSectionLabel(stringResource(R.string.service_label))
                         Spacer(Modifier.height(Spacing.sm))
                         AppTextField(
@@ -719,8 +716,8 @@ fun AddEditScreen(
                         Spacer(Modifier.height(Spacing.md))
                         Text(
                             text = stringResource(R.string.category_label),
-                            style = AppTheme.type.labelMedium,
-                            color = AppTheme.tokens.muted.toColor()
+                            style = RenewalTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(Spacing.xs))
                         FlowRow(
@@ -728,7 +725,7 @@ fun AddEditScreen(
                             verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
                             RenewalCategory.entries.forEach { option ->
-                                AppChip(
+                                AppFilterChip(
                                     label = categoryLabel(option),
                                     selected = category == option,
                                     onClick = {
@@ -737,16 +734,15 @@ fun AddEditScreen(
                                             recurrenceKey = Recurrence.ONE_TIME.name
                                         }
                                     },
-                                    leadingIcon = categoryIcon(option),
-                                    modifier = Modifier.heightIn(min = 40.dp)
+                                    leadingIcon = categoryIcon(option)
                                 )
                             }
                         }
                     }
                 }
 
-                item {
-                    GlassCard(hazeState = hazeState) {
+                item(key = "form-billing", contentType = "form_card") {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         FormSectionLabel(stringResource(R.string.billing_label))
                         Spacer(Modifier.height(Spacing.sm))
                         FlowRow(
@@ -754,11 +750,10 @@ fun AddEditScreen(
                             verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
                             Recurrence.entries.forEach { option ->
-                                AppChip(
+                                AppFilterChip(
                                     label = recurrenceLabel(option),
                                     selected = recurrence == option,
-                                    onClick = { recurrenceKey = option.name },
-                                    modifier = Modifier.heightIn(min = 40.dp)
+                                    onClick = { recurrenceKey = option.name }
                                 )
                             }
                         }
@@ -802,7 +797,7 @@ fun AddEditScreen(
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
-                            PickerField(
+                            AppPickerField(
                                 label = stringResource(R.string.currency_label),
                                 value = currency,
                                 onClick = { showCurrencyPicker = true },
@@ -826,11 +821,11 @@ fun AddEditScreen(
                     }
                 }
 
-                item {
-                    GlassCard(hazeState = hazeState) {
+                item(key = "form-schedule", contentType = "form_card") {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         FormSectionLabel(stringResource(R.string.date_section_label))
                         Spacer(Modifier.height(Spacing.sm))
-                        PickerField(
+                        AppPickerField(
                             label = stringResource(
                                 if (category == RenewalCategory.TRIAL) {
                                     R.string.trial_end_date_label
@@ -840,13 +835,12 @@ fun AddEditScreen(
                             ),
                             value = formatDate(pickedEpochDay),
                             onClick = { showDatePicker = true },
-                            leadingIcon = AppIcons.Calendar,
-                            onClickLabel = stringResource(R.string.pick_date_desc)
+                            leadingIcon = AppIcons.Calendar
                         )
                         Spacer(Modifier.height(Spacing.lg))
                         FormSectionLabel(stringResource(R.string.reminder_section_label))
                         Spacer(Modifier.height(Spacing.sm))
-                        PickerField(
+                        AppPickerField(
                             label = stringResource(R.string.reminder_time_label),
                             value = ReminderPlan.formatTime(reminderTime, is24Hour, locale),
                             onClick = { showTimePicker = true },
@@ -855,14 +849,14 @@ fun AddEditScreen(
                         Spacer(Modifier.height(Spacing.sm))
                         Text(
                             text = stringResource(R.string.reminder_leads_title),
-                            style = AppTheme.type.titleSmall,
-                            color = AppTheme.tokens.onSurface.toColor()
+                            style = RenewalTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(Spacing.xxs))
                         Text(
                             text = stringResource(R.string.reminder_leads_hint),
-                            style = AppTheme.type.bodySmall,
-                            color = AppTheme.tokens.muted.toColor()
+                            style = RenewalTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(Spacing.xs))
                         MultiLeadDaysPicker(
@@ -878,42 +872,48 @@ fun AddEditScreen(
                             if (days == 0) stringResource(R.string.lead_on_day)
                             else pluralStringResource(R.plurals.days_count, days, days)
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(AppTheme.shapes.mdShape)
-                                .background(AppTheme.tokens.surfaceHigh.toColor().copy(alpha = 0.55f))
-                                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
+                        val leadTemplate = stringResource(R.string.meta_pair)
+                        val leadsText = leadLabels.drop(1).fold(leadLabels.firstOrNull().orEmpty()) { acc, label ->
+                            String.format(locale, leadTemplate, acc, label)
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RenewalTheme.shapes.shape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Bell,
-                                contentDescription = null,
-                                tint = AppTheme.tokens.primary.toColor(),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(Spacing.xs))
-                            Text(
-                                text = stringResource(
-                                    R.string.reminder_preview_line,
-                                    ReminderPlan.formatTime(reminderTime, is24Hour, locale),
-                                    leadLabels.joinToString(" \u00B7 ")
-                                ),
-                                style = AppTheme.type.bodySmall,
-                                color = AppTheme.tokens.muted.toColor()
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Bell,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(Spacing.xs))
+                                Text(
+                                    text = stringResource(
+                                        R.string.reminder_preview_line,
+                                        ReminderPlan.formatTime(reminderTime, is24Hour, locale),
+                                        leadsText
+                                    ),
+                                    style = RenewalTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
 
-                item {
-                    GlassCard(hazeState = hazeState) {
+                item(key = "form-template", contentType = "form_card") {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         FormSectionLabel(stringResource(R.string.template_label))
                         Spacer(Modifier.height(Spacing.xs))
                         Text(
                             text = stringResource(R.string.save_template_dialog_body),
-                            style = AppTheme.type.bodySmall,
-                            color = AppTheme.tokens.muted.toColor()
+                            style = RenewalTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(Spacing.sm))
                         AppButton(
@@ -929,8 +929,8 @@ fun AddEditScreen(
                     }
                 }
 
-                item {
-                    GlassCard(hazeState = hazeState) {
+                item(key = "form-notes", contentType = "form_card") {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         FormSectionLabel(stringResource(R.string.notes_section_label))
                         Spacer(Modifier.height(Spacing.sm))
                         AppTextField(
@@ -951,9 +951,9 @@ fun AddEditScreen(
                             )
                         )
                         Text(
-                            text = "${notes.length}/${Validation.MAX_NOTES_LEN}",
-                            style = AppTheme.type.bodySmall,
-                            color = AppTheme.tokens.muted.toColor(),
+                            text = stringResource(R.string.notes_counter, notes.length, Validation.MAX_NOTES_LEN),
+                            style = RenewalTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .padding(top = Spacing.xxs)
@@ -967,21 +967,22 @@ fun AddEditScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                // The root already handles the IME; only add the navigation-bar inset while
+                // the keyboard is closed so the bar never floats twice above the keyboard.
+                .then(if (imeVisible) Modifier else Modifier.navigationBarsPadding())
+                .padding(horizontal = Layout.edge, vertical = Spacing.sm)
         ) {
-            GlassCard(
-                hazeState = hazeState,
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = AppTheme.shapes.pill,
-                contentPadding = PaddingValues(Spacing.xxs),
-                elevation = 12.dp
+                shape = RenewalTheme.shapes.pillShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentPadding = PaddingValues(Spacing.xxs)
             ) {
                 if (formError != null) {
                     Text(
                         text = formError.orEmpty(),
-                        style = AppTheme.type.bodySmall,
-                        color = AppTheme.tokens.error.toColor(),
+                        style = RenewalTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xxs)
                     )
                 }
@@ -1009,24 +1010,50 @@ fun AddEditScreen(
     }
 
     if (showTimePicker) {
-        val timeState = rememberTimePickerState(
+        val timeState = rememberAppTimePickerState(
             initialHour = reminderTime / 60,
             initialMinute = reminderTime % 60,
             is24Hour = is24Hour
         )
-        AppDialog(
-            title = stringResource(R.string.reminder_time_picker_title),
-            body = stringResource(R.string.reminder_time_picker_body),
-            confirmLabel = stringResource(R.string.dialog_confirm),
-            onConfirm = {
-                reminderTime = ReminderPlan.sanitizeTimeMinutes(timeState.hour * 60 + timeState.minute)
-                showTimePicker = false
-            },
-            onDismiss = { showTimePicker = false },
-            dismissLabel = stringResource(R.string.cancel_label),
-            icon = AppIcons.Clock,
-            extraContent = { TimeInput(state = timeState) }
-        )
+        AppSheet(onDismissRequest = { showTimePicker = false }) {
+            Text(
+                text = stringResource(R.string.reminder_time_picker_title),
+                style = RenewalTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.xxs))
+            Text(
+                text = stringResource(R.string.reminder_time_picker_body),
+                style = RenewalTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AppTimePicker(state = timeState)
+            }
+            Spacer(Modifier.height(Spacing.md))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                AppButton(
+                    label = stringResource(R.string.cancel_label),
+                    onClick = { showTimePicker = false },
+                    style = AppButtonStyle.OUTLINE,
+                    modifier = Modifier.weight(1f)
+                )
+                AppButton(
+                    label = stringResource(R.string.dialog_confirm),
+                    onClick = {
+                        reminderTime = ReminderPlan.sanitizeTimeMinutes(timeState.hour * 60 + timeState.minute)
+                        showTimePicker = false
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 
     if (showSaveTemplate) {
@@ -1071,14 +1098,11 @@ fun AddEditScreen(
     }
 
     if (showCurrencyPicker) {
-        GlassSheet(
-            hazeState = hazeState,
-            onDismissRequest = { showCurrencyPicker = false }
-        ) {
+        AppSheet(onDismissRequest = { showCurrencyPicker = false }) {
             Text(
                 text = stringResource(R.string.currency_picker_title),
-                style = AppTheme.type.headlineSmall,
-                color = AppTheme.tokens.onSurface.toColor()
+                style = RenewalTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(Spacing.sm))
             LazyColumn(
@@ -1086,15 +1110,25 @@ fun AddEditScreen(
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
             ) {
-                items(items = CURRENCIES, key = { it }) { code ->
+                items(items = CURRENCIES, key = { it }, contentType = { "currency_row" }) { code ->
                     val displayName = remember(code, locale) {
                         runCatching { Currency.getInstance(code).getDisplayName(locale) }
                             .getOrDefault(code)
                     }
-                    CurrencyRow(
-                        code = code,
-                        displayName = displayName,
-                        selected = code == currency,
+                    ListRow(
+                        title = code,
+                        subtitle = displayName,
+                        trailingContent = if (code == currency) {
+                            {
+                                Icon(
+                                    imageVector = AppIcons.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         onClick = {
                             currency = code
                             showCurrencyPicker = false
@@ -1106,176 +1140,12 @@ fun AddEditScreen(
     }
 }
 
-@Composable
-private fun TemplateCard(
-    template: Template,
-    selected: Boolean,
-    hazeState: HazeState?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val (container, content) = categoryColorPair(template.category)
-    GlassCard(
-        hazeState = hazeState,
-        modifier = modifier.heightIn(min = 108.dp),
-        shape = AppTheme.shapes.card,
-        contentPadding = DenseCardPadding,
-        onClick = onClick
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(
-                icon = categoryIcon(template.category),
-                container = container,
-                content = content,
-                size = 36
-            )
-            Spacer(Modifier.weight(1f))
-            if (selected) {
-                Icon(
-                    imageVector = AppIcons.Check,
-                    contentDescription = null,
-                    tint = AppTheme.tokens.primary.toColor(),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = template.name,
-            style = AppTheme.type.titleSmall,
-            color = AppTheme.tokens.onSurface.toColor(),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(Spacing.xxs))
-        Text(
-            text = stringResource(
-                R.string.template_meta,
-                categoryLabel(template.category),
-                recurrenceLabel(template.recurrence)
-            ),
-            style = AppTheme.type.bodySmall,
-            color = AppTheme.tokens.muted.toColor(),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun PickerField(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
-    onClickLabel: String? = null
-) {
-    val tokens = AppTheme.tokens
-    val shapes = AppTheme.shapes
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
-            .heightIn(min = 56.dp)
-            .glassSurface(hazeState = null, shape = shapes.control)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = tokens.primary.toColor()),
-                role = Role.Button,
-                onClickLabel = onClickLabel,
-                onClick = onClick
-            )
-            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                tint = tokens.muted.toColor(),
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(Spacing.sm))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = AppTheme.type.labelMedium,
-                color = tokens.muted.toColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                style = AppTheme.type.titleMedium,
-                color = tokens.onSurface.toColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(
-            imageVector = AppIcons.ChevronDown,
-            contentDescription = null,
-            tint = tokens.muted.toColor(),
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-private fun CurrencyRow(
-    code: String,
-    displayName: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val tokens = AppTheme.tokens
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(AppTheme.shapes.smShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = tokens.primary.toColor()),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = code,
-                style = AppTheme.type.titleMedium,
-                color = tokens.onSurface.toColor()
-            )
-            Spacer(Modifier.height(Spacing.xxs))
-            Text(
-                text = displayName,
-                style = AppTheme.type.bodySmall,
-                color = tokens.muted.toColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (selected) {
-            Icon(
-                imageVector = AppIcons.Check,
-                contentDescription = null,
-                tint = tokens.primary.toColor(),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
 /** Form group header: one step above field labels, below the screen title. */
 @Composable
 private fun FormSectionLabel(text: String) {
     Text(
         text = text,
-        style = AppTheme.type.titleSmall,
-        color = AppTheme.tokens.onSurface.toColor()
+        style = RenewalTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface
     )
 }

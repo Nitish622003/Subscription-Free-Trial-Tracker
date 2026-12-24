@@ -1,0 +1,54 @@
+{
+  "version": 8,
+  "settings": {
+    "currencyCode": "GBP",
+    "defaultLeadDays": 3,
+    "themeMode": "system",
+    "appThemeKey": "ocean",
+    "accentKey": "mint",
+    "surfaceEffectKey": "glass",
+    "monthlyBudgetMinor": 5000
+  },
+  "items": [
+    {
+      "name": "V8 Complete",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1234,
+      "currencyCode": "GBP",
+      "startEpochDay": 20070,
+      "nextRenewalEpochDay": 20170,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 3,
+      "isActive": true,
+      "notes": "bring towel",
+      "clientId": "v8-client",
+      "updatedAtEpochMs": 1767000000000,
+      "reminderTimeMinutes": 1230,
+      "extraReminderLeadDays": "0,7",
+      "exportedAtEpochMs": 1767000000500
+    }
+  ],
+  "payments": [
+    {
+      "itemClientId": "v8-client",
+      "itemName": "V8 Complete",
+      "amountMinor": 1234,
+      "currencyCode": "GBP",
+      "paidAtEpochMs": 1767225600000,
+      "dueEpochDay": 20170
+    }
+  ],
+  "templates": [
+    {
+      "name": "Gym membership",
+      "category": "SUBSCRIPTION",
+      "recurrence": "MONTHLY",
+      "costMinor": 2500,
+      "currencyCode": "GBP",
+      "reminderLeadDays": 2,
+      "notes": "bring towel",
+      "reminderTimeMinutes": 465,
+      "createdAtEpochMs": 1767000000000
+    }
+  ]
+}

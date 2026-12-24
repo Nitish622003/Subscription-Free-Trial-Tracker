@@ -4,14 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,20 +21,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.app.myapplication.data.SettingsRepository
 import com.app.myapplication.notifications.ReminderWorker
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.design.effects.AuroraBackdrop
-import com.app.myapplication.ui.design.theme.AccentId
-import com.app.myapplication.ui.design.theme.AppTheme
-import com.app.myapplication.ui.design.theme.AppThemeId
-import com.app.myapplication.ui.design.theme.RenewalsTheme
-import com.app.myapplication.ui.design.theme.SurfaceEffectId
-import com.app.myapplication.ui.design.theme.rememberReducedMotion
-import com.app.myapplication.ui.design.theme.toColor
 import com.app.myapplication.ui.screens.LockScreen
 import com.app.myapplication.ui.shell.RenewalApp
+import com.app.myapplication.ui.theme.AccentKey
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.RenewalsTheme
+import com.app.myapplication.ui.theme.ThemeKey
+import com.app.myapplication.ui.theme.enableRenewalEdgeToEdge
+import com.app.myapplication.ui.theme.rememberReducedMotion
+import com.app.myapplication.ui.theme.toColor
 import kotlinx.coroutines.flow.first
 
 // FragmentActivity (not ComponentActivity) is required by androidx.biometric prompt APIs.
@@ -45,15 +43,16 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableRenewalEdgeToEdge()
         ReminderWorker.ensureChannel(this)
         deepLinkItemId = intent?.getLongExtra(EXTRA_ITEM_ID, 0L) ?: 0L
         setContent {
             val vm: AppViewModel = viewModel()
-            val themeMode by vm.settings.themeMode.collectAsState(initial = SettingsRepository.THEME_SYSTEM)
-            val themeKey by vm.settings.appThemeKey.collectAsState(initial = AppThemeId.SAGE.key)
-            val accentKey by vm.settings.accentKey.collectAsState(initial = AccentId.DEFAULT.key)
-            val effectKey by vm.settings.surfaceEffectKey.collectAsState(initial = SurfaceEffectId.GLASS.key)
+            val themeMode by vm.settings.themeMode.collectAsStateWithLifecycle(initialValue = SettingsRepository.THEME_SYSTEM)
+            val themeKey by vm.settings.appThemeKey.collectAsStateWithLifecycle(initialValue = ThemeKey.SAGE.key)
+            val accentKey by vm.settings.accentKey.collectAsStateWithLifecycle(initialValue = AccentKey.DEFAULT.key)
+            val effectKey by vm.settings.surfaceEffectKey.collectAsStateWithLifecycle(initialValue = "glass")
+            val dynamicColorEnabled by vm.settings.dynamicColorEnabled.collectAsStateWithLifecycle(initialValue = false)
             val systemDark = isSystemInDarkTheme()
             val dark = when (themeMode) {
                 SettingsRepository.THEME_LIGHT -> false
@@ -66,10 +65,11 @@ class MainActivity : FragmentActivity() {
                 accentKey = accentKey,
                 effectKey = effectKey,
                 darkTheme = dark,
-                reducedMotion = reducedMotion
+                reducedMotion = reducedMotion,
+                dynamicColorEnabled = dynamicColorEnabled
             ) {
-                val lockEnabled by vm.settings.appLockEnabled.collectAsState(initial = false)
-                val pinHash by vm.settings.pinHash.collectAsState(initial = "")
+                val lockEnabled by vm.settings.appLockEnabled.collectAsStateWithLifecycle(initialValue = false)
+                val pinHash by vm.settings.pinHash.collectAsStateWithLifecycle(initialValue = "")
                 // ViewModel-scoped so rotation keeps the unlocked session but process death re-locks.
                 val lockGate: LockGateState = viewModel()
                 LaunchedEffect(Unit) {
@@ -109,10 +109,14 @@ class MainActivity : FragmentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(AppTheme.tokens.background.toColor())
+                            .background(RenewalTheme.colors.background.toColor())
                     )
                 } else if (showLock) {
-                    AuroraBackdrop(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(RenewalTheme.colors.background.toColor())
+                    ) {
                         LockScreen(
                             activity = this@MainActivity,
                             pinHash = pinHash,

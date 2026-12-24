@@ -3,6 +3,7 @@ package com.app.myapplication.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.app.myapplication.R
+import com.app.myapplication.auth.AuthErrorCodes
 import com.app.myapplication.premium.BillingEvent
 
 /**
@@ -40,18 +41,26 @@ fun uiMessageStringRes(message: UiMessage): Int = when (message) {
 object UiTextKeys {
     const val SAVED = "saved"
 
-    /** Maps a raw auth/validation failure message to a localized string resource. */
+    /**
+     * Maps a typed auth failure code (or legacy/demo typed key) to a localized string
+     * resource. Never inspects raw English substrings; unknown codes resolve to generic.
+     * `val:` validation keys are routed through [ValidationMessages] instead.
+     */
     fun authFailureRes(message: String?): Int? {
         if (message == null) return null
         if (ValidationMessages.keyFor(message) != null) return null
-        return when {
-            message == "Email or password is incorrect" -> R.string.auth_err_credentials
-            message == "An account with this email already exists" -> R.string.auth_err_exists
-            message.startsWith("No account found for this email") -> R.string.auth_err_no_account
-            message.startsWith("Google sign-in is available once Firebase is configured") -> R.string.auth_err_google_unconfigured
-            message.startsWith("Firebase is not configured") -> R.string.auth_err_not_configured
-            message.contains("interrupted", ignoreCase = true) -> R.string.auth_err_google_interrupted
-            message.startsWith("Google sign-in failed", ignoreCase = true) -> R.string.auth_err_google_failed
+        return when (message) {
+            AuthErrorCodes.CREDENTIALS -> R.string.auth_err_credentials
+            AuthErrorCodes.EXISTS -> R.string.auth_err_exists
+            AuthErrorCodes.NO_ACCOUNT -> R.string.auth_err_no_account
+            AuthErrorCodes.GOOGLE_UNCONFIGURED -> R.string.auth_err_google_unconfigured
+            AuthErrorCodes.NOT_CONFIGURED -> R.string.auth_err_not_configured
+            AuthErrorCodes.GOOGLE_INTERRUPTED -> R.string.auth_err_google_interrupted
+            AuthErrorCodes.GOOGLE_FAILED -> R.string.auth_err_google_failed
+            AuthErrorCodes.WEAK_PASSWORD -> R.string.auth_err_weak_password
+            AuthErrorCodes.NETWORK -> R.string.auth_err_network
+            AuthErrorCodes.TOO_MANY_ATTEMPTS -> R.string.auth_err_too_many_attempts
+            AuthErrorCodes.BIOMETRIC_FAILED -> R.string.auth_err_biometric
             else -> R.string.auth_err_generic
         }
     }
@@ -87,8 +96,8 @@ fun UiMessage.localized(): String = when (this) {
 }
 
 /**
- * Resolves auth failures: `val:` domain keys route through [ValidationMessages]; the rest
- * map onto localized auth errors. Never returns the raw repository English message.
+ * Resolves auth failures: `val:` domain keys route through [ValidationMessages]; typed
+ * auth codes map onto localized auth errors. Never returns the raw repository text.
  */
 @Composable
 fun localizedAuthError(message: String?): String? {

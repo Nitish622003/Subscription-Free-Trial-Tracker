@@ -43,6 +43,8 @@ class SettingsRepository(private val context: Context) {
     val appThemeKey: Flow<String> = store.data.map { it[KEY_APP_THEME] ?: "sage" }
     val accentKey: Flow<String> = store.data.map { it[KEY_ACCENT] ?: AccentDefaults.DEFAULT }
     val surfaceEffectKey: Flow<String> = store.data.map { it[KEY_SURFACE_EFFECT] ?: SurfaceEffectDefaults.DEFAULT }
+    // v2.5: opt-in Material You accent overlay (Android 12+). Not part of backup settings.
+    val dynamicColorEnabled: Flow<Boolean> = store.data.map { it[KEY_DYNAMIC_COLOR] ?: false }
     val monthlyBudgetMinor: Flow<Long> = store.data.map { it[KEY_MONTHLY_BUDGET_MINOR] ?: 0L }
     /** Raw JSON of the in-progress Add/Edit form, or null when there is no draft. */
     val formDraftJson: Flow<String?> = store.data.map { it[KEY_FORM_DRAFT] }
@@ -77,6 +79,7 @@ class SettingsRepository(private val context: Context) {
         val safe = key.takeIf { it in SURFACE_EFFECT_KEYS } ?: SurfaceEffectDefaults.DEFAULT
         store.edit { it[KEY_SURFACE_EFFECT] = safe }
     }
+    suspend fun setDynamicColorEnabled(enabled: Boolean) { store.edit { it[KEY_DYNAMIC_COLOR] = enabled } }
     suspend fun setMonthlyBudgetMinor(minor: Long) {
         val safe = minor.coerceIn(0L, MAX_MONTHLY_BUDGET_MINOR)
         store.edit { prefs -> if (safe <= 0L) prefs.remove(KEY_MONTHLY_BUDGET_MINOR) else prefs[KEY_MONTHLY_BUDGET_MINOR] = safe }
@@ -122,6 +125,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_APP_THEME = stringPreferencesKey("app_theme_key")
         private val KEY_ACCENT = stringPreferencesKey("accent_key")
         private val KEY_SURFACE_EFFECT = stringPreferencesKey("ui_effect")
+        private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         private val KEY_MONTHLY_BUDGET_MINOR = longPreferencesKey("monthly_budget_minor")
         private val KEY_FORM_DRAFT = stringPreferencesKey("form_draft_json")
         private val KEY_BACKUP_ENABLED = booleanPreferencesKey("scheduled_backup_enabled")

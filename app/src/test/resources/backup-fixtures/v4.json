@@ -1,0 +1,26 @@
+{
+  "version": 4,
+  "settings": {
+    "currencyCode": "EUR",
+    "defaultLeadDays": 3,
+    "themeMode": "dark",
+    "appThemeKey": "ocean",
+    "monthlyBudgetMinor": 2500
+  },
+  "items": [
+    {
+      "name": "V4 Settings",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1299,
+      "currencyCode": "EUR",
+      "startEpochDay": 20030,
+      "nextRenewalEpochDay": 20130,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 3,
+      "isActive": true,
+      "clientId": "v4-client",
+      "updatedAtEpochMs": 1700000002000,
+      "exportedAtEpochMs": 1700000002500
+    }
+  ]
+}

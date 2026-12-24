@@ -5,6 +5,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.app.myapplication.auth.AuthErrorCodes
 
 /** Availability of biometric unlock on this device (checked at runtime, never assumed). */
 enum class BiometricAvailability { AVAILABLE, NO_HARDWARE, NONE_ENROLLED, UNAVAILABLE }
@@ -47,7 +48,8 @@ fun showBiometricPrompt(
         }
 
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            onError(errString.toString())
+            // Platform error text is never surfaced; callers map a typed code to localized copy.
+            onError(AuthErrorCodes.BIOMETRIC_FAILED)
         }
 
         override fun onAuthenticationFailed() {

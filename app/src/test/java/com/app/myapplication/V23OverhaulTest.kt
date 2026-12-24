@@ -1,5 +1,6 @@
 package com.app.myapplication
 
+import com.app.myapplication.auth.AuthErrorCodes
 import com.app.myapplication.data.AccentDefaults
 import com.app.myapplication.data.Backup
 import com.app.myapplication.data.BackupSettings
@@ -20,11 +21,13 @@ import com.app.myapplication.premium.BillingEvent
 import com.app.myapplication.sync.RenewalItemRecord
 import com.app.myapplication.ui.UiMessage
 import com.app.myapplication.ui.UiTextKeys
-import com.app.myapplication.ui.design.charts.buildForecastBuckets
-import com.app.myapplication.ui.design.theme.AccentId
-import com.app.myapplication.ui.design.theme.AppThemeId
-import com.app.myapplication.ui.design.theme.SurfaceEffectId
-import com.app.myapplication.ui.design.theme.ThemeRegistry
+import com.app.myapplication.ui.components.buildForecastBuckets
+import com.app.myapplication.ui.theme.AccentKey
+import com.app.myapplication.ui.theme.RenewalColorResolver
+import com.app.myapplication.ui.theme.SurfaceTreatment
+import com.app.myapplication.ui.theme.ThemeKey
+import com.app.myapplication.ui.theme.resolveRenewalColors
+import com.app.myapplication.ui.theme.surfaceTreatmentFor
 import com.app.myapplication.ui.uiMessageStringRes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -49,12 +52,12 @@ class V23OverhaulTest {
     )
 
     @Test fun themeKeysStayInSyncAcrossLayers() {
-        val designKeys = AppThemeId.entries.map { it.key }.toSet()
+        val designKeys = ThemeKey.entries.map { it.key }.toSet()
         assertTrue("cupertino" in designKeys)
         assertEquals(designKeys, SettingsRepository.APP_THEME_KEYS)
         // Every persisted theme resolves; unknown keys fall back instead of crashing.
-        designKeys.forEach { assertEquals(it, AppThemeId.fromKey(it).key) }
-        assertEquals(AppThemeId.SAGE, AppThemeId.fromKey("not-a-theme"))
+        designKeys.forEach { assertEquals(it, ThemeKey.fromKey(it).key) }
+        assertEquals(ThemeKey.SAGE, ThemeKey.fromKey("not-a-theme"))
     }
 
     @Test fun nativeThemeSurvivesBackupRoundTrip() {
@@ -74,52 +77,57 @@ class V23OverhaulTest {
     }
 
     @Test fun surfaceEffectKeysStayInSyncAcrossLayers() {
-        val designKeys = SurfaceEffectId.entries.map { it.key }.toSet()
-        assertEquals(6, SurfaceEffectId.entries.size)
+        val designKeys = setOf("glass", "solid", "soft", "tinted", "neumorphic", "outline")
+        assertEquals(6, designKeys.size)
         assertTrue("glass" in designKeys)
-        assertEquals(designKeys, SurfaceEffectDefaults.KEYS)
-        assertEquals(designKeys, SettingsRepository.SURFACE_EFFECT_KEYS)
-        assertEquals(designKeys, Backup.SURFACE_EFFECT_KEYS)
-        designKeys.forEach { assertEquals(it, SurfaceEffectId.fromKey(it).key) }
-        assertEquals(SurfaceEffectId.GLASS, SurfaceEffectId.fromKey("not-an-effect"))
-        assertEquals(SurfaceEffectId.GLASS, SurfaceEffectId.fromKey(null))
+        assertEquals(designKeys, SurfaceEffectDefaults.KEYS.toSet())
+        assertEquals(designKeys, SettingsRepository.SURFACE_EFFECT_KEYS.toSet())
+        assertEquals(designKeys, Backup.SURFACE_EFFECT_KEYS.toSet())
+        designKeys.forEach { key ->
+            assertEquals(
+                if (key == "glass") SurfaceTreatment.GLASS_CHROME else SurfaceTreatment.STANDARD,
+                surfaceTreatmentFor(key)
+            )
+        }
+        assertEquals(SurfaceTreatment.GLASS_CHROME, surfaceTreatmentFor("not-an-effect"))
+        assertEquals(SurfaceTreatment.GLASS_CHROME, surfaceTreatmentFor(null))
         assertEquals("glass", SurfaceEffectDefaults.DEFAULT)
         assertEquals("glass", SurfaceEffectDefaults.sanitize("<script>"))
         assertEquals("neumorphic", SurfaceEffectDefaults.sanitize("neumorphic"))
     }
 
     @Test fun accentKeysStayInSyncAcrossLayers() {
-        val designKeys = AccentId.entries.map { it.key }.toSet()
-        assertEquals(11, AccentId.entries.size)
+        val designKeys = AccentKey.entries.map { it.key }.toSet()
+        assertEquals(11, AccentKey.entries.size)
         assertEquals(designKeys, SettingsRepository.ACCENT_KEYS)
         assertEquals(designKeys, AccentDefaults.KEYS)
         assertEquals("default", AccentDefaults.DEFAULT)
-        assertEquals(AccentId.MINT, AccentId.fromKey("mint"))
-        assertEquals(AccentId.DEFAULT, AccentId.fromKey("not-a-real-accent"))
+        assertEquals(AccentKey.MINT, AccentKey.fromKey("mint"))
+        assertEquals(AccentKey.DEFAULT, AccentKey.fromKey("not-a-real-accent"))
         assertEquals("default", AccentDefaults.sanitize("<script>"))
         assertEquals("violet", AccentDefaults.sanitize("violet"))
     }
 
     @Test fun accentSwapRecolorsAccentButKeepsSurfacesOpaque() {
-        AppThemeId.entries.forEach { theme ->
-            val base = ThemeRegistry.tokens(theme.key, AccentId.DEFAULT.key, false)
-            assertEquals(base, ThemeRegistry.tokens(theme.key, AccentId.DEFAULT.key, false))
-            AccentId.entries.forEach { accent ->
+        ThemeKey.entries.forEach { theme ->
+            val base = resolveRenewalColors(theme.key, AccentKey.DEFAULT.key, false)
+            assertEquals(base, resolveRenewalColors(theme.key, AccentKey.DEFAULT.key, false))
+            AccentKey.entries.forEach { accent ->
                 listOf(false, true).forEach { dark ->
-                    val tokens = ThemeRegistry.tokens(theme.key, accent.key, dark)
+                    val tokens = resolveRenewalColors(theme.key, accent.key, dark)
                     // Every surface stays fully opaque (ARGB alpha byte set).
                     listOf(tokens.background, tokens.surface, tokens.primary, tokens.onPrimary, tokens.heroStart)
                         .forEach { argb -> assertEquals(0xFFL, (argb ushr 24) and 0xFFL) }
-                    if (accent != AccentId.DEFAULT && !dark) {
+                    if (accent != AccentKey.DEFAULT && !dark) {
                         // Accent swap never changes the theme's background, only its accents.
                         assertEquals(base.background, tokens.background)
                         assertEquals(base.surface, tokens.surface)
                     }
-                    assertEquals(tokens.primary.toInt(), ThemeRegistry.primaryArgb(theme.key, accent.key, dark))
+                    assertEquals(tokens.primary.toInt(), RenewalColorResolver.primaryArgb(theme.key, accent.key, dark))
                 }
             }
         }
-        val primaries = AccentId.entries.map { ThemeRegistry.tokens("sage", it.key, false).primary }.distinct()
+        val primaries = AccentKey.entries.map { resolveRenewalColors("sage", it.key, false).primary }.distinct()
         assertTrue("accent swap should produce visibly different primaries", primaries.size >= 3)
     }
 
@@ -192,9 +200,13 @@ class V23OverhaulTest {
 
     @Test fun authFailuresNeverLeakRawEnglish() {
         assertNull(UiTextKeys.authFailureRes(null))
-        assertEquals(R.string.auth_err_credentials, UiTextKeys.authFailureRes("Email or password is incorrect"))
-        assertEquals(R.string.auth_err_exists, UiTextKeys.authFailureRes("An account with this email already exists"))
+        assertEquals(R.string.auth_err_credentials, UiTextKeys.authFailureRes(AuthErrorCodes.CREDENTIALS))
+        assertEquals(R.string.auth_err_exists, UiTextKeys.authFailureRes(AuthErrorCodes.EXISTS))
+        assertEquals(R.string.auth_err_google_interrupted, UiTextKeys.authFailureRes(AuthErrorCodes.GOOGLE_INTERRUPTED))
+        assertEquals(R.string.auth_err_biometric, UiTextKeys.authFailureRes(AuthErrorCodes.BIOMETRIC_FAILED))
         assertEquals(R.string.auth_err_generic, UiTextKeys.authFailureRes("some unexpected repository text"))
+        // Raw English is never pattern-matched into a specific auth error.
+        assertEquals(R.string.auth_err_generic, UiTextKeys.authFailureRes("Email or password is incorrect"))
         // Validation keys are routed through ValidationMessages instead.
         assertNull(UiTextKeys.authFailureRes(Validation.KEY_NAME_REQUIRED))
     }

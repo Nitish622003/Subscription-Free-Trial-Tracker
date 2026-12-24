@@ -1,0 +1,28 @@
+{
+  "version": 7,
+  "settings": {
+    "currencyCode": "GBP",
+    "defaultLeadDays": 2,
+    "themeMode": "dark",
+    "appThemeKey": "cupertino",
+    "accentKey": "amber",
+    "surfaceEffectKey": "neumorphic",
+    "monthlyBudgetMinor": 2000
+  },
+  "items": [
+    {
+      "name": "V7 Effect",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1699,
+      "currencyCode": "GBP",
+      "startEpochDay": 20060,
+      "nextRenewalEpochDay": 20160,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 2,
+      "isActive": true,
+      "clientId": "v7-client",
+      "updatedAtEpochMs": 1700000005000,
+      "exportedAtEpochMs": 1700000005500
+    }
+  ]
+}

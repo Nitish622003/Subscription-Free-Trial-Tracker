@@ -1,0 +1,28 @@
+{
+  "version": 5,
+  "settings": {
+    "currencyCode": "GBP",
+    "defaultLeadDays": 2,
+    "themeMode": "light",
+    "appThemeKey": "clay",
+    "monthlyBudgetMinor": 1500
+  },
+  "items": [
+    {
+      "name": "V5 Cancelled",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1499,
+      "currencyCode": "GBP",
+      "startEpochDay": 20040,
+      "nextRenewalEpochDay": 20240,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 2,
+      "isActive": true,
+      "clientId": "v5-client",
+      "updatedAtEpochMs": 1700000003000,
+      "cancelledAtEpochDay": 20150,
+      "cancelReason": "TOO_EXPENSIVE",
+      "exportedAtEpochMs": 1700000003500
+    }
+  ]
+}

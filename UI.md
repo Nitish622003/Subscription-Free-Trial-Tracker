@@ -48,8 +48,9 @@ The UI is a small design system, not a collection of screens that happen to matc
 6. **Every visual rule is verified on a device.** Compose previews time out in this
    environment, so emulator screenshots are the source of truth.
 
-The result: 9 themes, 11 accents, 6 surface effects, light/dark, 4 locales, one font family,
-72 unit tests, and no raw hex colors anywhere in screens, shell or widget.
+The result: 9 themes, 11 accents, 6 persisted effect keys collapsing to two surface treatments,
+light/dark, 4 locales, one font family, 178 unit tests in 35 suites, and no raw hex colors
+anywhere in screens, shell or widget.
 
 ---
 
@@ -58,25 +59,23 @@ The result: 9 themes, 11 accents, 6 surface effects, light/dark, 4 locales, one 
 ### 2.1 Layers and folders
 
 ```
-ui/design/        the design system - knows nothing about features
-  theme/          tokens, palettes, registry, typography, shapes, spacing, motion, color math
-  components/     buttons, inputs, surfaces, labels, pickers, dialogs, date picker
-  charts/         canvas charts (forecast, donut, bars, gauge, sparkline, spend rows)
-  effects/        glass surfaces, aurora backdrop, hero surface, sheets, top bars
-  icons/          hand-built stroke icon set
-ui/shell/         navigation chrome - dock, tab bar, rail, two-pane, snackbar host
+ui/theme/         Layer 1 tokens: colour seeds/resolver, Material 3 host, typography,
+                  shapes, spacing/metrics, motion and semantic haptics
+ui/components/    shared controls, cards, inputs, labels, dialogs, charts and chrome
+ui/shell/         adaptive shell: NavigationBar/rail, FAB, snackbar, typed routes,
+                  navigation policy and two-pane detail
 ui/screens/       feature screens - consume tokens/components, own layout and state
 data/ domain/ ... feature logic, persistence, pure math
 ```
 
 Rules that keep the layers honest:
 
-- `ui/design` never imports a feature screen or a data model it does not own (charts take
-  plain values, not repositories).
+- `ui/theme` owns tokens and the Material 3 host without importing screens or feature data;
+  `ui/components` consume tokens and take plain values, not repositories.
 - Screens never draw their own chrome and never hardcode colors, strings, or spacing values
   that exist as tokens.
-- The widget and the reminder notification use the same `ThemeRegistry` colors as the app, so
-  the product is visually one thing even outside the app.
+- The widget and the reminder notification use `RenewalColorResolver` over the same Layer 1
+  palette as the Compose theme, so the product is visually one thing even outside the app.
 
 ### 2.2 Data flow
 
@@ -90,36 +89,41 @@ SettingsRepository (DataStore)          Room (items, payments, templates, price 
 MainActivity collects theme / accent / effect / mode
                         |
                         v
-RenewalsTheme(tokens, type, shapes, effect, reducedMotion)
+RenewalsTheme(themeKey, accentKey, effectKey, darkTheme, reducedMotion)
                         |
-        +---------------+----------------+
-        v               v                v
-   RenewalShell     screens          dialogs/sheets
+        +---------------+----------------+----------------+
+        v               v                v                v
+   RenewalShell     screens       dialogs/sheets     widget/worker
+                                              (RenewalColorResolver)
 ```
 
 - Settings are persisted as **keys**, never as colors: `theme_mode`, `app_theme_key`,
   `accent_key`, `ui_effect`. The palette is derived from the keys at runtime.
-- `MainActivity` is the only place that wires keys to the theme. Screens only read
-  `AppTheme.tokens` / `AppTheme.type` / `AppTheme.shapes` / `AppTheme.effect`.
+- `MainActivity` is the only place that wires keys to the theme. Screens read
+  `RenewalTheme.colors` / `.typography` / `.shapes` / `.treatment` / `.reducedMotion` /
+  `.haptics` and `MaterialTheme`.
 - Widgets and notifications cannot compose the app theme, so they resolve colors through
-  `ThemeRegistry.primaryArgb(themeKey, accentKey, dark)` instead.
+  `RenewalColorResolver.colors(...)` / `.primaryArgb(...)` (and the other ARGB accessors).
 
 ### 2.3 The theme pipeline
 
 ```
-ThemeSpec (curated seed: family, light/dark palette, radii, motion, type personality)
-    -> ThemePalettes (full palette per theme, packed ARGB Longs)
-    -> toTokens(palette)            contrast-safens text tokens
-    -> withAccent(tokens, accent)   re-derives ink/muted/secondary/surfaces from the accent
-    -> ThemeTokens                 everything the UI consumes
+ThemeKey / AccentKey seeds (curated seeds, packed ARGB Longs)
+    -> resolveRenewalColors(themeKey, accentKey, dark)
+    -> RenewalColors                semantic roles, contrast-safened
+    -> toColorScheme()              Material 3 ColorScheme
+    -> RenewalsTheme                LocalRenewal* + LocalSurfaceTreatment
+surfaceTreatmentFor(effectKey)      STANDARD | GLASS_CHROME
 ```
 
-Two details matter:
+Three details matter:
 
 - **Packed ARGB `Long`** is the interchange format (`0xFF0E8F6E`). `toColor()` converts at the
   Compose boundary. This keeps palettes data-only, testable, and usable from the widget.
-- **The registry** (`ThemeRegistry`) maps stable string keys to specs. Keys are the
-  persistence and backup contract; adding a theme is additive and old keys never change.
+- **Stable key enums** (`ThemeKey`, `AccentKey`) map persisted strings to seeds; unknown or
+  blank keys fall back to `sage` / `default` so old and future backups stay safe.
+- **One resolver** serves the Compose host, widget and reminder worker; there is no separate
+  legacy token registry or bridge to keep in sync.
 
 ---
 
@@ -132,51 +136,58 @@ Two details matter:
 | Palette theme | sage, ocean, clay, forest, sand, midnight, rose, mono, cupertino | `app_theme_key` | identity |
 | Mode | system, light, dark | `theme_mode` | environment |
 | Accent | default, mint, cyan, cobalt, violet, magenta, rose, coral, amber, lime, mono | `accent_key` | personalization |
-| Surface effect | glass, solid, soft, tinted, neumorphic, outline | `ui_effect` | material feel |
+| Surface treatment | persisted keys: glass, solid, soft, tinted, neumorphic, outline; rendered as `STANDARD` or `GLASS_CHROME` | `ui_effect` | material feel |
 
-No axis is allowed to be a proxy for another. The effect selector is explicitly *not* part of
-the theme selector; the accent is not a theme. This was a deliberate decision and it is what
-keeps the matrix from collapsing into special cases.
+No axis is allowed to be a proxy for another. The persisted effect keys stay
+backup-compatible and collapse through `surfaceTreatmentFor`: `glass` (and unknown fallback)
+resolves to `GLASS_CHROME`, the other five resolve to `STANDARD`. The accent is not a theme.
+This was a deliberate decision and it is what keeps the matrix from collapsing into special
+cases.
 
 ### 3.2 Semantic tokens, not colors
 
-A screen asks for a *role*:
+A screen asks for a *role* from `RenewalColors` / `MaterialTheme.colorScheme`:
 
-- `background`, `surface`, `surfaceHigh`, `inset`
-- `onBackground`, `onSurface`, `muted`, `outline`, `outlineSoft`
-- `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondary`
-- `error`, `errorContainer`, `onErrorContainer`, `successContainer`, `warningContainer`
-- `heroStart`, `heroEnd`, `onHero`, `onHeroMuted`
-- `auroraA/B/C`, `glassAlpha`, `glassBorder`, `shadowTint`
-- chart ramps and category colors (`chartAt(i)`, `categoryColor(key)`)
+- Canvas/surfaces: `background`, `surface`, `surfaceDim`, `surfaceBright`,
+  `surfaceContainerLowest`..`surfaceContainerHighest`, `surfaceVariant`, `inset`, `scrim`
+- Ink/outline: `onBackground`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`,
+  `inverseSurface`, `inverseOnSurface`
+- Accent: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondary`...
+  `tertiary` families, `surfaceTint`
+- Status: `error`, `success`, `warning` roles, containers and on-colors
+- Hero/decorative: `heroStart`, `heroEnd`, `onHero`, `onHeroMuted`, `auroraA`..`auroraD`,
+  `glowPrimary`, `glowSecondary`, `glassTint`, `glassAlpha`, `glassBorder`, `glassHighlight`,
+  `shadowTint`
+- Data-driven: `chart`, `chartAt(index)`, `categoryColor(key)` and the `cat*` seeds
 
-The same screen therefore renders correctly in 9 themes x 2 modes x 11 accents x 6 effects
-without a single `if (theme == ...)` in a screen. Family-specific behavior (e.g. the
-Cupertino grouped-list look) lives in the design system, not in feature code.
+The same screen therefore renders correctly in 9 themes x 2 modes x 11 accents x 6 persisted
+effects without a single `if (theme == ...)` in a screen. Decorative tokens remain available
+for charts, brand marks and the Settings treatment preview; generic glass/aurora renderers
+were removed in Step 11.
 
 ### 3.3 Contrast is a feature
 
-Accent swap can turn a safe palette into unreadable text. The solution is a solver, not a
-manual palette per accent:
+Accent swap can turn a safe palette into unreadable text. `resolveRenewalColors` reaches the
+contrast floors by construction rather than by hand-tuned per-accent tables:
 
 ```
 ensureContrast(foreground, background, minRatio)
-  -> binary-search toward black or white until the WCAG ratio is met
+  -> binary-search toward the far end of the lightness scale until the WCAG ratio is met
+accessiblePair(fillSeed, preferLightInk, ratio)   // fills + their on-colors
+capLuminance(heroStop, 0.16f)                     // hero gradient stops
+ensureContrastAll(ink, surfaces, minRatio)        // ink/muted against every surface
 ```
 
-Applied in `toTokens`:
-- `muted` >= ~4.6:1 on background, surface and surfaceHigh
-- `onHeroMuted` >= ~4.6:1 on both hero gradient stops
+Applied to the resolved semantic roles:
+- ink (`onBackground` / `onSurface`) >= 7.2:1 against every opaque surface and container
+- `onSurfaceVariant` (muted) >= 4.7:1 against every surface
+- hero text (`onHero` / `onHeroMuted`) >= 4.65:1 against both hero gradient stops
+- status/success/warning/error fills and containers each pass 4.5:1 with their on-colors
 
-Applied in `withAccent`:
-- ink (`onBackground` / `onSurface`) >= ~7:1
-- `muted` >= ~4.6:1
-- accent-tinted `surfaceHigh`, `inset`, `outline`, `outlineSoft`, `glassBorder`,
-  `shadowTint`, aurora stops
-
-**Invariant locked by a test:** under a non-default accent, `background` and `surface` must
-stay identical to the base palette (other tokens may tint). That test exists because an early
-accent implementation recolored everything and destroyed surface opacity. When a design rule
+**Invariant locked by a test:** light/dark accent swaps keep the theme's `background` and
+`surface` identical (other tokens may tint), and dimmed/overlay assumptions never turn a
+semantic surface translucent except `scrim`. That test exists because an early accent
+implementation recolored everything and destroyed surface opacity. When a design rule
 matters, encode it as a test - not as a comment.
 
 ### 3.4 Typography
@@ -197,37 +208,44 @@ matters, encode it as a test - not as a comment.
 - Spacing scale: **4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 dp**. No arbitrary values in screens.
 - Uniform card content padding: `CardContentPadding` (H20/V18), `DenseCardPadding`
   (H16/V14). Every card uses one of them.
-- Shapes come from `AppTheme.shapes` (`sm`, `md`, `lg`, `xl`, `pill`); no ad-hoc
-  `RoundedCornerShape(17.dp)` in a screen.
+- Shapes come from `RenewalTheme.shapes` (`shape`, `sheetShape`, `pillShape`, plus aliases
+  `card`/`control`/`field`/`hero`/`sheet`/`pill`); every base shape is 10dp and bottom
+  sheets are 14dp top-only. No ad-hoc `RoundedCornerShape(17.dp)` in a screen.
 - Layout metrics: `touchTarget 48`, `primaryControl 56`, `dockHeight 68`,
   `dockClearance 118`, `topBarHeight 56`, `hairline 1`, breakpoints `600 / 840`.
-- Bottom clearance is computed: `dockClearanceWithInsets()` adds the live navigation-bar
-  inset, so the last row is never under the dock or the system bar, on gesture or 3-button
-  navigation.
+- Insets are consumed by the shell (`Scaffold` inner padding + `navigationBarsPadding` /
+  `imePadding`) instead of a `screenMetrics` helper; Add/Edit scrolling content adds
+  `Layout.dockClearance` at the bottom.
 
 ### 3.6 Motion
 
-- Springs and short tweens for press, selection and page transitions; chart reveal ~850 ms.
-- `AppTheme.reducedMotion` collapses animations to their end state - the flag is threaded
-  through the design system, not checked per screen.
-- Haptics accompany meaningful selection (day pick, chip, save).
+- Springs and short tweens for press, selection and page transitions; the shared chart
+  reveal uses `Motion.emphasized()` (420ms) and its `State<Float>` is read only in Layout or
+  Draw phase, never in composition.
+- `LocalReducedMotion` (from `RenewalTheme.reducedMotion` / `rememberReducedMotion()`)
+  collapses animations to their end state - the flag is threaded through the design system,
+  not checked per screen.
+- Semantic haptics through `RenewalTheme.haptics` / `HapticSemantic` accompany meaningful
+  selection (day pick, chip, save).
 - Motion is feedback, never decoration that delays the user.
 
-### 3.7 Glass and aurora
+### 3.7 Surface treatments and retained decorative tokens
 
-- `glassSurface()` branches on `AppTheme.effect`:
-  - **Glass** - real Haze blur + low-alpha tint gradient + luminous rim.
-  - **Solid** - opaque gradient + fine outline.
-  - **Soft** - elevated card with gentle shadow.
-  - **Tinted** - theme-washed gradient + primary rim.
-  - **Neumorphic** - dual light/shade emboss via `drawBehind`.
-  - **Outline** - flat fill + bold ink border + offset shadow.
-- The aurora backdrop is a live shader on modern APIs with a static blob fallback on older
-  ones. It was deliberately calmed (desaturated toward the canvas, slower drift, lower
-  amplitude and glow) because the first version was vivid enough to fight the content.
-- Glass readability is tuned twice: the tint overlay alpha is raised for legibility, and the
-  no-blur fallback is more opaque than the blurred path. Blur is never a substitute for
-  contrast.
+- `SurfaceTreatment` has two values: `STANDARD` and `GLASS_CHROME`; `surfaceTreatmentFor`
+  maps the six persisted effect keys without changing storage.
+- **Standard** is the single content treatment: opaque tonal fill (light `surface` / dark
+  `surfaceContainer`), 10dp shape, 1dp `outlineVariant` hairline at 0.80 light / 0.85 dark
+  alpha. It applies to cards, rows, fields, panels, navigation bars, rail, sheets, snackbar
+  and preview tiles.
+- **Glass chrome** is retained as a token contract (`glassTint`, `glassAlpha`, `glassBorder`,
+  `glassHighlight`, `glassBlurDp`). Settings > Appearance renders its treatment preview from
+  those roles; content cards never use it.
+- The custom Haze blur, `AuroraBackdrop` shader/fallback, `glassSurface()` renderer, iOS
+  branches and legacy `ui/design/` tree were deleted in Step 11. Layer 1 keeps decorative
+  `aurora*`/`glow*`/`glass*` tokens because charts, the brand mark, category pairs and the
+  Settings preview resolve them.
+- Blur is never a substitute for contrast: all content remains readable on opaque or
+  high-alpha surfaces.
 
 ---
 
@@ -259,28 +277,35 @@ forever. Tokens first, screens second.
 
 ### Phase 2 - Expand palettes by derivation, not by hand
 
-A curated seed (`ThemeSpec`) plus a derivation pipeline produced each palette. Eight themes
-across five families were shipped first; a ninth (`cupertino`, a native-system family) was
-added later **without touching the original eight keys**. Backup gained the new keys at
-version 6/7 while old backups kept importing.
+A curated seed plus a derivation pipeline produced each palette. The early engine used
+`ThemeSpec`/`ThemePalettes`; the reworked Layer 1 keeps one independently art-directed
+`ThemeSeed` per theme and mode in `Color.kt`. Eight themes were shipped first; a ninth
+(`cupertino`) was added later **without touching the original eight keys**. Backup gained the
+new keys at version 6/7 while old backups kept importing. The Step 11 Material 3 rework
+collapsed the old families: all 9 keys share Material 3 components and the universal type
+scale, and `cupertino` is a curated Material palette seed rather than a native iOS branch.
 
 **Lesson:** theme keys are contracts. Adding a theme must be additive; never rename or
 recycle a key.
 
 ### Phase 3 - Build the component kit
 
-Buttons, text fields, pickers, chips, dropdowns, cards (`GlassCard`, `HeroSurface`), top bars,
-sheets, snackbar, empty state, info banner, section titles, list rows and charts. Each
-component reads tokens and is responsible for dark/light, every effect, large font scales and
-long localized labels.
+Buttons, text fields, pickers, chips, dropdowns, cards (`AppCard`, `RenewalCardSurface`), top
+bars, sheets, snackbar, empty state, info banner, section titles, list rows and charts. Each
+component reads Layer 1/Material 3 roles and is responsible for dark/light, large font scales
+and long localized labels. (The pre-rework `GlassCard`/`HeroSurface` renderers were deleted in
+Step 11 after zero-use checks; `AppCard`/`RenewalCardSurface`, `AppTopBar`, `AppSheet`,
+`AppDialog` and the stock Material 3 wrappers are the contracts now.)
 
 **Lesson:** components encode design decisions once. If a screen has to fix a component's
 spacing for it, fix the component instead.
 
 ### Phase 4 - Build the shell
 
-The dock, iOS-style tab bar, navigation rail, two-pane list-detail, snackbar host and glass
-top bars. Navigation uses typed routes - never substring matching on a route name.
+The adaptive shell: one Material 3 `Scaffold` owning a compact `NavigationBar` (4 tabs), a
+medium/expanded `NavigationRail`, the expanded two-pane list-detail layout, FAB, top-bar inset
+spacer and snackbar host. Navigation uses typed routes - never substring matching on a route
+name.
 
 **Lesson:** chrome is infrastructure. Typed navigation and inset-aware layout belong in the
 shell, not copied into every screen.
@@ -295,9 +320,12 @@ deleted in the same effort.
 ### Phase 6 - Verify on a device, in a matrix
 
 Because the Compose preview renderer times out in this environment, verification is emulator
-screenshots: 9 themes x light/dark, 6 effects x light/dark, font scales 1.3x and 2.0x, a large
-display size, es/hi/pt-BR, backup export/import, and notification posting. A physical phone
-was used when available. Findings were fixed and re-captured.
+screenshots. The pre-rework device QA covered 9 themes x light/dark, the 6 persisted effect keys
+x light/dark, font scales 1.3x and 2.0x, a large display size, es/hi/pt-BR, backup
+export/import, and notification posting; a physical phone was used when available and findings
+were fixed and re-captured. After the Step 11 Material 3 rework, the visual/device pass
+(themes/accents, both treatments, font scales, locales, widget/reminder) is still pending on a
+device and is listed as a carry-forward item in section 30.
 
 **Lesson:** the matrix finds things a single "looks good" screenshot never will. Budget for
 it, and keep the screenshots as evidence.
@@ -306,12 +334,16 @@ it, and keep the screenshots as evidence.
 
 After the system was "complete", two rework rounds still happened:
 
-- **Round A:** accent-aware text/contrast, calmer aurora, Home filter dropdowns, reminder
-  preset chips, a Settings hub with sub-pages.
-- **Round B:** circular calendar day targets, interactive charts, a clean dock capsule,
-  inset-aware bottom clearance, a custom date picker, automatic form drafts, an OCR parser
-  overhaul, transient scan feedback, bolder text, legend/spacing fixes, and a multi-series
-  forecast.
+- **Round A:** accent-aware text/contrast, Home filter dropdowns, reminder preset chips, a
+  Settings hub with sub-pages.
+- **Round B:** circular calendar day targets, interactive charts, inset-aware bottom
+  clearance, form drafts, an OCR parser overhaul, transient scan feedback, bolder text,
+  legend/spacing fixes, and a multi-series forecast.
+- **Step 11 (Material 3 rework):** source migrated to stock Material 3 components and the
+  two-treatment Layer 1 contract, legacy `ui/design/` bridge/renderers deleted, dependency
+  and resource cleanup, performance pass, and the final build/device smoke gate. The live
+  Haze blur/aurora backdrop was retired; the retained decorative tokens feed the Settings
+  preview, brand mark, category pairs and hero/chart accents.
 
 **Lesson:** a design system makes the first pass fast, not final. Budget a polish round;
 it is where product quality actually lands.
@@ -370,8 +402,10 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 - **Symptom:** muted text on glass failed in light mode, especially without blur.
 - **Root cause:** blur was used as a substitute for contrast.
 - **Fix:** stronger tint overlay on glass, a more opaque no-blur fallback, contrast-safened
-  text tokens.
-- **Lesson:** blur is an effect, not a contrast strategy. Always design the fallback.
+  text tokens. The end state went further in Step 11: content surfaces are fully opaque
+  Material 3 and glass survives only as a chrome token preview.
+- **Lesson:** blur is an effect, not a contrast strategy. Always design the fallback - and be
+  willing to retire the effect if the fallback keeps winning.
 
 ### 5.6 Dock labels ellipsized at 360dp
 
@@ -393,10 +427,14 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 
 - **Symptom:** the Material date picker looked like a different app inside our dialog.
 - **Root cause:** stock components bring their own surface, type and color system.
-- **Fix:** `AppDatePickerDialog` - token surface, month navigation, locale week start,
-  6-week round-day grid, today ring, dimmed out-of-month days, localized descriptions.
+- **Fix then:** a token-native `AppDatePickerDialog` (month navigation, locale week start,
+  6-week round-day grid, today ring, dimmed out-of-month days, localized descriptions).
+- **Fix now:** after the Material 3 rework the stock `DatePickerDialog`/`DatePicker` is back,
+  wrapped in Layer 1 tokens with pure epoch-day conversion - the app's own surface, shape and
+  localized buttons around the platform calendar.
 - **Lesson:** wrap or replace stock components that cannot be tokenized. Do not ship a
-  foreign-looking control inside a designed app.
+  foreign-looking control inside a designed app - but do prefer a wrapped stock control over
+  a hand-maintained reimplementation once the design system can absorb it.
 
 ### 5.9 Charts were static
 
@@ -434,9 +472,12 @@ Each entry is written as it actually happened: symptom, why, fix, lesson.
 - **Symptom:** the last list row / empty-state CTA sat under the dock and navigation bar.
 - **Root cause:** a constant bottom padding ignored the system navigation inset and the
   dock's overlay nature.
-- **Fix:** `dockClearanceWithInsets()` = dock clearance + live nav-bar inset, applied to every
-  list screen's content padding; the empty state was compacted.
-- **Lesson:** floating chrome needs *computed* clearance. Test gesture and 3-button nav.
+- **Fix:** originally `dockClearanceWithInsets()` added the live nav-bar inset; the Material 3
+  shell now distributes insets through its single `Scaffold`/`consumeWindowInsets` content
+  padding plus `navigationBarsPadding()`/`imePadding()`, and Add/Edit scroll content adds
+  `Layout.dockClearance` (118dp) at its bottom edge; the empty state was compacted.
+- **Lesson:** edge-to-edge chrome needs *computed* system-inset handling. Test gesture and
+  3-button nav, and the IME-open state.
 
 ### 5.13 "Random numbers" from receipt scanning
 
@@ -605,8 +646,8 @@ Each one states why it matters and what it costs if deferred.
 
 ### B. The design model
 
-- **Define the axes before any screen:** palette, mode, accent, surface effect (and any other
-  personalization). Decide explicitly which are independent and which are not.
+- **Define the axes before any screen:** palette, mode, accent, surface treatment (and any
+  other personalization). Decide explicitly which are independent and which are not.
 - **Write the semantic token schema.** Name roles, not colors. Every screen must be able to
   express itself with the schema. If a screen needs a one-off color, the schema is missing a
   role - fix the schema.
@@ -630,12 +671,12 @@ Each one states why it matters and what it costs if deferred.
 
 ### D. Layout and responsiveness
 
-- **Define breakpoints** (600 / 840 here) and what changes at each (dock -> rail ->
+- **Define breakpoints** (600 / 840 here) and what changes at each (bottom bar -> rail ->
   list-detail).
-- **Define insets handling:** edge-to-edge, status/navigation bars, IME, and computed
-  clearance for floating chrome.
-- **Decide the shell contract:** who owns the dock, top bars, snackbar, back handling,
-  deep links. Typed routes, never substring matching.
+- **Define insets handling:** edge-to-edge, status/navigation bars, IME, and how content
+  consumes the shell's inset padding.
+- **Decide the shell contract:** who owns the navigation chrome, top bars, snackbar, back
+  handling, deep links. Typed routes, never substring matching.
 
 ### E. Components and screens
 
@@ -680,12 +721,12 @@ Each one states why it matters and what it costs if deferred.
 ## 7. Adapting the procedure to another app (without copying this UI)
 
 The goal is to repeat the *method*, not the look. `theme.md` section 4 has the variation
-matrix (reseeding palettes, family mixes, accent sets, typography alternatives, shape
-personalities, layout variants, motion personalities, glass intensity, hero composition,
-copy voice) plus an anti-copy self-check.
+matrix (reseeding palettes, theme identities, accent sets, typography alternatives, shape
+personalities, layout variants, motion personalities, hero composition, copy voice) plus an
+anti-copy self-check.
 
 1. **Pick a different personality first.** Write one paragraph: calm/dense, playful/serious,
-   editorial/utility. Choose a family mix, a shape language and a motion personality that
+   editorial/utility. Choose a theme-seed set, a shape language and a motion personality that
    express it. Do not start from this app's tokens.
 2. **Write your own brief + rubric** (like Phase 0). Include your constraints and your
    definition of "premium".
@@ -700,8 +741,8 @@ copy voice) plus an anti-copy self-check.
 10. **Do a polish round**, then freeze the system and document it.
 
 Inspiration to take: the *axes*, the *contrast solver*, the *component-first order*, the
-*verification matrix*, the *log with root causes*. Not the sage palette, not the dock shape,
-not this app's typography.
+*verification matrix*, the *log with root causes*. Not the sage palette, not the navigation
+shape, not this app's typography.
 
 ---
 
@@ -743,7 +784,8 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 ### The matrix (minimum before calling a UI round done)
 
 - [ ] 9 themes x light/dark (spot-check all, fully check the default + one dark)
-- [ ] 6 surface effects x light/dark on one theme
+- [ ] 6 persisted effect keys map cleanly (`glass`/unknown -> `GLASS_CHROME`; the other five
+      -> `STANDARD`) and the Settings chrome preview renders in light/dark (no live blur)
 - [ ] 11 accents spot-checked for text contrast
 - [ ] 360dp width, 1.0x / 1.3x / 2.0x font scale
 - [ ] es / hi / pt-BR smoke (Home, Add/Edit, Settings, a dialog)
@@ -766,55 +808,74 @@ carried forward. Never report a visual check you did not perform.
 
 ### Add a theme
 
-1. Add a `ThemeSpec` entry and its palette to `ThemePalettes`.
-2. Add the key to `APP_THEME_KEYS` (Settings, backup sanitization).
-3. Add a localized display name/hint in all 4 locales.
-4. Keep existing keys untouched; backup import defaults missing keys.
-5. Add/extend a registry test (key set sync) and spot-check light/dark on a device.
+1. Add a `ThemeSeed` pair (light + dark, independently art-directed) and its `ThemeKey` entry
+   in `ui/theme/Color.kt`; wire it in `seedFor`.
+2. Add the key to `SettingsRepository.APP_THEME_KEYS` and `Backup.kt` `THEME_KEYS` (the
+   backup sanitizer keeps its own allow-list).
+3. Add a localized display name/hint in all 4 locale `strings.xml` files.
+4. Keep existing keys untouched; unknown/blank keys fall back to `sage` and old backups must
+   keep importing.
+5. Add/extend resolver tests (`ThemeKey` keys match settings, every theme x accent x mode
+   resolves opaque ARGB, contrast floors hold) and spot-check light/dark on a device.
 
 ### Add an accent
 
-1. Add the tone to the accent registry and `ACCENT_KEYS`.
-2. Add the localized label.
-3. Verify contrast on background, surface, surfaceHigh and hero (the solver should handle it).
+1. Add the `AccentSeedPair` (light + dark primary/container/secondary/tertiary/hero/glow) and
+   an `AccentKey` entry in `ui/theme/Color.kt`; wire it in `accentSeedFor`.
+2. Add the key to `SettingsRepository.ACCENT_KEYS` and `AccentDefaults.KEYS` (backup sanitizer)
+   and add the localized label in all 4 locales.
+3. Verify contrast on background, surface, surface ramp and hero (the resolver's solver
+   should handle it).
 4. Spot-check a dialog, a chart and the notification color.
 
-### Add a surface effect
+### Add or change a surface effect key
 
-1. Add the id to `SurfaceEffectId`/`SurfaceEffectDefaults` and `SURFACE_EFFECT_KEYS`.
-2. Implement its branch in `glassSurface()` (and decide its aurora lift).
-3. Add localized label + hint.
-4. Check every component that nests surfaces (cards in sheets, dock, snackbar).
+1. The product only renders two treatments (`SurfaceTreatment.STANDARD` and
+   `GLASS_CHROME`); persisted effect keys are a compatibility layer. To add a legacy key, add
+   it to `SurfaceEffectDefaults.KEYS`, `SettingsRepository.SURFACE_EFFECT_KEYS` and
+   `Backup.SURFACE_EFFECT_KEYS`, and map it in `surfaceTreatmentFor` (`glass`/unknown ->
+   `GLASS_CHROME`, the five non-glass keys -> `STANDARD`).
+2. Do not add a new renderer: content stays opaque Material 3 standard; `GLASS_CHROME` is
+   only the Settings preview's token render.
+3. Add localized label + hint in all 4 locales.
+4. Check every component that nests surfaces (cards in sheets, snackbar, dialogs) and that
+   sanitization falls back to the legacy default `glass`.
 
 ### Add a string
 
 1. Add to `values/strings.xml`.
-2. Mirror in `values-es`, `values-hi`, `values-pt-rBR` (same resource count).
+2. Mirror in `values-es`, `values-hi`, `values-pt-rBR` (same resource key set).
 3. Use format arguments, not string concatenation, for sentences.
-4. Plurals get `one`/`many`/`other` where the language needs them.
-5. Re-check long translations on 360dp.
+4. Plurals get `one`/`many`/`other` where the language needs them; keep key-identical plural
+   sets and counts across locales.
+5. Re-check long translations on 360dp and run `LocalizationParityTest`.
 
 ### Add a component
 
 1. Decide its semantic roles and states.
-2. Build it token-only, with content padding from the constants.
-3. Support dark/light, effects, 1.3x, long labels.
+2. Build it token-only (stock Material 3 wrapped behind a token API where possible), with
+   content padding from `CardContentPadding`/`DenseCardPadding`.
+3. Support dark/light, 1.3x text and long labels; keep touch targets >= 48dp.
 4. Add semantics (role, content description).
 5. Use it in at least two places or delete it.
 
 ### Add a screen
 
-1. Use the shell's chrome; do not draw your own dock/top bar.
-2. Use `GlassCard`/`HeroSurface` and `CardContentPadding`.
-3. Content padding bottom = `dockClearanceWithInsets()`.
-4. Empty/loading/error states via the shared components.
-5. All strings localized; all colors tokens.
-6. Verify at 360dp and 1.3x before claiming done.
+1. Use the shell's chrome; do not draw your own navigation bar/rail/top bar or background.
+2. Use `AppCard`/`RenewalCardSurface` and `CardContentPadding`/`DenseCardPadding`.
+3. Let the shell's `Scaffold` inner padding and `navigationBarsPadding()`/`imePadding()`
+   handle insets; Add/Edit-style scrolling forms add `Layout.dockClearance` at the bottom.
+4. Empty/loading/error states via the shared components (`EmptyState`, `SkeletonList`,
+   `InfoBanner`).
+5. All strings localized; all colors from tokens; add a typed `@Serializable` route and
+   `destinationSpec()` entry.
+6. Verify at 360dp, 1.3x and in the locales before claiming done.
 
-### Change typography or spacing
+### Change typography, spacing, shapes or motion
 
-Change the scale/constants, not individual screens. Then re-check the matrix - this is
-exactly the kind of change that breaks many screens at once.
+Change the Layer 1 constants in `ui/theme/Type.kt`, `Spacing.kt`, `Shape.kt` or `Motion.kt`,
+not individual screens. Then re-check the matrix - this is exactly the kind of change that
+breaks many screens at once.
 
 ### Add a persisted UI field
 
@@ -837,25 +898,30 @@ exactly the kind of change that breaks many screens at once.
 
 **Must**
 
-- Colors only through `AppTheme.tokens` (or `ThemeRegistry` outside Compose).
+- Colors only through `RenewalTheme.colors` / `MaterialTheme.colorScheme`, or
+  `RenewalColorResolver` outside Compose (widget, notifications, workers).
 - Strings only through resources; format args for sentences.
-- Spacing from the scale; card padding from the constants; shapes from `AppTheme.shapes`.
-- Touch targets >= 48dp.
+- Spacing from `Spacing`/`Layout`; card padding from `CardContentPadding`/`DenseCardPadding`;
+  shapes from `RenewalTheme.shapes`.
+- Touch targets >= 48dp (`Layout.touchTarget`).
 - Semantics for interactive elements (role, label, state).
-- Content clears floating chrome and system insets.
-- Every component supports light/dark, all effects, 1.3x text and long labels.
+- Content clears system bars/IME through the shell's `Scaffold` inner padding and insets;
+  scrollable forms add `Layout.dockClearance` where needed.
+- Every screen/component supports light/dark, 9 themes x 11 accents, 1.3x text and long
+  labels; effect keys resolve through `surfaceTreatmentFor`.
 - Typed navigation; exact route matching.
 - New persistence keys are versioned, sanitized and backup-compatible.
 
 **Never**
 
-- Raw hex in screens/shell/widget.
+- Raw hex / `Color(0x...)` outside Layer 1 (`ui/theme/Color.kt`), or raw colors in widget or
+  notification code.
 - Hardcoded English (or any locale's text) in composables.
 - `route.contains("...")` for navigation state.
 - Ad-hoc `RoundedCornerShape`, `dp` paddings, or font sizes outside the scale.
-- Ellipsis as the first answer to a long label.
-- Blur as a substitute for contrast.
-- Keeping a legacy screen "just in case" after porting.
+- Ellipsis as the first answer to a long label (only after wrapping/sizing rules).
+- Blur or translucency as a substitute for contrast.
+- Keeping a legacy screen or deleted `ui/design/` bridge "just in case".
 - Claiming a visual check that was not performed.
 
 ---
@@ -883,40 +949,53 @@ evidence.
 
 ```
 app/src/main/java/com/app/myapplication/
-  MainActivity.kt                  theme wiring, lock gate, deep links
-  ui/AppViewModel.kt               settings/items state, draft accessors
-  ui/design/theme/                 tokens, palettes, registry, typography, shapes,
-                                   dimens, motion, color math
-  ui/design/components/            buttons, inputs, surfaces, labels, date picker
-  ui/design/charts/                Charts.kt (forecast/donut/bars/gauge/sparkline rows)
-  ui/design/effects/               Glass.kt (glass surfaces, aurora, sheets, top bars)
-  ui/design/icons/                 AppIcons.kt
-  ui/shell/                        RenewalShell.kt (dock, tab bar, rail, two-pane, snackbar)
+  MainActivity.kt                  theme wiring, edge-to-edge system bars, lock gate, deep links
+  ui/theme/                        Layer 1: Color.kt (seeds, RenewalColors, resolver,
+                                   treatments, color math), Theme.kt (Material 3 host, dynamic
+                                   accent, system bars), Type.kt, Shape.kt, Spacing.kt, Motion.kt
+  ui/components/                   Buttons, Cards, Chrome, Dialogs, Feedback, Inputs, Labels,
+                                   ListRow, Charts, Interactions, AppIcons
+  ui/shell/                        RenewalShell.kt (Scaffold, NavigationBar/rail, FAB, snackbar
+                                   host, two-pane), NavigationPolicy.kt, Routes.kt
   ui/screens/                      Home, Calendar, Insights, AddEdit, Detail, Settings,
-                                   Drafts, Onboarding, Auth, Paywall, Lock, BulkActions
-  data/                            Room, DataStore, backup (Backup, BackupCrypto,
+                                   Drafts, Onboarding, AuthScreens, Paywall, Billing, Lock,
+                                   BulkActions, RenewalCards
+  widget/                          Glance widget (RenewalColorResolver)
+  notifications/                   ReminderWorker / ReminderScheduler (Layer 1 colors)
+  data/                            Room v5, DataStore, backup v1-v8 (Backup, BackupCrypto,
                                    LocalBackupStore, ScheduledBackup), FormDraft,
-                                   PaymentRecord, CustomTemplate
+                                   PaymentRecord, CustomTemplate, DetectedDraft
   domain/                          money, dates, recurrence, OCR parser, validation,
                                    ReminderPlan, ExcelExport
-app/src/main/res/values*/          strings in en / es / hi / pt-BR
-docs/screenshots/                  evidence captured from devices
+  auth/ security/ premium/ sync/ ocr/ ingest/
+app/src/main/res/values*/          strings in en / es / hi / pt-BR (579 strings + 14 plurals each)
+docs/screenshots/                  pre-rework device evidence (historical until re-captured)
 ```
+
+The old `ui/design/` bridge (theme, components, charts, effects, icons) was deleted in Step 11
+after zero-use checks; its tokens now live in `ui/theme/` and its consumers in
+`ui/components/`/`ui/shell/`/`ui/screens/`.
 
 ---
 
 ## 13. Glossary
 
 - **Token** - a semantic color/type/shape role, not a literal value.
-- **Palette** - the raw color set for one theme and mode.
-- **Accent** - an optional highlight layered on top of a palette.
-- **Surface effect** - how a card/panel is drawn (glass, solid, soft, tinted, neumorphic,
-  outline).
-- **Family** - a group of themes sharing a personality (e.g. `SYSTEM_GLASS`).
-- **Hero surface** - the high-emphasis gradient card used for headline numbers.
-- **Dock clearance** - the vertical space content must leave for the floating dock, plus the
-  system navigation inset.
-- **Reveal** - the chart's initial animation progress.
+- **Seed** - the curated Layer 1 palette pair (`ThemeSeed` light/dark, `AccentSeedPair`)
+  from which semantic tokens are derived.
+- **Palette** - the resolved colour set for one theme + accent + mode (`RenewalColors`).
+- **Accent** - an optional persisted highlight key (`AccentKey`) layered over a theme seed.
+- **Surface treatment** - `SurfaceTreatment` (`STANDARD` or `GLASS_CHROME`); the 6 legacy
+  persisted effect keys map through `surfaceTreatmentFor` without changing storage.
+- **Theme key** - one of 9 persisted keys (`ThemeKey`): `sage`, `ocean`, `clay`, `forest`,
+  `sand`, `midnight`, `rose`, `mono`, `cupertino`; unknown keys fall back to `sage`.
+- **Hero surface** - the high-emphasis gradient surface using `heroStart`/`heroEnd` and
+  `onHero`/`onHeroMuted` (e.g. Home/Insights headline cards).
+- **Shell clearance** - content bottom padding from the Material 3 shell's `Scaffold` inner
+  padding, `navigationBarsPadding()`/`imePadding()`, and `Layout.dockClearance` (118dp) for
+  scrolling form content.
+- **Reveal** - the chart's initial animation progress (`rememberChartReveal`), read in
+  Layout/Draw phase.
 - **Carry-forward** - a verification item deferred because a device/flow was unavailable,
   tracked in the QA checklist.
 
@@ -971,126 +1050,150 @@ re-discovering them.
 
 ### 16.1 Theme identity
 
-A persisted theme key maps to a **visual family**. The family is what makes themes feel like
-different products instead of recolors: it changes corner roundness, tracking and structural
-chrome variants. Since the typography unification, type is universal; since the surface-effect
-axis, surface treatment is independent too.
-
-| Family (reference app) | Corner scale | Tracking | Themes mapped |
-|---|---|---|---|
-| Aurora Glass | 1.00 | airy | Aurora Mint (`sage`), Alpine Glass (`forest`) |
-| Electric Cobalt | 1.12 | airy | Cobalt Current (`ocean`), Violet Nebula (`midnight`) |
-| Porcelain Editorial | 0.72 | tight | Ember Clay (`clay`), Solar Sand (`sand`) |
-| Editorial Glass | 0.94 | tight | Rose Quartz (`rose`) |
-| Editorial Mono | 0.42 | airy | Mono Ink (`mono`) |
-| Native System | 0.66 | tight | Cupertino (`cupertino`) |
-
-The "display type" column of the original brief is historical: every family now resolves to
-the same Plus Jakarta Sans scale. Families still change *shape and chrome*, not fonts.
+A persisted theme key (`app_theme_key`) maps to a **curated seed pair**: one hand-tuned
+`ThemeSeed` for light and one for dark in `ui/theme/Color.kt`. Light and dark are
+independently art-directed, not inverted copies. All 9 themes share the universal Plus
+Jakarta Sans scale, the 10dp shape language, the Material 3 component kit and the same shell;
+their identity comes from the Layer 1 seed (canvas/surface ramp, ink/muted, primary/secondary/
+tertiary, hero stops, aurora/glass decorative seeds, category/chart ramps, aurora intensity).
 
 ### 16.2 The types
 
 ```kotlin
-enum class AppThemeFamily(val cornerScale: Float)
-enum class AppThemeId(val key: String, val family: AppThemeFamily,
-                      @StringRes val nameRes: Int, @StringRes val blurbRes: Int)
-enum class AccentId(val key: String, @StringRes val labelRes: Int)
-enum class SurfaceEffectId(val key: String, @StringRes val nameRes: Int,
-                           @StringRes val blurbRes: Int)
+enum class ThemeKey(val key: String) {
+    SAGE("sage"), OCEAN("ocean"), CLAY("clay"), FOREST("forest"), SAND("sand"),
+    MIDNIGHT("midnight"), ROSE("rose"), MONO("mono"), CUPERTINO("cupertino");
+    companion object { fun fromKey(key: String?): ThemeKey }   // unknown/blank -> SAGE
+}
+enum class AccentKey(val key: String) {
+    DEFAULT("default"), MINT("mint"), CYAN("cyan"), COBALT("cobalt"), VIOLET("violet"),
+    MAGENTA("magenta"), ROSE("rose"), CORAL("coral"), AMBER("amber"), LIME("lime"),
+    MONO("mono");
+    companion object { fun fromKey(key: String?): AccentKey } // unknown/blank -> DEFAULT
+}
+enum class SurfaceTreatment(val key: String) { STANDARD("standard"), GLASS_CHROME("glass_chrome") }
+fun surfaceTreatmentFor(effectKey: String?): SurfaceTreatment
+data class DynamicAccentArgb(...)
 ```
 
 Three rules:
 
 - `key` is the persisted contract. It never changes; display names live in resources.
-- Enums carry resource IDs, not text, so the design system stays locale-free.
-- `fromKey` / `sanitize` fall back to a default instead of throwing on unknown values from
-  backups or old installs.
+- Unknown or blank values from old/future backups resolve to `sage` / `default` / the legacy
+  `glass` fallback instead of throwing. `SurfaceEffectDefaults` and `AccentDefaults` own the
+  pure allow-lists used by settings and backup sanitization.
+- Layer 1 stays locale-free and Compose-free; it is plain Kotlin data and math.
 
 ### 16.3 Curated seeds and derivation
 
-Each theme/mode is hand-authored as a `ThemeSpec` (27 fields + `auroraIntensity`). Light and
-dark are **independently art-directed**, not inverted copies: the dark palettes are not
-`1.0 - light`.
+`ThemeSeed` holds curated fields:
+`background, surface, surfaceHigh, inset, ink, muted, outline, primary, onPrimary,
+primaryContainer, onPrimaryContainer, secondary, tertiary, heroStart, heroEnd, onHero,
+onHeroMuted, auroraA..D, catTrial, catWarranty, catInsurance, catOther, chart, glassTint,
+glassAlpha, glassBorder, glassHighlight, auroraIntensity`. There is one `ThemeSeed` per
+theme per mode, plus per-accent `AccentSeedPair` seeds (`ACCENT_MINT` ... `ACCENT_MONO`).
 
-Spec fields: `background, surface, surfaceHigh, inset, ink, muted, outline, primary,
-onPrimary, primaryContainer, onPrimaryContainer, secondary, tertiary, heroStart, heroEnd,
-onHero, onHeroMuted, auroraA..D, catTrial, catWarranty, catInsurance, catOther, chart,
-glassTint, glassAlpha, glassBorder, glassHighlight, auroraIntensity`.
-
-The derivation pipeline expands a spec into the full token set:
+`resolveRenewalColors(themeKey, accentKey, dark)` expands seeds into semantic roles:
 
 ```
-readableOn(argb)      = luminance(argb) > 0.42 ? #0B0F14 : #FFFFFF
-outlineSoft           = blend(outline, background, 0.55)
-secondaryContainer    = blend(surface, secondary, dark ? 0.24 : 0.14)
-tertiaryContainer     = blend(dark ? surfaceHigh : background, tertiary, dark ? 0.26 : 0.16)
-onSecondaryContainer  = dark ? ink : blend(ink, surface, 0.15)
-onTertiaryContainer   = dark ? ink : blend(ink, tertiary, 0.12)
-success               = dark ? #6FD9A6 : #157A52
-warning               = dark ? #F2C15C : #9A6400
-error                 = dark ? #F2B8B5 : #B3261E
-successContainer      = blend(background, success, dark ? 0.26 : 0.15)
-warningContainer      = blend(background, warning, dark ? 0.26 : 0.16)
-errorContainer        = blend(background, error,   dark ? 0.28 : 0.14)
-onErrorContainer      = dark ? blend(error, #FFFFFF, 0.72) : blend(error, #000000, 0.25)
-glassBlurDp           = dark ? 26 : 22
-scrim                 = dark ? 0xB3050710 : 0x8A140F17
-shadowTint            = blend(dark ? #000000 : primary, #000000, 0.5)
-catSubscription       = primary
-chart                 = rampColors(primary, secondary, tertiary, curated chart)
+canvas                 = dark ? #FF000000 : seed.background
+dark ramp              = containerLowest/surface/surfaceDim = #000000;
+                         containerLow = blend(black, seed.surface, 0.70);
+                         container = seed.surface; containerHigh = seed.surfaceHigh;
+                         containerHighest = blend(containerHigh, primary, 0.14);
+                         surfaceBright = blend(containerHighest, white, 0.08)
+light ramp             = surface/containerLowest = seed.surface;
+                         containerLow = blend(surface, surfaceHigh, 0.40);
+                         container = blend(surface, surfaceHigh, 0.72);
+                         containerHigh = surfaceHigh; containerHighest = seed.inset;
+                         surfaceBright = surface; surfaceDim = canvas
+ink / muted            = ensureContrastAll(seed.ink, all surfaces, 7.2f / 4.7f)
+outlineVariant         = blend(outline, canvas, 0.55)
+accent mode            = ACCENT_* light/dark pair overrides primary, primaryContainer,
+                         onPrimaryContainer, secondary, tertiary, heroStart/End, onHero
+primary/secondary/     = accessiblePair(seed, preferLightInk = !dark)
+tertiary + containers  = recomputed containers, ensureContrast(..., 4.70f)
+hero stops             = capLuminance(stop, 0.16f);
+                         onHero / onHeroMuted = ensureContrastAll(..., 4.70f)
+status families        = accessiblePair(seed, ...); containers blend canvas 0.26 dark /
+                         0.14 light; on-containers ensureContrast 4.70f
+aurora stops           = seed calm-blended toward canvas 0.30 dark / 0.36 light; with an
+                         accent, tint 0.34/0.30 then calm 0.18/0.24;
+auroraIntensity        = (seed.auroraIntensity * 0.78f).coerceIn(0.10f, 0.46f)
+glassBorder (accent)   = blend(seed.glassBorder, accent glow, 0.45f)
+glassBlurDp            = 26 dark / 22 light (retained token; no live blur renderer)
+chart                  = rampColors(primary, secondary, tertiary, seed.chart)
+scrim                  = 0xB3000000 dark / 0x8A000000 light  // only translucent semantic role
 ```
 
-Why derive instead of hand-writing every token? Because a palette has ~40 tokens and only ~28
-are worth curating; the rest must stay *consistent* with the curated ones. Deriving them from
-`blend` keeps the relationships intact when a seed changes.
+Why derive instead of hand-writing every token? A seed has ~30 curated fields; the full
+semantic palette has ~70 roles. Deriving keeps the relationships intact when a seed or
+accent changes, and contrast floors are enforced by construction rather than by curating each
+combination.
 
 ### 16.4 Color representation and conversion
 
-- Palette values are packed ARGB `Long` (`0xFF0E8F6E`). This keeps palettes plain data:
+- Palette values are packed ARGB `Long` (`0xFF0E8F6E`). This keeps Layer 1 plain data:
   testable on the JVM, usable from Glance and from the notification worker without Compose.
-- `toColor()` converts at the Compose boundary. Screens never see the Long.
-- `ColorMath` provides `blendArgb`, `argbLuminance`, `contrastRatio`, `ensureContrast`,
-  `ensureContrastAll`, `readableOn` and `rampColors`. It is pure Kotlin and unit-tested.
+- `toColor()` (in `Theme.kt`) converts at the Compose boundary. Screens never see the Long.
+- `Color.kt` also carries the pure `ColorMath` helpers: `blendArgb`, `argbLuminance`,
+  `contrastRatio`, `ensureContrast`, `ensureContrastAll`, `readableOn` and `rampColors`;
+  thresholds are `INK_MIN_CONTRAST = 7.2`, `MUTED_MIN_CONTRAST = 4.7`,
+  `CONTAINER_MIN_CONTRAST = 4.70`, `STATUS_MIN_CONTRAST = 4.65`, and hero stops are capped
+  at luminance `0.16`. Every semantic colour is fully opaque except `scrim`.
 
-### 16.5 Registry and composable
+### 16.5 Resolver, host and Material 3 pipeline
 
 ```kotlin
-object ThemeRegistry {  // pure: no Compose - used by widget and worker
-    fun tokens(themeKey: String?, accentKey: String?, dark: Boolean): ThemeTokens
+fun resolveRenewalColors(themeKey: String?, accentKey: String?, dark: Boolean): RenewalColors
+fun resolveRenewalColors(theme: ThemeKey, accent: AccentKey, dark: Boolean): RenewalColors
+
+object RenewalColorResolver {   // pure ARGB entry points for widget/notifications/workers
+    fun colors(themeKey: String?, accentKey: String?, dark: Boolean): RenewalColors
     fun primaryArgb(themeKey: String?, accentKey: String?, dark: Boolean): Int
-    fun swatchArgb(theme: AppThemeId, accent: AccentId = AccentId.DEFAULT): Long
+    fun backgroundArgb(themeKey: String?, accentKey: String?, dark: Boolean): Int
+    fun surfaceArgb(themeKey: String?, accentKey: String?, dark: Boolean): Int
+    fun onSurfaceArgb(themeKey: String?, accentKey: String?, dark: Boolean): Int
 }
 
 @Composable
-fun RenewalsTheme(themeKey: String = "sage", accentKey: String = "default",
-                  effectKey: String = "glass", darkTheme: Boolean = isSystemInDarkTheme(),
-                  reducedMotion: Boolean = false, content: @Composable () -> Unit)
-
-object AppTheme {  // tokens, shapes, type, theme, accent, effect, reducedMotion, dark
-}
+fun RenewalsTheme(
+    themeKey: String = "sage",
+    accentKey: String = "default",
+    effectKey: String = "glass",
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    reducedMotion: Boolean = rememberReducedMotion(),
+    dynamicColorEnabled: Boolean = false,
+    content: @Composable () -> Unit
+)
 ```
 
-`MainActivity` collects `theme_mode`, `app_theme_key`, `accent_key`, `ui_effect` from DataStore,
-resolves system/light/dark and wraps the shell. System bar icon colors follow `AppTheme.dark`.
+`RenewalsTheme` resolves `RenewalColors`, converts `RenewalColors.toColorScheme()` +
+`RenewalTypography.toMaterialTypography()` + `RenewalShapes.toMaterialShapes()` into
+`MaterialTheme`, and provides `LocalRenewalColors`, `LocalRenewalTypography`,
+`LocalRenewalShapes`, `LocalSurfaceTreatment`, `LocalReducedMotion` and `LocalRenewalHaptics`.
+`RenewalTheme` exposes `.colors`, `.typography`, `.shapes`, `.treatment`, `.reducedMotion`
+and `.haptics`.
 
-### 16.6 The native-system family
+`MainActivity` collects `theme_mode`, `app_theme_key`, `accent_key`, `ui_effect` and the
+opt-in `dynamic_color_enabled` flag with lifecycle-aware state collection, resolves
+system/light/dark and wraps the shell. It calls `ComponentActivity.enableRenewalEdgeToEdge()`
+and `configureRenewalSystemBars(...)`; transparent status bar and light/dark navigation-bar
+scrims (`LIGHT_NAV_BAR_SCRIM`, `DARK_NAV_BAR_SCRIM`) follow the resolved dark flag. On
+Android 12+ with `dynamicColorEnabled`, `dynamicDarkColorScheme`/`dynamicLightColorScheme`
+run unless in preview/edit mode and the result is overlaid only through
+`RenewalColors.withDynamicAccent(DynamicAccentArgb)`.
 
-`SYSTEM_GLASS` is not just a palette: components switch to native renderings.
+### 16.6 Historical: retired families and native branch
 
-- Phone shell: full-width translucent tab bar (hairline separator, 5 flat items, 10-11pt
-  labels, blue selected tint, safe-area spacer) instead of the floating pill dock.
-- Top bar: 44dp centered navigation bar, blue back chevron, hairline separator.
-- Alert: 270dp wide, 14dp radius, centered title/message, hairline-separated stacked buttons,
-  blue actions, red destructive labels.
-- Switch: 51x31 pill, 27dp white thumb, system green track.
-- List rows: grouped cells (compact 29dp glyph, title + secondary line, trailing status and
-  chevron).
-- Content surfaces: flat grouped cards with 0.5-1dp hairline borders; blur only on the bar
-  layer.
-- Type: platform sans at SF text-style sizes/tracking.
-
-The lesson: a "native" theme is a *component variant*, not a palette. If the family changes
-interaction patterns, the branch belongs in the design system.
+Before Step 11 the theme layer used `AppThemeFamily`, `AppThemeId`, `AccentId`,
+`SurfaceEffectId`, `ThemeRegistry`, `ThemeSpec`/`ThemePalettes`, `AppTheme` and a
+`SYSTEM_GLASS`/`cupertino` branch that swapped in iOS-style top bars, tab bar, grouped lists
+and alert/switch renderings. Those types and branches were deleted with `ui/design/` after
+zero-use checks. `cupertino` is now a curated Material palette seed like the other eight
+themes; it uses the same Material 3 components, typography and shapes. The lesson stands: if
+a "native" theme changes interaction patterns, that is a component variant, not a colour
+filter - and in this app the product decision is one shared Material 3 component set.
 
 ---
 
@@ -1099,120 +1202,142 @@ interaction patterns, the branch belongs in the design system.
 One extra persisted key (`accent_key`) recolors the app, widget and reminders without touching
 the theme's surfaces.
 
-- `AccentId.DEFAULT` returns the theme untouched.
-- Any other accent overrides exactly: `primary`, `onPrimary`, `primaryContainer`,
-  `onPrimaryContainer`, `secondary`, `onSecondary`, `secondaryContainer`,
-  `onSecondaryContainer`, `tertiary`, `onTertiary`, `tertiaryContainer`, `onTertiaryContainer`,
-  `heroStart`, `heroEnd`, `onHero`, `onHeroMuted`, `glowPrimary`, `glowSecondary`, `auroraA`,
-  `auroraB`, `catSubscription`, `chart`.
-- Kept from the theme: `background`, `surface`, `surfaceHigh`, `inset`, `onBackground`,
-  `onSurface`, `muted`, `outline`, `outlineSoft`, the success/warning/error families, glass
-  fields, and category colors other than subscription.
-- Containers are **recomputed** from the accent, never reused from another theme:
-  `secondaryContainer = blend(surface, secondary, dark?0.24:0.14)`,
-  `tertiaryContainer = blend(dark?surfaceHigh:background, tertiary, dark?0.26:0.16)`,
-  `onSecondaryContainer = dark?onBackground:blend(onBackground, surface, 0.15)`, same for
-  tertiary.
-- `auroraA/B` are blended 55% toward the accent primary/glow so the backdrop follows the
-  accent.
-- Persistence: `accent_key` in DataStore, exported in Backup v6+, read by the widget and the
-  notification worker through `ThemeRegistry`.
-- UI: the accent picker shows 11 swatches rendered with the *currently selected theme* +
-  accent (`swatchArgb`), a check on the active one, and applies instantly.
+- `AccentKey.DEFAULT` returns the theme seed untouched.
+- Any of the other 10 persisted accent keys (`mint`, `cyan`, `cobalt`, `violet`, `magenta`,
+  `rose`, `coral`, `amber`, `lime`, `mono`) selects its curated `AccentSeedPair` from
+  `Color.kt` - one `AccentSeedMode` for light and one for dark. The resolver uses those
+  curated primary/container/on-container/secondary/tertiary/hero/glow seeds, then derives the
+  roles from them: accessible `onPrimary`/`onSecondary`/`onTertiary`, rebuilt secondary and
+  tertiary containers (contrast-clamped), capped hero stops with safened `onHero`/
+  `onHeroMuted`, accent-calmed aurora stops, accent-blended `glassBorder`, a rebuilt chart
+  ramp and an accent-tinted `shadowTint`. `primary/surfaceTint/inversePrimary/glowPrimary`
+  and `catSubscription` follow the resolved primary; `catTrial/Warranty/Insurance/Other` stay
+  from the theme seed.
+- Kept from the theme: the dark true-black canvas/stepped surface ramp (dark surfaces are
+  black-based), `background`, `surface`, `onBackground`, `onSurface`, `muted`,
+  `outline`/`outlineVariant`, the success/warning/error families and the per-category colors
+  other than subscription.
+- `glowSecondary` comes from the accent's curated `glow` in accent mode (otherwise the
+  theme's `auroraB`); the four aurora stops blend the calm base stops toward the accent
+  primary/glow/containers and then re-calm toward the canvas (dark 0.34/0.30, light
+  0.30/0.24 before a 0.18/0.24 calm pass). Accent mode also raises the shadow tint toward the
+  accent primary.
+- `DynamicAccentArgb` (Android 12+ Material You) is a separate opt-in path:
+  `RenewalColors.withDynamicAccent(...)` replaces only primary/onPrimary,
+  primaryContainer/onPrimaryContainer, inversePrimary, the secondary family, the tertiary
+  family, outline/outlineVariant, surfaceTint and glowPrimary. It never touches the canvas,
+  surface ramp, status families, hero, category tokens or chart ramp.
+- Persistence: `accent_key` in DataStore and backup export/import; the widget and the
+  notification worker resolve through `RenewalColorResolver` / `resolveRenewalColors`.
+- UI: Appearance shows all 11 accent swatches rendered through the same resolver for the
+  currently selected theme + mode, marks the active key and applies instantly; the whole
+  swatch column (48dp circle plus its label) is the click target.
+- Contrast safening is built into the resolver after the accent is applied (`ensureContrastAll`
+  on ink/muted, `ensureContrast` on containers/hero and `accessiblePair` for accent fills),
+  so an accent can be bold without becoming unreadable.
 
-Then contrast safening runs after the accent is applied (`ensureContrast` on ink, muted,
-hero-muted, outline), so an accent can be bold without becoming unreadable.
-
-The invariant test: with a non-default accent, light mode, `tokens.background == base.background`
-and `tokens.surface == base.surface`. Everything else may tint.
+The invariant tests: with a non-default accent, light mode `colors.background == base.background`
+and `colors.surface == base.surface`; dark `background` is always `#FF000000`; every
+theme x accent x mode resolves opaque ARGB; `RenewalColorResolver.primaryArgb` matches the
+resolved `primary`.
 
 ---
 
-## 18. Deep dive: surface effects, glass and aurora
+## 18. Deep dive: surface treatments, retained decorative tokens and history
 
-### 18.1 The effect axis
+### 18.1 The collapsed treatment axis
 
-| Effect key | Rendering (via `Modifier.glassSurface`) |
+| Legacy effect key | Resolved `SurfaceTreatment` |
 |---|---|
-| `glass` (default) | Haze blur over the live aurora + low-alpha gradient tint, sheen, luminous rim |
-| `solid` | Opaque surface gradient + hairline border |
-| `soft` | Elevated card with soft shadow + top light edge |
-| `tinted` | Theme-washed gradient + primary-colored rim |
-| `neumorphic` | Dual light/shade shadows (embossed) + embossed rim |
-| `outline` | Flat fill + 1.5dp ink border + offset shadow |
+| `glass` (default, and unknown/blank fallback) | `GLASS_CHROME` |
+| `solid` | `STANDARD` |
+| `soft` | `STANDARD` |
+| `tinted` | `STANDARD` |
+| `neumorphic` | `STANDARD` |
+| `outline` | `STANDARD` |
 
-- Persisted as `ui_effect`; `SurfaceEffectDefaults` owns the default and `KEYS`.
-- Every card, dock, top bar, rail, sheet, snackbar and nested panel calls
-  `glassSurface(hazeState = null, ...)`, so all of them follow the active effect.
-- `AuroraBackdrop` scales blob vividness per effect: Glass strongest (`effectBoost` +
-  `glassLift`), Solid/Outline calmest.
+- Persisted as `ui_effect`; `SurfaceEffectDefaults` owns the default (`glass`) and `KEYS`,
+  and `surfaceTreatmentFor(effectKey)` is the single safe mapping.
+- All six keys remain accepted for storage/backup compatibility, but the UI renders only two
+  treatments. **Standard** is the single content treatment: opaque Material 3 tonal surfaces
+  (`surface` light / `surfaceContainer` dark) with the 10dp shape and a 1dp `outlineVariant`
+  hairline. Cards, rows, fields, dialogs, sheets, navigation bars, rail, snackbar and nested
+  panels use Stock Material 3 surfaces.
+- **Glass chrome** is retained as a token contract for Settings > Appearance's treatment
+  preview (`glassTint`, `glassAlpha`, `glassBorder`, `glassHighlight`, `glassBlurDp`); it is
+  never applied to content cards and no live blur runs. Settings shows the two treatment
+  choices and the six compatibility effect-key cards, each previewing the resolved treatment.
 - Backup v8 carries a sanitized `surfaceEffectKey`; older backups default to `glass`.
 
-### 18.2 Glass
+### 18.2 Standard content surfaces
 
-- `Modifier.glassSurface(hazeState, shape, tintAlpha, blurRadius, elevation)` is the single
-  effect-aware surface primitive.
-- `GlassCard(hazeState, modifier, shape, contentPadding = CardContentPadding, elevation,
-  tintAlpha, onClick, onClickLabel) { ColumnScope }` for banners, dialogs, forms, preview
-  cards and rows.
-- `GlassDock`, `GlassTopBar`, `GlassSheet`, `GlassSnackbar`, `GlassRail`, `IosTopBar` and
-  `IosTabBar` all delegate to the same primitive.
-- The root `AuroraBackdrop` applies `Modifier.hazeSource(hazeState)` so Glass blurs the live
-  aurora and content - never a flat color.
-- `tintAlpha` starts from `tokens.glassAlpha` (0.46-0.64) and adds ~0.12-0.26 for bars and
-  snackbars; blur radius uses `tokens.glassBlurDp` (22-26dp) plus ~6dp on chrome.
-- Glass overlay alpha after calibration:
-  `(tintAlpha * 0.80 dark / 0.68 light).coerceIn(0.34, 0.64)`; fallback 0.90/0.88; light top
-  sheen 0.20.
+- `AppCard` and `RenewalCardSurface` are the card primitives; both use stock Material 3
+  `Card`/`Surface` with opaque tonal roles and the hairline border. `AppCard` uses
+  `CardContentPadding`; list rows use `RenewalCardSurface` with `DenseCardPadding`.
+- Selection/urgency/inactive states map to `primaryContainer`, `errorContainer` and
+  `surfaceContainerHigh`; no glass, blur or shadow elevation is used for content.
+- The root shell paints `RenewalTheme.colors.background` behind a transparent `Scaffold` so
+  every screen shares the same Layer 1 canvas; the dark canvas is always true black.
 
-### 18.3 Aurora
+### 18.3 Retained decorative tokens (no live aurora)
 
-- Root background is `tokens.background`; six aurora blobs (four palette stops + two accent
-  orbs) drift on a seamless loop.
-- API 33+: an AGSL `RuntimeShader` with uniforms `uSize, uTime, uBase, uA..uF, uIntensity`.
-  Every shader call lives in a `@RequiresApi(33)` helper; the brush is created inside a
-  `Build.VERSION.SDK_INT >= 33` check so lint and old devices are safe.
-- Below API 33 (or if the shader fails): layered radial gradients with the same colors -
-  visually close, zero risk.
-- `intensity = auroraIntensity * callerIntensity * effectBoost`; Glass boosts, Soft/Solid/
-  Outline/Neumorphic settle down; Mono sits at 0.18-0.22, Cobalt at 0.58-0.70.
-- Reduced motion freezes `uTime`.
-- Calibration after the "too vivid" finding: stops mixed 30-36% into the canvas, intensity cap
-  0.46, blob radii 0.70-0.82, 44s loop at half amplitude, accent glows at 0.52x opacity, Glass
-  `effectBoost` 1.12 / `glassLift` 0.05 / overall cap 0.62, fallback blob alpha 0.74/0.62,
-  hero glow alpha 0.24/0.18.
+- Layer 1 still resolves `auroraA..D`, `auroraIntensity`, `glowPrimary`, `glowSecondary`,
+  `glassTint`, `glassAlpha`, `glassBorder`, `glassHighlight`, `glassBlurDp`, `shadowTint` and
+  the four category seeds for demonstrated consumers: the Settings glass-chrome preview, the
+  `BrandMark` border/highlight, `categoryColorPair`, the Home budget gauge and Insights
+  forecast fill (`auroraA`), and the chart ramps.
+- There is no `AuroraBackdrop`, AGSL shader, animated blob loop or Haze blur source after the
+  Step 11 cleanup; removing the decorative roles that still have consumers would break those
+  screens, so they remain pure data in Layer 1.
+- Calm calibration is still encoded in the resolver: aurora stops blend 30% (dark) / 36%
+  (light) toward the canvas before any accent tint, and `auroraIntensity` is clamped to
+  `0.10..0.46`. Glass chrome tokens remain fully opaque/alpha-checked for preview contrast.
 
-### 18.4 Hero surface and noise
+### 18.4 Historical: Haze blur, aurora renderer and effect calibration
 
-- Hero: diagonal `heroStart -> heroEnd` gradient, two large soft glow circles, a sheen border
-  (white 0.42 -> 0.06 -> 0.16) and the `hero` shape. It always hosts the big number.
-- Noise overlay: very low-alpha procedural noise that kills gradient banding.
+Before Step 11, `Modifier.glassSurface(hazeState, ...)` was the single effect-aware surface
+primitive and branched across all six effects (blur + tint, solid gradient, soft shadow,
+tinted rim, neumorphic dual shadow, outline). `GlassCard`, `GlassDock`, `GlassTopBar`,
+`GlassSheet`, `GlassSnackbar`, `GlassRail`, `IosTopBar`/`IosTabBar`, `AuroraBackdrop` (AGSL
+`RuntimeShader` on API 33+ with radial-gradient fallback), `SuccessBurst` and `ShimmerBox`
+were deleted in Step 11 after zero-use checks. The old glass overlay calibration
+(`(tintAlpha * 0.80 dark / 0.68 light).coerceIn(0.34, 0.64)`, fallback 0.90/0.88), effect
+boost caps, 44s blob loop and hero glow/sheen recipes are retained only as historical
+rationale - do not resurrect them without a device-verified design and performance case.
+The enduring lessons stand: blur is an effect, not a contrast strategy; decorative tokens
+must be calibrated against the canvas; and derived colors should be clipped/contrast-checked
+in layer 1 rather than eyeballed per screen.
 
 ---
 
 ## 19. Deep dive: typography
 
 - Universal family: Plus Jakarta Sans (OFL), bundled as `plusjakartavariable.ttf` and
-  `plusjakarta_italic_variable.ttf`. `appTypographyFor(family)` ignores the family and returns
-  the same scale.
-- Role set: `displayXl, displayLarge, displayMedium, displaySmall, displayItalic,
-  headlineLarge, headlineMedium, headlineSmall, titleLarge, titleMedium, titleSmall,
-  bodyLarge, bodyMedium, bodySmall, labelLarge, labelMedium, labelSmall, overline, money,
-  moneyLarge, moneyHero, caption`.
-- `money*` uses tabular figures (`tnum`) so animated amounts do not jitter.
-- Line heights ~1.35-1.5x. Weight hierarchy: display/headline bold-to-extrabold, titles
-  semibold, body medium, labels bold, overline bold with wide tracking.
+  `plusjakarta_italic_variable.ttf`. `PlusJakartaFamily` registers Light..ExtraBold roman
+  and italic instances; all 9 themes share the same `RenewalTypography` scale.
+- Roles: `displayXl` (44/54 ExtraBold), `displayLarge` (38/48 Bold), `displayMedium` (32/42
+  Bold), `displaySmall` (27/36 Bold), `displayItalic` (27/36 Bold italic), `headlineLarge`
+  (23/32 SemiBold), `headlineMedium` (20/29 SemiBold), `headlineSmall` (18/27 SemiBold),
+  `titleLarge` (18/27 SemiBold), `titleMedium` (16/25 SemiBold), `titleSmall` (15/23
+  SemiBold), `bodyLarge` (16/25 Medium), `bodyMedium` (14/22 Medium), `bodySmall` (13/21
+  Medium), `labelLarge` (15/22 Bold), `labelMedium` (13/20 Bold), `labelSmall` (12/18
+  SemiBold), `overline` (11/17 Bold, wide tracking), `money` (16/23 Bold),
+  `moneyLarge` (24/32 Bold), `moneyHero` (38/46 ExtraBold), `caption` (12/19 SemiBold).
+- `money`, `moneyLarge` and `moneyHero` pin tabular figures (`tnum`); `TextStyle.withTnum()`
+  is available for one-off styles. `RenewalTypography.toMaterialTypography()` maps all 15
+  Material 3 typography roles onto this scale.
 - Rules: sizes in `sp`; never fix a text container's height (min-height only); `maxLines` +
   ellipsis only where truncation is acceptable; test at 200%.
-- **Semantic role policy (v2.4)** - one role per element class, app-wide:
-  - `displaySmall`: screen titles. `displayMedium/Large`: marketing or hero moments only.
+- **Semantic role policy** - one role per element class, app-wide:
+  - `displaySmall`: screen titles. `displayMedium/Large/Xl`: marketing or hero moments only.
   - `headlineSmall`: `SectionTitle`, empty-state titles, dialog titles.
   - `titleSmall`: every card title, in-card section header, list row title, form group
-    header, summary total. `titleMedium` is reserved for dialog/list option rows.
-  - `bodyLarge`: text-field values and iOS-family list row titles.
+    header, summary total. `titleMedium` is reserved for dialog/list option rows and
+    prominent single-line values.
+  - `bodyLarge`: text-field values and list row titles where a larger value is intended.
   - `bodyMedium`: body copy, info-row label + value, inline sentences.
-  - `bodySmall`: every secondary/meta/helper/hint line (the only small role in general UI -
-    `caption` is no longer used outside chrome).
+  - `bodySmall`: every secondary/meta/helper/hint line; `caption` is available for compact
+    supporting captions.
   - `labelLarge`: regular button labels. `labelMedium`: chip/pill text, compact button labels,
     inline actions. `labelSmall`: status pills, badges, chart axis labels, count pills.
   - `overline`: eyebrows only (hero kickers, `SectionTitle.overline`), never form groups.
@@ -1221,13 +1346,15 @@ and `tokens.surface == base.surface`. Everything else may tint.
   - Placement rhythm: screen title -> subtitle 4dp; row title -> meta 4dp; icon -> text
     12dp; trailing content 8-12dp; every row's title/meta column is start-aligned and the
     trailing slot end-aligned and vertically centred.
-- Autosize policy applied in this app (only where a bounded box must never clip):
-  - Dock/tab labels: `TextAutoSize.StepBased(5.5.sp..11.sp, 0.5sp)` with a dp-capped line box.
-  - `AppButton` labels: 12sp..labelLarge (regular) / 12sp..labelMedium (compact), single line.
-  - Top-bar titles (`GlassTopBar`, `IosTopBar`): 13sp..titleLarge.
-  - iOS tab items: 7sp..12sp.
-  - Donut center totals and the Home glance row: bounded, 7.5sp..12sp.
-  - Everywhere else text wraps instead of shrinking.
+- Auto-size policy (only where a bounded money box must never clip):
+  - `AppButton` labels do not auto-size; they use stock M3 button text (regular 56dp /
+    compact 48dp minimum height) and wrap/ellipsis per layout, never a fixed height.
+  - `AppTopBar` title/subtitle are single-line with ellipsis; header composition gives the
+    title the width it needs. `NavigationBar`/`NavigationRail` labels are single-line; above
+    1.3x font scale only the active item shows its label (`alwaysShowNavigationLabels`).
+  - Bounded chart/donut/hero amounts use `TextAutoSize.StepBased`: Home hero amount
+    (22..38sp), Home glance total (11..13sp), Detail hero amount (16..24sp) and Insights
+    donut center (bounded). Everywhere else text wraps instead of shrinking.
 - Weight calibration after device review: body Normal -> Medium, titles Medium -> SemiBold,
   labels SemiBold -> Bold, caption Medium -> SemiBold. The UI read too light at 1.1x on a real
   phone.
@@ -1238,41 +1365,79 @@ and `tokens.surface == base.surface`. Everything else may tint.
 
 ```kotlin
 object Spacing { xxs=4; xs=8; sm=12; md=16; lg=20; xl=24; xxl=32; xxxl=40 }  // dp
+object Layout { edge=20; touchTarget=48; primaryControl=56; dockHeight=68;
+                dockClearance=118; topBarHeight=56; hairline=1 }
 val CardContentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
 val DenseCardPadding   = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-object Layout { touchTarget=48; primaryControl=56; dockHeight=68;
-                dockClearance=118; topBarHeight=56; hairline=1 }
+
+val RenewalBaseRadius: Dp = 10.dp
+val RenewalSheetTopRadius: Dp = 14.dp
+data class RenewalShapes(base = 10.dp, sheetTop = 14.dp) {
+    val shape: RoundedCornerShape            // 10dp all corners
+    val sheetShape: RoundedCornerShape       // 14dp top-only
+    val pillShape: RoundedCornerShape        // 50% pill
+    fun toMaterialShapes(): Shapes           // all five M3 roles -> 10dp shape
+}
+// extension aliases: card/control/field/hero = shape; sheet = sheetShape; pill = pillShape
 ```
 
 - Gap language: icon/tile -> text 12dp; row title -> meta 4dp; screen title -> subtitle 4dp;
-  section heading 8dp top / 4dp bottom; list sections `spacedBy(12-16dp)`; dock/tab/rail
-  items 4dp; snackbar content 8dp.
+  section heading 8dp top / 4dp bottom; list sections `spacedBy(12-16dp)`; bottom bar/rail
+  items use the stock Material 3 metrics; snackbar content 8dp.
 - Every card uses `CardContentPadding` (or `DenseCardPadding` for compact/nested panels), so
   content never sits against a rounded corner or border.
-- Base radii `8 / 14 / 18 / 24 / 30 / 36` multiplied by the family `cornerScale` (min 4dp):
-  Mono ~0.42 (nearly square), Porcelain 0.72, Cobalt 1.12 (extra round).
-- Named shapes: `xsShape, smShape, mdShape, lgShape, xlShape, xxlShape, pill, card, hero,
-  control, field, sheet`.
-- `ScreenMetrics` per width class: COMPACT `(horizontal 20, top 16, bottom dockClearance)`,
-  MEDIUM `(28, 24, 104)`, EXPANDED `(32, 28, 112)`.
-- Breakpoints: `<600dp` dock, `600-840dp` rail, `>=840dp` rail + two-pane.
-- Insets: edge-to-edge; screens pad status/navigation bars; the dock adds
-  `navigationBarsPadding()`; list content uses `dockClearanceWithInsets()` (dock clearance +
-  live nav inset) so nothing hides under floating chrome; the IME hides the dock.
+- One shape language for all 9 themes: every card, control, field, dialog, sheet and stock
+  Material 3 shape role uses the 10dp `shape`; only bottom sheets use the 14dp top-only
+  `sheetShape`; status pills/count capsules use `pillShape`. There is no per-family corner
+  scale.
+- Breakpoints live in `NavigationPolicy.kt`: `ShellBreakpoints.Medium = 600.dp`,
+  `Expanded = 840.dp`. `<600dp` compact shows a bottom `NavigationBar` on top-level
+  destinations; `>=600dp` uses a `NavigationRail`; `>=840dp` adds the list/detail two-pane.
+  `detailPaneWidth(width) = ((width - 96dp) * 0.46f).coerceIn(360dp, 520dp)`.
+- Insets: edge-to-edge via `ComponentActivity.enableRenewalEdgeToEdge()` and the `Scaffold`.
+  The shell's single `Scaffold` owns the status-bar top spacer on top-level routes,
+  `NavigationBar`/`NavigationRail` system-bar handling, FAB/snackbar placement and a
+  transparent container over the Layer 1 canvas. Its content row applies `padding(inner)` +
+  `consumeWindowInsets(inner)`; top-level content adds bottom/IME handling where the bar is
+  hidden, while Add/Edit-style scrolling forms use `navigationBarsPadding()`/`imePadding()`
+  and bottom `Layout.dockClearance`. Modal sheets use `navigationBarsPadding()` +
+  `imePadding()` inside the sheet content. Test gesture and 3-button nav plus the IME-open
+  state.
 
 ---
 
 ## 21. Deep dive: motion and feedback
 
-- Tokens: `spatialEnter/Exit` (fade + slight slide/scale), `modalEnter/Exit`, spring specs
-  (`dampingRatio 0.65-0.8`, medium stiffness), 180-320ms navigation, 220ms selection, 850ms
-  chart reveal.
-- Interactions: `pressScale` (0.96 spring), `AnimatedAmount` (count-up), `SuccessBurst`
-  (particles/rings after mark-paid), `ShimmerBox` (skeletons), chart reveal.
-- Navigation: enter = fade 260 + slide from 1/12 width; exit = fade 180 + slide -1/18;
-  popEnter/popExit mirrored. Reduced motion: pure fade 120/100.
+- Tokens live in `ui/theme/Motion.kt`: `Motion.quick()` (140ms), `Motion.standard()`
+  (240ms), `Motion.emphasized()` (420ms), plus `enterEasing`/`exitEasing` and spring specs
+  `spatialSpring`, `bouncySpring`, `effectsSpring`, `pressSpring`, `selectionSpring`,
+  `toggleSpring`, `sheetSpring` (`dampingRatio 0.65-0.8`, medium stiffness).
+- `rememberReducedMotion()` reads the system animator scale (`ANIMATOR_DURATION_SCALE == 0`)
+  and `RenewalsTheme` provides it through `LocalReducedMotion`; every animation checks the
+  token. `MainActivity` passes the same flag into the host.
+- Navigation transitions: `spatialEnter/Exit(direction, reduced)` = fade + horizontal slide
+  from `1/7` width + slight scale (0.985) on enter, mirrored `-1/10` exit; modal transitions
+  `modalEnter/Exit(reduced)` = fade + vertical slide (`it/8` in, `it/10` out). Reduced motion
+  collapses all of them to a 140ms fade.
+- Interactions: `Modifier.renewalPressScale(interactionSource, enabled, pressedScale=0.96f)`
+  animates scale from the shared `pressSpring` and reads the value inside `graphicsLayer {}`
+  so presses do not recompose a screen each frame; `ListRow` uses 0.985. `BrandMark`/cards
+  keep ripple and haptic feedback; `AnimatedAmount`-style count changes use `Motion.standard`.
+- Chart reveal: `rememberChartReveal()` returns `State<Float>` read only in Layout/Draw
+  phase; charts animate once on appearance with `Motion.emphasized()` (420ms) and skip to
+  the end state under reduced motion. `CategorySpendRow` converts the fraction through
+  `Animatable` + `snapshotFlow`/`collectLatest`; bars use layout-phase `fractionalWidth`/
+  `fractionalHeight` so animation does not recompose per frame.
+- Skeletons are static tonal blocks (`SkeletonBlock`, `SkeletonCard`, `SkeletonList`) with
+  no shimmer animation. Loading buttons show an in-place `CircularProgressIndicator` and
+  disable clicks; transient feedback uses `InfoBanner` / `AppSnackbar` and the ViewModel
+  undo prompt. `SuccessBurst` and `ShimmerBox` were retired in Step 11.
+- Semantic haptics: `HapticSemantic { Selection, ScrubTick, ToggleOn, ToggleOff, Confirm,
+  Destructive, LongPress, Threshold, ContextClick, GestureEnd }` maps to platform
+  `HapticFeedbackType` in `Motion.kt`; call sites request intent through
+  `RenewalTheme.haptics` (`perform`/`toggle`), and the wrapper can be disabled by its host.
 - Rules: animate entrance once (not every scroll); never block input on an animation; every
-  animation checks `reducedMotion`; haptics on meaningful selection.
+  animation respects `reducedMotion`; reserve haptics for meaningful selection/actions.
 
 ---
 
@@ -1283,63 +1448,120 @@ A component is a design decision with an API. These are the contracts actually s
 ### Buttons
 
 ```kotlin
-AppButton(label, onClick, modifier, style, icon, enabled, loading, compact)
-AppIconButton(icon, contentDescription, onClick, modifier, style, enabled)
-MiniActionButton(label, onClick, icon, style)
-IconTile(icon, container, content, size)
+enum class AppButtonStyle { PRIMARY, TONAL, OUTLINE, TEXT, DANGER }
+AppButton(label, onClick, modifier, style = PRIMARY, icon, enabled = true,
+          loading = false, compact = false)
+enum class AppIconButtonStyle { SOFT, GHOST, PRIMARY, DANGER, TONAL }
+AppIconButton(icon, contentDescription, onClick, modifier, style = SOFT, enabled = true)
+AppFab(onClick, icon, contentDescription, modifier, label = null,
+       containerColor = primaryContainer, contentColor = onPrimaryContainer)
+IconTile(icon, modifier, container = primaryContainer, content = onPrimaryContainer, size = 40.dp)
 ```
 
-- Styles `PRIMARY, TONAL, OUTLINE, TEXT, DANGER`; pill shape; 52dp tall (40dp compact);
-  primary uses the accent gradient + glow; loading swaps the label for a spinner.
-- Icon-button styles `SOFT, GHOST, PRIMARY, DANGER, TONAL`; 44dp circular target.
-- Labels auto-size (9sp..labelLarge) before ever ellipsizing.
+- All button styles wrap stock Material 3 `Button`/`FilledTonalButton`/`OutlinedButton`/
+  `TextButton` with the 10dp shape and a minimum height (`Layout.primaryControl` 56dp;
+  `Layout.touchTarget` 48dp when compact). `DANGER` maps to errorContainer/onErrorContainer;
+  loading swaps in a progress spinner and blocks clicks; labels never auto-shrink.
+- Icon buttons use 48dp square targets: `GHOST` is stock `IconButton`; `PRIMARY`/`DANGER` are
+  `FilledIconButton` (danger uses error colors); `SOFT`/`TONAL` are `FilledTonalIconButton`.
+- `AppFab` renders stock M3 `FloatingActionButton`, or `ExtendedFloatingActionButton` when a
+  label is supplied, with primaryContainer defaults.
+- `IconTile` is the shared 10dp rounded-square leading visual (used by category/list rows and
+  dialogs).
 
 ### Inputs
 
-- `AppTextField(value, onValueChange, label, placeholder, leadingIcon, trailingIcon, isError,
-  supportingText, singleLine, minLines, enabled, keyboardOptions, visualTransformation, prefix)`.
-- `AppSearchField`, `AppSegmentedControl(options, selectedIndex, onSelect)`, `AppSwitch`,
-  `AppSlider`, `SwitchRow(title, subtitle, checked, onCheckedChange, icon, enabled)`.
-- `InfoBanner(text, icon, container, content, actionLabel, onAction)` - used for permission,
-  free limit, OCR feedback and restored drafts. Every banner instance has an exit path.
-- `AppDropdown` and `AppToggleTile` (`SelectTile`) - token-styled dropdown and 2x2-grid toggle
-  used by Home filters; menu items show a checkmark for the current value.
-- `LeadDaysPicker(value, onValueChange)` - preset chips (0,1,2,3,5,7,14,30 + any legacy custom)
-  instead of a slider, paired with a live "9:00 AM" preview.
+- `AppTextField(value, onValueChange, label, modifier, placeholder, leadingIcon, trailingIcon,
+  isError, supportingText, singleLine, minLines, enabled, keyboardOptions,
+  visualTransformation, prefix)` - stock `OutlinedTextField` with token colors/shape and a
+  48dp minimum target; `SearchField(value, onValueChange, placeholder, modifier,
+  clearDescription)` adds the search icon/clear affordance.
+- `AppSwitch(checked, onCheckedChange, modifier, enabled)` (semantic toggle haptics),
+  `SwitchRow(title, subtitle, checked, onCheckedChange, modifier, icon, enabled)` (56dp list
+  row with trailing switch), `AppCheckbox`, `AppRadioButton`, `AppSlider`,
+  `AppSegmentedControl(options, selectedIndex, onSelect, modifier)` (single-choice M3
+  segmented row with 10dp shape), and `SelectionRow(label, modifier, leading, trailing)`.
+- `AppDropdownField(label, value, options, selectedIndex, onSelect, modifier, enabled)` -
+  two-line `OutlinedButton` trigger + stock `DropdownMenu` (`AppMenu`/`AppMenuItem`); the
+  current value shows a checkmark and the field height grows with font scale.
+- `AppFilterChip(label, selected, onClick, modifier, leadingIcon)` - stock M3 `FilterChip`
+  with a 48dp target; `AppPickerField(label, value, onClick, modifier, leadingIcon)` -
+  read-only field-like trigger for date/time/currency pickers; `AppToggleTile(label, value,
+  selected, onClick, modifier, leadingIcon)` - two-state tile paired with the dropdown field.
+- `MultiLeadDaysPicker(selected, onSelectionChange, modifier)` - preset chips
+  (0,1,2,3,5,7,14,30 + any legacy selected custom value; 0 displays "on due day") and keeps
+  at least one lead selected.
 
 ### Labels, pills and formatters
 
 - `categoryLabel`, `recurrenceLabel`, `relativeLabel(days)`, `daysLabel`, `itemsLabel`,
-  `chargesLabel`, `compactCurrencyTotals(map, maxShown)`.
-- `rememberDateFormatter(pattern)` / `DateFmt` / `formatDate(epochDay)` - locale-observable
-  (recompose on configuration change; never `Locale.getDefault()` inside composition).
-- `categoryColorPair`, `StatusPill`, `CategoryBadge`, `AppChip`, `AccentPill`,
-  `UrgencyPill(item)` (due-soon = error, soon = tertiary, paused/cancelled = muted).
+  `chargesLabel`, `compactCurrencyTotals(map, maxShown=2)`.
+- `rememberDateFormatter(pattern = "d MMM yyyy")` / `DateFmt` / `formatDate(epochDay)` -
+  locale-observable via the configuration locale (never `Locale.getDefault()` inside
+  composition).
+- `categoryColorPair(category|categoryKey)` - opaque container/content pair blended from the
+  Layer 1 category seed (`catTrial/Warranty/Insurance/Other`, subscription from primary).
+- `StatusPill(text, container, content, modifier, icon)`, `CategoryBadge(category|categoryKey)`,
+  `UrgencyPill(item)` (overdue/<=2d error, <=7d tertiary, inactive muted, otherwise neutral),
+  `CountPill(count)`.
 
-### Surfaces and structure
+### Surfaces, dialogs and structure
 
-- `SectionTitle(title, overline, actionLabel, onAction)`, `AppListRow(title, subtitle, icon,
-  iconContainer, iconContent, trailingText, showChevron, enabled, onClick)`.
-- `BrandMark(size)`, `EmptyState(title, body, icon, actionLabel, onAction, secondaryLabel,
-  onSecondary)`, `SkeletonCard`, `SkeletonList(count)`.
-- `AppDialog(title, body, confirmLabel, onConfirm, onDismiss, dismissLabel, destructive, icon,
-  extraContent)`, `Overline`.
-- `GlassCard`, `HeroSurface`, `GlassTopBar`, `GlassSheet`, `GlassSnackbar`.
+- `AppCard(modifier, onClick, containerColor, contentColor, contentPadding =
+  CardContentPadding, shape, border, content)` - stock M3 `Card`, opaque tonal surface,
+  10dp shape, hairline `outlineVariant`, zero elevation, `CardContentPadding` default.
+- `RenewalCardSurface(modifier, selected, urgent, inactive, onClick, onLongClick,
+  onClickLabel, contentPadding = DenseCardPadding, content)` - interactive list-row surface
+  with selected/urgent/inactive Material roles, `combinedClickable`, long-press haptics and
+  `renewalPressScale`.
+- `AppTopBar(title, modifier, subtitle, onBack, backContentDescription, actions)` - stock
+  `TopAppBar`, transparent over the root canvas, 48dp ghost back button, single-line
+  title/subtitle.
+- `AppDialog(title, body, confirmLabel, onConfirm, onDismiss, modifier, dismissLabel,
+  destructive, icon, extraContent)` - stock `AlertDialog` with token shape/container and
+  compact AppButtons; `AppSheet(onDismissRequest, modifier, content)` - stock
+  `ModalBottomSheet` with 14dp top-only shape plus `navigationBarsPadding()` +
+  `imePadding()` in its content.
+- `AppMenu(expanded, onDismissRequest, modifier, content)` and `AppMenuItem(text, onClick,
+  modifier, leadingIcon, trailingIcon, enabled)` wrap `DropdownMenu`/`DropdownMenuItem`.
+- `AppDatePickerDialog(initialEpochDay, onDismiss, onConfirm)` uses the stock Material 3
+  `DatePickerDialog`/`DatePicker`; pure `epochDayToUtcMillis`/`utcMillisToEpochDay` convert
+  epoch days at UTC. `rememberAppTimePickerState(initialHour, initialMinute, is24Hour)` +
+  `AppTimePicker(state, modifier)` / `AppTimeInput(state, modifier)` wrap the stock dial and
+  keyboard time pickers.
+- `SectionTitle(title, modifier, overline, actionLabel, onAction)`, `Overline(text,
+  modifier, color)`, `BrandMark(modifier, size=48)`, `EmptyState(title, body, icon, modifier,
+  actionLabel, onAction, secondaryLabel, onSecondary)`, `HeroRingDecoration(modifier,
+  color, alpha)` - the static concentric-ring backdrop used behind hero content on the Home
+  spend card, Insights forecast and Add/Edit quick-add hero.
+- `ListRow(title, modifier, subtitle, leadingIcon, leadingContent, trailingText,
+  trailingContent, showChevron, enabled, selected, minHeight, titleStyle, subtitleStyle,
+  titleMaxLines, subtitleMaxLines, onClick, onLongClick)` - 48dp generic row with optional
+  selection semantics and long-press haptics.
+- `InfoBanner(text, modifier, icon, container, content, actionLabel, onAction)`,
+  `AppSnackbar(data, modifier)` (stock `Snackbar`, inverseSurface, 10dp shape, action/dismiss
+  labels), `SkeletonBlock(modifier, shape)`, `SkeletonCard(modifier)`,
+  `SkeletonList(count=3, modifier)`.
 
 ### Charts
 
 ```kotlin
-ForecastBucket / buildForecastBuckets(items, currency, days, today)
-ForecastSeries(label, color, values)
-ForecastChart(buckets, height, contentDescription, lineColor, fillColor, labelColor,
-              valueFormatter, series)
-DonutSlice / CategoryDonutChart(slices, strokeWidth, trackColor, contentDescription, center)
-BarDatum / MonthlyBarsChart(bars, height, contentDescription, accent, accentEnd,
-                             valueFormatter, onBarSelected)
-BudgetGauge(progress, strokeWidth, progressColor, progressColorEnd, trackColor,
-            contentDescription, content)
-PriceSparkline(points, lineColor, contentDescription)
-CategorySpendRow(label, amountText, fraction, color, supporting)
+data class ForecastBucket(val start: LocalDate, val end: LocalDate, val amountMinor: Long)
+fun buildForecastBuckets(items, currencyCode, days, today = LocalDate.now()): List<ForecastBucket>
+data class ForecastSeries(val label: String, val color: Color, val values: List<Long>)
+ForecastChart(buckets, modifier, height = 148.dp, contentDescription, lineColor, fillColor,
+              labelColor, valueFormatter, series = emptyList(), markerBackground)
+data class DonutSlice(val label: String, val value: Long, val color: Color)
+CategoryDonutChart(slices, modifier, strokeWidth = 18.dp, trackColor, contentDescription,
+                   center: @Composable BoxScope.() -> Unit)
+data class BarDatum(val label: String, val amountMinor: Long, val highlight: Boolean = false)
+MonthlyBarsChart(bars, modifier, height = 150.dp, contentDescription, accent, accentEnd,
+                 valueFormatter, onBarSelected = null)
+BudgetGauge(progress, modifier, strokeWidth = 16.dp, progressColor, progressColorEnd,
+            trackColor, contentDescription, content: @Composable BoxScope.() -> Unit)
+PriceSparkline(points, modifier, lineColor, contentDescription)
+CategorySpendRow(label, amountText, fraction, color, modifier, supporting = null)
+internal fun rememberChartReveal(): State<Float>
 ```
 
 Chart contracts applied here:
@@ -1367,6 +1589,10 @@ Chart contracts applied here:
   percentage and label.
 - `PriceSparkline`: compact history with an end-point dot; it stays informational by design
   (96x40 in Detail).
+- Reveal/performance: every chart reads `rememberChartReveal()` only in Canvas draw or
+  layout-phase width/height helpers, never in composition; selection state resets only when
+  the data changes (`buckets`, `slices`, `bars.size`) and interaction updates only the
+  selected index.
 
 ### Icons
 
@@ -1379,17 +1605,18 @@ DownRight, Gift, Tag, Target, Zap, Globe, More, MoreVertical, Pause, Play, Circl
 Forward, Undo, Umbrella, Coins, Eye, Logo) plus `categoryIcon(category)`. Mixing icon sets is
 visible; one stroke language is the rule.
 
-### Date picker
+### Date and time pickers
 
-`AppDatePickerDialog(initialEpochDay, onDismiss, onConfirm)`:
+`AppDatePickerDialog(initialEpochDay, onDismiss, onConfirm)` wraps the stock Material 3
+`DatePickerDialog`/`DatePicker` behind Layer 1 tokens and epoch-day conversion:
 
-- Token surface + outline, `xl` shape, 92% width capped at 400dp.
-- Month header with chevrons (back/forward content descriptions localized).
-- Weekday row from `WeekFields.of(locale).firstDayOfWeek`, narrow names.
-- Fixed 6x7 grid: square cells, round targets, selected fill, today ring (only in month),
-  out-of-month days dimmed but tappable (they move the month).
-- `MMMM yyyy` and `FormatStyle.MEDIUM` via the configuration locale.
-- Cancel (outline) / OK (primary with check icon).
+- `epochDayToUtcMillis` and `utcMillisToEpochDay` are pure UTC conversions so the local date
+  selected in the picker round-trips to an epoch day without timezone drift.
+- The dialog uses the app's 10dp shape, localized `cancel_label`/`ok_label` text buttons and
+  returns the selected epoch day (or dismisses if nothing is selected).
+- `rememberAppTimePickerState(initialHour, initialMinute, is24Hour)` centralizes time-picker
+  state; `AppTimePicker` (dial) and `AppTimeInput` (keyboard) expose the stock Material 3
+  controls inside token-styled dialogs/sheets.
 
 ---
 
@@ -1400,6 +1627,13 @@ visible; one stroke language is the rule.
 @Serializable data object InsightsRoute
 @Serializable data object CalendarRoute
 @Serializable data object SettingsRoute
+@Serializable data object SettingsAccountRoute
+@Serializable data object SettingsPremiumRoute
+@Serializable data object SettingsSecurityRoute
+@Serializable data object SettingsAppearanceRoute
+@Serializable data object SettingsDefaultsRoute
+@Serializable data object SettingsNotificationsRoute
+@Serializable data object SettingsBackupRoute
 @Serializable data object AddRoute
 @Serializable data object OnboardingRoute
 @Serializable data object SignInRoute
@@ -1418,38 +1652,52 @@ data class DestinationSpec(topLevel: Boolean, hidesDock: Boolean, showsAddAction
 
 - **No route-string sniffing.** The current destination is resolved with
   `NavDestination.hasRoute<T>()` / `entry.toRoute<T>()` into a typed object, then
-  `destinationSpec()` decides chrome.
+  `destinationSpec()` decides chrome. There is zero `route.contains` in main code.
 - **Top-level navigation:** `popUpTo(graph.findStartDestination().id) { saveState = true };
   launchSingleTop = true; restoreState = true` - tab state survives.
-- **Phone dock:** floating glass pill, 4 tabs + central add button; selected tab animates
-  tint/indicator; hidden for `hidesDock` destinations and while the IME is open (compare
-  `WindowInsets.ime` bottom vs navigation bar).
-- **Rail** (>=600dp): floating glass rail with brand mark, tabs, add button.
-- **Two-pane** (>=840dp): list-detail with **one detail source**. Selecting a row sets
-  `selectedDetailId`; the pane renders `DetailScreen(inPane = true)` beside the list instead of
-  pushing a duplicate route. Leaving the section clears it.
-- **Breakpoints:** `<600` dock, `600-840` rail, `>=840` rail + two-pane.
-- **Transitions:** fade + 12-18% horizontal slide, mirrored on pop; reduced-motion fade.
-- **Message host:** `SnackbarHost` with glass snackbars; `UiMessage` localized via
-  `UiMessage.localized()`; undo prompts show the localized template + Undo action.
+- **One Scaffold owns chrome.** `RenewalApp` hosts a single Material 3 `Scaffold` with a
+  transparent container over the root `Box.background(RenewalTheme.colors.background)`: a
+  status-bar spacer top bar on top-level routes, the adaptive navigation, the FAB
+  (`DestinationSpec.showsAddAction`, hidden while the IME is open) and a `SnackbarHost`
+  rendering `AppSnackbar`.
+- **Compact phone bottom bar** (`<600dp`, top-level only): stock `NavigationBar` with 4
+  `NavigationBarItem` entries (Home/Insights/Calendar/Settings), localized `@get:StringRes`
+  labels, `secondaryContainer` indicator, single-line labels; above 1.3x font scale only the
+  active item shows a label. Hidden on non-top-level routes and while the IME is open
+  (`WindowInsets.ime` bottom > navigation bar bottom).
+- **Rail** (`>=600dp`, top-level only): stock `NavigationRail` with the same 4 items
+  (`windowInsets = WindowInsets(0)`), `navigationBarsPadding()` and the same label policy.
+  There is no brand mark or add button inside the rail; the FAB is owned by the Scaffold.
+- **Two-pane** (`>=840dp`): list-detail with **one detail source**. Selecting a row sets
+  `selectedDetailId`; the pane (`detailPaneWidth(width)`, 360-520dp) renders
+  `DetailScreen(inPane = true)` beside the list instead of pushing a duplicate route. Only
+  `PaneBehavior.LIST_DETAIL` routes show the pane; leaving the section clears it.
+- **Breakpoints** live in `NavigationPolicy.kt`: `<600` bottom bar, `600-840` rail, `>=840`
+  rail + two-pane.
+- **Transitions:** `spatialEnter/Exit` fade + horizontal slide + slight scale, mirrored on
+  pop; reduced motion collapses to a fade.
+- **Message host:** `SnackbarHost` with `AppSnackbar`; `UiMessage` localized via
+  `UiMessage.localized()`; undo prompts show the localized (singular or bulk) template +
+  Undo action and route `vm.undo()`/`vm.dismissUndo()`.
 - **Deep links:** `Intent` extra `item_id` (Long), initial intent + `onNewIntent`, consumed once
   via `onDeepLinkConsumed()`; on two-pane it selects the detail pane, otherwise navigates to
   `DetailRoute(id)`.
-- **Start destination:** resolve `onboardingDone` before creating the NavHost.
+- **Start destination:** resolve `onboardingDone` before creating the NavHost
+  (`frozenStart` keeps it stable for the session).
 - **Lock gate:** lives above the shell in `MainActivity`.
 
 ---
 
 ## 24. Deep dive: screens
 
-Every screen draws on the root aurora (no own background), pads for system bars, and clears the
-dock at the bottom of scrolling content.
+Every screen draws on the root Layer 1 background (no own background) and receives an
+inset-correct content area from the shell; Add/Edit-style scrolling forms handle IME/nav
+padding and bottom clearance themselves.
 
 **Onboarding** - 3 pages (value, categories, privacy) + optional notification permission card:
-brand mark + overline, animated progress and spring dots, hero display type, a glass sample
-renewal card built from a localized sample item, a story card, a category strip, a privacy
-panel, Next/Skip/Get started. Completing writes `onboardingDone` (double-tap guarded, loading
-state).
+brand mark + overline, progress and step dots, hero display type, a sample renewal card
+(`AppCard`, localized sample item), a story card, a category strip, a privacy panel,
+Next/Skip/Get started. Completing writes `onboardingDone` (double-tap guarded, loading state).
 
 **Home** - header (title, subtitle, share), drafts banner, trials-ending banner, spend hero
 (`AnimatedAmount`, year/next-30-days/active count, secondary currency chips, budget gauge),
@@ -1457,33 +1705,35 @@ next-renewal strip, search, filter grid (Status/Sort/Categories/Agenda), notific
 spending-by-category glance (donut with a width-bounded, auto-sized center total that stays
 inside the ring + top rows; row meta is one wrapping "Recurrence · amount" line so the trailing
 Mark paid action can never clip it), agenda groups or flat upcoming list with Mark paid, empty
-and filtered-empty states, free-limit note. Long-pressing a card starts multi-select: a floating
-`BulkSelectionBar` (glass, TopCenter overlay) shows the selected count, Select all/Clear and
-Close, plus Mark paid / Pause / Cancel / Delete, each routed through the same undoable
-ViewModel bulk methods as the single-item actions.
+and filtered-empty states, free-limit note. Long-pressing a card starts multi-select: a
+`BulkSelectionBar` (opaque tonal `AppCard`, TopCenter overlay) shows the selected count,
+Select all/Clear and Close, plus Mark paid / Pause / Cancel / Delete, each routed through the
+same undoable ViewModel bulk methods as the single-item actions.
 
-**Detail** - glass top bar + category badge; hero (recurrence overline, name, animated amount,
+**Detail** - `AppTopBar` + category badge; hero (recurrence overline, name, animated amount,
 urgency pill, localized date); price summary with sparkline; info card (cost, next date +
 relative, started, real reminder time + every lead label, status, cancelled on/reason, notes,
 template); payment history card (date + amount + currency per recorded charge, or an empty
-hint); active switch; Mark paid / trial ended (success burst), Snooze 1/3 days, Mark cancelled
-(dialog with reason chips), Edit, Duplicate, Delete (confirm -> back). Driven by
-`repo.itemById(id)` with a skeleton; `inPane` reduces padding.
+hint); active switch; Mark paid / trial ended, Snooze 1/3 days, Mark cancelled (dialog with
+reason chips), Edit, Duplicate, Delete (confirm -> back). Driven by `repo.itemById(id)` with a
+skeleton; `inPane` reduces padding.
 
-**Add / Edit** - glass top bar; quick-add hero (Scan receipt, custom templates, Custom entry);
-template search; category chips; recurrence chips; cost + currency picker; free switch;
-date picker; reminder time picker (`TimeInput` dialog, hour/minute/AM-PM) plus one or more
+**Add / Edit** - `AppTopBar`; quick-add hero (Scan receipt, custom templates, Custom entry);
+service search + template dropdown (`AppDropdownField` over the 61 built-in and any saved
+custom templates); quick-add secondary buttons use the filled `TONAL` style; the hero has the
+static top-right `HeroRingDecoration`; category chips; recurrence chips; cost + currency picker; free switch;
+date picker; reminder time picker (`AppTimeInput` dialog, hour/minute/AM-PM) plus one or more
 lead-day chips (`MultiLeadDaysPicker`) with a live "time · leads" preview line; notes with
 counter; save-as-template dialog (name, saved for reuse); pinned save bar above the IME.
 Validation for name/cost/date; the free-limit check is separate and never flags the cost field.
 Editing preserves `clientId`/`updatedAt`/start/cancel metadata. OCR runs on a downscaled bitmap
 through the recognizer abstraction; its review banner is transient; the form persists a draft.
 
-**Calendar** - header + paused note; glass month card (swipe left/right, prev/next, Today,
-month total, progress hint, Monday-first labels, day grid with circular day faces where the
-number and status dot share a centred column with a reserved dot slot so dots never touch the
-digits, legend); repeats card; selected-day header with total; empty-day card; day cards (open
-+ mark paid, long-press starts the same bulk selection); Insights link.
+**Calendar** - header + paused note; month card (`AppCard`: swipe left/right, prev/next,
+Today, month total, progress hint, Monday-first labels, day grid with circular day faces where
+the number and status dot share a centred column with a reserved dot slot so dots never touch
+the digits, legend); repeats card; selected-day header with total; empty-day card; day cards
+(open + mark paid, long-press starts the same bulk selection); Insights link.
 
 **Insights** - forecast window chips 30/90/180/365 (the subtitle under the screen title follows
 the selected window); hero with total due (no decorative handle line), charge count and the
@@ -1501,14 +1751,16 @@ header, a 46dp day column and the name column sharing the same two-line structur
 amounts, a tap hint and an empty-month line, plus a "Set budget" outline action when no budget
 is set; payment history ("Payment history" header with a count, the latest 8 payments per item with date, amount and currency, and an "N older payments" plural line when more exist); year-recap share and "Export to Excel" (SAF `CreateDocument`, `.xlsx`).
 
-**Settings** - now a hub with live summaries for Account, Premium, Security, Appearance,
-Defaults, Notifications and Backup. Each opens a focused sub-page with a glass top bar and
-`BackHandler`. Appearance holds mode/theme/accent/effect selectors; Defaults holds currency,
-reminder presets and budget; existing dialogs (PIN setup, currency picker, permission
-launchers, backup SAF) are preserved. The Backup page adds a scheduled encrypted backup card
-(enable switch, interval chips 1/3/7/14/30 days, last-run line, "Back up now", "Restore latest
-local backup"), a custom templates list (delete per row), and an import preview dialog: new vs
-already-in-list counts, payments/templates to import, Merge and a DANGER "Replace all".
+**Settings** - a hub with live summaries for Account, Premium, Security, Appearance,
+Defaults, Notifications and Backup. Each opens a focused sub-page (`SettingsAccountScreen` …
+`SettingsBackupScreen`) with an `AppTopBar` and `BackHandler`. Appearance holds
+mode/theme/accent/effect selectors (including the dynamic-color opt-in on Android 12+);
+Defaults holds currency, reminder presets and budget; existing dialogs (PIN setup, currency
+picker, permission launchers, backup SAF) are preserved. The Backup page adds a scheduled
+encrypted backup card (enable switch, interval chips 1/3/7/14/30 days, last-run line,
+"Back up now", "Restore latest local backup"), a custom templates list (delete per row), and
+an import preview dialog: new vs already-in-list counts, payments/templates to import, Merge
+and a DANGER "Replace all".
 
 **Auth** - sign in (email/password, busy state, Google only when configured, stub banner,
 forgot/create links), sign up (confirm + 3-segment strength meter), forgot (reset + success
@@ -1565,7 +1817,8 @@ object UiTextKeys {
 - Never `context.getString` inside composition for UI copy (lint
   `LocalContextGetResourceValueCall`); resolve with `stringResource` and pass into callbacks.
 - Keep locales key-identical; verify with a script that diffs `<string name>` sets and plural
-  counts. Current: 4 locales, 613 resources each (600 strings + 13 plurals).
+  counts. Current: 4 locales, 593 resources each (579 strings + 14 plurals), zero set
+  differences, format arguments preserved.
 - Plurals carry `one`/`many`/`other` where the language needs them (es/pt-BR).
 - Format arguments must match the template type (`%1$d` gets an Int, never a formatted string).
 
@@ -1580,24 +1833,28 @@ val mode   = settings.themeMode.first()
 val theme  = settings.appThemeKey.first()
 val accent = settings.accentKey.first()
 val dark   = when (mode) { DARK -> true; LIGHT -> false; else -> systemNight }
-val tokens = ThemeRegistry.tokens(theme, accent, dark)
+val colors = RenewalColorResolver.colors(theme, accent, dark)
+// or single roles: RenewalColorResolver.primaryArgb/backgroundArgb/surfaceArgb/onSurfaceArgb
 ```
 
-- **Glance widget:** background/surface/ink/muted/primary/onPrimary/outline/urgent from
-  tokens; header in primary, monthly total in money style, subtitle, up to 3 upcoming rows
-  sorted by date, `+N more`, per-row Mark paid broadcast and a row click that deep-links
-  `item_id`. The whole widget opens the app. Update widgets after every item write and after
-  theme/accent/mode changes.
+- **Glance widget:** background/surface/ink/muted/primary/onPrimary/outline/urgent from the
+  resolved `RenewalColors`; header in primary, monthly total in money style, subtitle, up to 3
+  upcoming rows sorted by date, `+N more`, per-row Mark paid broadcast and a row click that
+  deep-links `item_id`. The whole widget opens the app. Update widgets after every item write
+  and after theme/accent/mode changes.
 - **Notifications:** one channel with a localized name; one grouped alert per scheduled slot
   with tag `renewal_reminder_<id>_<slotKey>` (snooze slot `-1` renders as `snooze`) and a
   deterministic mixed 32-bit request code per action - never `Long.toInt()` truncation; cancel
   with the same tags. An `InboxStyle` summary (`renewal_reminders_summary`) is rebuilt from the
   currently active alerts (excluding itself) and `GROUP_ALERT_CHILDREN` is set on children and
   summary so the group alerts once. Title/body localized, accent from
-  `ThemeRegistry.primaryArgb`, actions Mark paid / Snooze with localized labels and deep links.
+  `RenewalColorResolver.primaryArgb`, actions Mark paid / Snooze with localized labels and deep
+  links.
+- Widget and notification code contain zero raw colors: every color comes from Layer 1 ARGB
+  roles.
 - The worker re-reads the item from the DB and validates name/currency/date and that the slot's
   lead day still belongs to the item before posting, so stale work can never notify with old
-  payload data.
+  payload data. Pure hash arithmetic for the request codes stays local to `ReminderWorker`.
 
 ---
 
@@ -1681,24 +1938,32 @@ session unlock state in the ViewModel (rotation keeps it, process death re-locks
 ### Performance rules applied
 
 - `remember` filters, groupings, reports and formatted strings keyed on their inputs.
-- Stable `key` in every `LazyColumn` item; no nested lazies inside scrolling columns.
-- Blur only on chrome; list rows are solid surfaces. Prefer `drawBehind` over extra layout
-  nodes.
+- Every `LazyColumn` item has a stable `key` and a `contentType` (Home, Calendar, Detail,
+  Drafts, Add/Edit); no nested lazies inside scrolling columns.
+- No blur anywhere: content is opaque Material 3 tonal surfaces. Animated values are deferred
+  out of composition - chart reveal is a `State<Float>` read only in draw/layout phase,
+  spend bars animate through `Animatable` + `snapshotFlow`/`collectLatest`, bar/category
+  widths use layout-phase `fractionalWidth`/`fractionalHeight`, and press scale is read inside
+  `graphicsLayer {}`.
+- Prefer `drawBehind` over extra layout nodes.
 - Guard platform-only APIs with version checks / `@RequiresApi` helpers.
 - Variable fonts (no bitmap scaling in the hot path); OCR decodes a downscaled bitmap
   (max 2400px).
 - Keep `androidx.startup` initializers minimal; avoid work in `Application.onCreate`.
+- State is collected with `collectAsStateWithLifecycle` (shell, screens, MainActivity) so
+  flows stop in the background.
 - Chart interaction updates only the selected index (no full recomposition of the data).
 
 ### Accessibility rules applied
 
-- 48dp minimum touch targets (`Layout.touchTarget`), 44dp icon buttons.
+- 48dp minimum touch targets (`Layout.touchTarget`); `AppIconButton` is a 48dp square.
 - `contentDescription` on every icon-only control; `null` for decorative icons next to text.
-- Roles: `Role.Tab` for dock/rail entries with selected state, `Role.Button` for cards,
-  `onClickLabel` describing the outcome; switches labelled by their row title.
+- Roles: stock `NavigationBarItem`/`NavigationRailItem` tabs expose selected state,
+  `Role.Button` for cards and rows, `onClickLabel` describing the outcome; switches are
+  labelled by their row title.
 - Card summaries are sentences: name, relative date, amount (`a11y_card_summary`).
-- Container/content pairs from the palette are always contrast-checked; accent-derived text
-  goes through the solver.
+- Container/content pairs from Layer 1 are always contrast-checked; accent-derived text goes
+  through the solver.
 - Respect font scale (no fixed text heights), reduced motion and TalkBack order.
 - Charts expose a summary description; the interactive readout is visible text as well.
 
@@ -1707,16 +1972,22 @@ session unlock state in the ViewModel (rotation keeps it, process death re-locks
 ## 29. Deep dive: testing strategy
 
 Tests are pure JVM unit tests (no instrumentation) and they encode product invariants, not
-implementation details. Categories:
+implementation details. The suite is 35 test classes / 178 tests under `app/src/test`
+(`LayerOneThemeTest`..`LayerTenBillingPaywallTest`, feature-batch suites, hardening and
+localization parity). Categories:
 
-- **Theme/accent registry:** keys stay in sync between settings and design enums; every
-  theme x accent x mode yields opaque ARGB; accent keeps surfaces; `primaryArgb` matches
-  tokens; contrast-safened text keeps its ratio.
+- **Theme/accent resolution:** `ThemeKey`/`AccentKey` keys stay in sync between settings and
+  Layer 1; every theme x accent x mode yields opaque ARGB; the accent keeps background/surface
+  stable; dark canvas is true black; `RenewalColorResolver.primaryArgb` matches the resolved
+  `primary`; contrast-safened text keeps its ratio; all 9 themes + 11 accents + 6 legacy
+  effect keys resolve cleanly.
 - **Backup:** v8 round trip of settings + accent + surface effect + payments + templates,
   `reminderTimeMinutes`/`extraReminderLeadDays` on items; v7/v6/v5/v1 payloads still import;
   hostile accent/effect sanitized; invalid epoch days rejected; hostile text handled.
-- **Surface effects:** `SurfaceEffectId` keys match `SurfaceEffectDefaults.KEYS` and the
-  backup set; invalid key falls back to glass; persistence through DataStore.
+- **Surface treatment mapping:** the 6 persisted effect keys map through
+  `surfaceTreatmentFor` (`glass`/unknown -> `GLASS_CHROME`, the other five -> `STANDARD`);
+  the key set matches `SurfaceEffectDefaults.KEYS` and the backup allow-list; invalid key
+  falls back to glass; persistence through DataStore.
 - **Spacing/layout tokens:** card padding uses the constants; explicit gaps use the scale.
 - **UI mapping:** every `UiMessage` variant resolves to a resource; every `BillingEvent`;
   known auth failures map and unknown ones fall back.
@@ -1754,6 +2025,8 @@ assertions on Composables.
 
 ### The QA record (as of this writing)
 
+**Historical (pre-rework, before the Step 11 Material 3 migration):**
+
 - Emulator API 37, 360dp: onboarding, Home (empty + populated, light/dark), Insights,
   Calendar, Settings hub/sub-pages, Detail, Add/Edit with the date picker, all 9 themes and
   6 effects spot-checked, 1.3x/2.0x, es/hi/pt-BR smoke, backup v7, notification posting.
@@ -1763,8 +2036,21 @@ assertions on Composables.
   1.3x/2.0x; large display size (density 280); es/hi/pt-BR; backup v7 round trip; reminder
   notification (channel, priority, accent, actions). The phone later went offline; post-fix
   recaptures are carried forward in the QA checklist.
-- Open: API < 31 blur fallback, reduced motion, TalkBack, widget host add, tablet two-pane,
-  Paywall/Billing, auth/lock flows, live notification-action tap, native translation review.
+- Open at that time: API < 31 blur fallback, reduced motion, TalkBack, widget host add, tablet
+  two-pane, Paywall/Billing, auth/lock flows, live notification-action tap, native translation
+  review.
+
+**Step 11 (Material 3 rework) status:**
+
+- Static guardrails verified on the final tree: zero raw hex/`Color(0x` outside Layer 1,
+  zero hardcoded user-facing strings in `ui/`, zero `route.contains` in main code, zero raw
+  colors in widget/notification code, and exact 4-locale string/plural parity.
+- Unit tests and the release build are the final gate; the post-rework visual/device pass on
+  `RZ8RA1ZQTTM` is still pending (install with `adb install -r`). Until that smoke test runs,
+  no rework visual claim is made: the pre-rework device results above are historical.
+- Carried forward: device smoke (9 themes + 11 accents light/dark, both treatments, font
+  scales, locales, widget host, reminder posting), TalkBack, tablet two-pane, billing/auth/lock
+  flows, native translation review.
 
 ### Honesty rules
 
@@ -1808,23 +2094,24 @@ assertions on Composables.
 4. **Curated seed + derivation** - hand-author the identity, derive the rest with `blend`.
 5. **Art-directed light and dark** - independent palettes, not inversions.
 6. **Packed ARGB data model** - palettes are pure `Long` data, usable outside Compose.
-7. **Pure registry for non-Compose surfaces** - widget/notification share the palette.
+7. **Pure resolver for non-Compose surfaces** - widget/notification share the palette via
+   `RenewalColorResolver` (no Compose in Layer 1).
 8. **Automated contrast** - binary-search solver instead of eyeballed colors.
 9. **Invariants as tests** - opaque surfaces under accent, key-set sync, backup round trips.
 10. **Sanitize at boundaries** - every persisted/imported value is validated and clamped.
 11. **Versioned contracts** - theme keys, DataStore keys, backup versions.
 12. **Component-first construction** - kit before screens; screens do not re-decide.
-13. **Shell owns chrome** - typed routes + `DestinationSpec`, adaptive dock/rail/two-pane.
+13. **Shell owns chrome** - typed routes + `DestinationSpec`, stock Material 3 bottom bar/rail/two-pane.
 14. **Typed navigation** - no `route.contains`.
 15. **Localization boundary** - `UiMessage` + resource mapping; ViewModel holds no copy.
 16. **Delete legacy after porting** - no reachable old screens.
-17. **Family as component variants** - a native theme changes interaction patterns, not just color.
+17. **One component set for every theme** - `cupertino` is a palette seed, not a native branch; a theme never changes interaction patterns.
 18. **Reduced motion threaded through the design system** - not checked per screen.
-19. **Effect-aware surfaces** - one `glassSurface` primitive branches on the effect axis.
-20. **Noise overlay** - kills gradient banding.
-21. **Shader behind `@RequiresApi` helpers** - version-guarded platform code.
-22. **Autosize before ellipsis** - labels shrink a little rather than disappear.
-23. **Insets-aware clearance** - computed, not constant.
+19. **Treatment collapse** - six persisted effect keys map to two treatments; content stays opaque Material 3 and glass survives only as a chrome token contract.
+20. **Deferred animation reads** - chart reveal, bars and press scale are consumed in layout/draw phase, not composition.
+21. **Platform-gated APIs** - dynamic color (API 31+) and system-bar styling live behind version checks and `@RequiresApi` helpers with graceful defaults.
+22. **Wrap before ellipsis** - text wraps by default; `TextAutoSize` only in bounded money boxes that must never clip; ellipsis only where truncation is acceptable.
+23. **Insets-aware clearance** - the shell's single `Scaffold` computes system/IME insets; screens consume them instead of hardcoding.
 24. **Center the content, pin the decoration** - day number centered, dot at the edge.
 25. **Reserve gaps explicitly** - never rely on leftover space for separation.
 26. **Bounded waits, batched adb** - verification designed like an algorithm.
@@ -1836,7 +2123,7 @@ assertions on Composables.
 32. **Draft lifecycle design** - save/restore/discard/clear with dispose ordering.
 33. **Transient state with an exit** - banners time out and can be dismissed.
 34. **Separate business rules from field validation** - the free cap is not a cost error.
-35. **One typeface, one spacing scale, one shape language** - consistency by construction.
+35. **One typeface, one spacing scale, one shape language** - consistency by construction; every theme shares the 10dp shape and the same Material 3 component set.
 36. **Honest reporting** - verified vs. unverified is always stated.
 
 ---
@@ -1848,7 +2135,7 @@ The ten criteria used for every screen (from the brief):
 | # | Criterion | Pass condition |
 |---|---|---|
 | 1 | Intentional hierarchy | One obvious focal point; display for the hero, body for content, overline for labels - never three competing headline sizes |
-| 2 | Real depth | Glass/elevation for chrome and hero moments only; list rows are cheap solid surfaces with hairlines |
+| 2 | Real depth | Elevation/tonal layers for chrome and hero moments only; list rows are cheap solid surfaces with hairlines |
 | 3 | Themed, not coloured | Every colour from tokens; swapping theme/accent/mode changes the whole screen coherently |
 | 4 | Motion with purpose | Entrance/stagger/press/selection, all respecting reduced motion |
 | 5 | States | Skeleton, empty, filtered-empty; feedback for every action |
@@ -1856,16 +2143,16 @@ The ten criteria used for every screen (from the brief):
 | 7 | Localised | Zero English literals; plurals via resources; locale-aware dates/currency |
 | 8 | Accessible | 48dp targets, descriptions, roles, sentence-like TalkBack labels |
 | 9 | Adaptive | Phone/tablet/foldable/landscape: no clipped content, no duplicate detail source |
-| 10 | Performance budget | Remembered computations, stable keys, no blur on long lists, shader API-guarded |
+| 10 | Performance budget | Remembered computations, stable keys/contentTypes, no blur, deferred animation reads |
 
 Added checks for this codebase:
 
 - 360dp width at 1.0x and 1.3x with every label intact.
 - Contrast budget met (muted >= 4.6:1, ink >= 7:1 after accent).
 - No raw hex, no hardcoded English, no reachable legacy screen, no route sniffing.
-- Bottom content clears the dock + navigation bar.
+- Bottom content clears the navigation bar/IME (shell-owned insets).
 - Interactive charts have a visible readout.
-- Light and dark both reviewed, and the no-blur fallback.
+- Light and dark both reviewed (content is opaque; there is no blur fallback to check).
 
 ---
 
@@ -1873,20 +2160,20 @@ Added checks for this codebase:
 
 The full variation matrix is in `theme.md` section 4; the short version:
 
-- Treat this app as a **grammar, not a vocabulary**. Keep: architecture, token model, glass
-  discipline, adaptive shell idea, localization boundary. Change: every palette value, family
-  mix, typeface, shape personality, motion personality, hero composition, icon set, copy
-  voice.
+- Treat this app as a **grammar, not a vocabulary**. Keep: architecture, token model,
+  contrast discipline, adaptive shell idea, localization boundary. Change: every palette
+  value, theme set, typeface, shape personality, motion personality, hero composition, icon
+  set, copy voice.
 - Aim for **under 40% visual overlap**. If two screenshots read as "same app, recoloured",
   iterate.
 - Reseed a palette from your brand: neutral temperature, surface ramp, ink, primary
   contrast-checked, container pairs, secondary/tertiary hue rotations, hero gradient, aurora
   stops (desaturated), category/chart ramp, universal semantics.
-- Pick 3-5 families that match the product's emotional register; rename every theme.
+- Pick 3-5 theme seeds that match the product's emotional register; rename every theme.
 - Derive 8-12 accents with curated light and dark values; never hue-rotate blindly.
 - Choose different typography pairings or a different single family, different shapes and
   different motion.
-- Fill in the brief (name, seed, personality, families, accents, type, shell, motion, hero
+- Fill in the brief (name, seed, personality, themes, accents, type, shell, motion, hero
   moments) before writing code.
 - Run the anti-copy self-check.
 
@@ -1903,8 +2190,8 @@ shorten it next time.
 | Contrast and accent tuning | Many combinations, text on tinted surfaces | Automate with a solver and invariant tests from the start |
 | 360dp / 1.3x / 2.0x fit | Every label can clip | Autosize policy + narrowest-case-first design + locale parity |
 | Font and asset problems | Disguised HTML "TTFs" | Validate binaries on day one |
-| Surface/glass calibration | Readability vs. beauty | Design the fallback and the alpha budget early |
-| Stock component mismatch | Material date picker | Decide early: wrap, restyle or replace |
+| Surface/glass calibration (historical) | Readability vs. beauty | Design the fallback and the alpha budget early; retire blur if it cannot pay for itself |
+| Stock component mismatch | Material date picker (first replaced, later wrapped) | Decide early: wrap, restyle or replace - and revisit after the design system matures |
 | KSP/build flakes | Classpath snapshot corruption | Document the workaround; clear caches before a big run |
 | Rework rounds | First pass is never final | Budget a polish round explicitly |
 | Language parity | 4 locales drift | Parity script in the loop |
@@ -1921,12 +2208,13 @@ If a future app wants an editorial serif, treat it as a deliberate pairing and t
 heights per role.
 
 **Why both themes and accents?**
-A theme is an identity (palette + family + shape). An accent is a preference layered on top.
-Keeping them separate multiplies choice without multiplying palettes.
+A theme is an identity (palette seed + hero + category ramps). An accent is a preference
+layered on top. Keeping them separate multiplies choice without multiplying palettes.
 
-**Why is surface effect a separate axis?**
-Because "glass vs. solid vs. outlined" is a material decision, not a color identity. Users may
-love a palette but want less blur.
+**Why are there still 6 effect keys if only 2 treatments render?**
+The keys are a persisted compatibility contract (DataStore and backup v8). `surfaceTreatmentFor`
+maps them safely; the product renders opaque Material 3 content and keeps glass only as a
+chrome token preview. Removing keys would break old backups for no product gain.
 
 **Why must `background`/`surface` stay opaque under an accent?**
 Accent tinting is a blend; tinting the base surfaces makes text contrast unpredictable and
@@ -1948,21 +2236,25 @@ They answer "what kind of charges make up this total" without extra screens. Col
 the category ramp and are contrast-clamped against the hero surface. A per-item series was
 considered; it becomes unreadable with many items.
 
-**Why replace the Material date picker?**
-It brought its own surface, typography and color system into a designed dialog. A token-native
-calendar is small, controllable and consistent across themes.
+**Why replace the Material date picker - and why bring it back?**
+The custom token-native calendar was small and controllable, but it duplicated a maintained
+platform component. In the Material 3 rework the stock `DatePickerDialog` was wrapped in
+Layer 1 tokens (`AppDatePickerDialog`) with pure epoch-day conversion, keeping consistency
+without owning a calendar implementation. Decide with the same lens: wrap, restyle or
+replace - whichever costs least to keep correct.
 
 **Why delete the legacy screens?**
 Because a half-migrated UI drifts: two spacing systems, two color systems, two behaviors. The
 only safe end state is one system.
 
-**Why a floating dock instead of a NavigationBar?**
-The floating glass pill is part of the identity and leaves the canvas visible; the native
-family switches to a platform tab bar instead. Both are supported through the shell.
+**Why a NavigationBar/rail instead of the floating dock?**
+The floating glass pill depended on blur and overlay chrome that no longer exists. Stock
+Material 3 navigation is inset-correct, accessible, adaptive (bar -> rail) and cheaper to
+maintain. The dock's identity lives on in the palette, hero and spacing, not in custom chrome.
 
 **Why is Cupertino a theme and not a separate mode?**
-It is a family with component variants, so it flows through the same token and shell pipeline.
-A separate mode would duplicate the shell.
+It is a palette seed in the same token pipeline; one Material 3 component set serves every
+theme. A separate mode would duplicate the shell for no interaction benefit.
 
 **Why 4 locales?**
 English base plus es, hi and pt-BR, all key-identical. Adding a locale is a resource-file
@@ -1982,23 +2274,24 @@ it until the toolchain is upgraded and verified.
 
 | Task | Where |
 |---|---|
-| Add/change a theme | `ui/design/theme/ThemePalettes.kt`, `AppThemeId.kt`, `SettingsRepository.APP_THEME_KEYS`, `values*/strings.xml` (`app_theme_*`) |
-| Add/change an accent | `AccentId`, accent tones in `ThemePalettes.kt`, `ACCENT_KEYS`, strings |
-| Add/change a surface effect | `SurfaceEffectId`, `SurfaceEffectDefaults`, `Glass.kt` `glassSurface`, strings |
-| Tune glass/aurora | `ui/design/effects/Glass.kt`, `ThemeTokens` (`glassAlpha`, `auroraIntensity`) |
-| Typography | `ui/design/theme/Type.kt`, `AppTypography.kt` |
-| Spacing/shapes/metrics | `ui/design/theme/Dimens.kt`, `Shapes.kt` |
-| Motion | `ui/design/theme/Motion.kt` |
-| Contrast | `ui/design/theme/ColorMath.kt` + tests |
-| A reusable control | `ui/design/components/*` |
-| A chart | `ui/design/charts/Charts.kt` (+ pure helper tests) |
-| Chrome/navigation | `ui/shell/RenewalShell.kt` |
+| Add/change a theme | `ui/theme/Color.kt` (`ThemeSeed`, `ThemeKey`, `seedFor`), `SettingsRepository.APP_THEME_KEYS`, `data/Backup.kt` `THEME_KEYS`, `values*/strings.xml` (`app_theme_*`) |
+| Add/change an accent | `ui/theme/Color.kt` (`AccentSeedPair`, `ACCENT_*`, `AccentKey`, `accentSeedFor`), `SettingsRepository.ACCENT_KEYS`, `AccentDefaults.KEYS`, strings |
+| Add/change a surface effect key | `SurfaceEffectDefaults`, `SettingsRepository.SURFACE_EFFECT_KEYS`, `data/Backup.kt` `SURFACE_EFFECT_KEYS`, `surfaceTreatmentFor` in `Color.kt`, `SettingsScreen` effect cards, strings |
+| Tune the glass-chrome preview / decorative tokens | `ui/theme/Color.kt` (`ThemeSeed` glass/aurora fields, resolver) and `SettingsScreen.SurfaceEffectPreview` |
+| Typography | `ui/theme/Type.kt` |
+| Spacing/shapes/layout | `ui/theme/Spacing.kt`, `ui/theme/Shape.kt` |
+| Motion | `ui/theme/Motion.kt` |
+| Contrast / color math | `ui/theme/Color.kt` (`ColorMath` helpers) + `ThemeContrastTest`/`ThemeGuardrailTest` |
+| Theme host / system bars / dynamic color | `ui/theme/Theme.kt`, `MainActivity.kt` |
+| A reusable control | `ui/components/*` |
+| A chart | `ui/components/Charts.kt` (+ pure helper tests) |
+| Chrome/navigation | `ui/shell/RenewalShell.kt`, `NavigationPolicy.kt`, `Routes.kt` |
 | A screen | `ui/screens/*` |
 | Strings | `app/src/main/res/values*/strings.xml` |
 | Backup schema | `data/Backup.kt` + round-trip tests |
 | Form draft | `data/FormDraft.kt`, `SettingsRepository`, `AddEditScreen` |
 | OCR parsing | `domain/OcrParser.kt` + `FormDraftOcrTest` |
-| Notification/widget theming | `ThemeRegistry` consumers in `notifications/`, `widget/` |
+| Notification/widget theming | `RenewalColorResolver` consumers in `notifications/`, `widget/` |
 | QA checklist | `docs/UI_QA_CHECKLIST.md` |
 | This handbook | `UI.md` |
 

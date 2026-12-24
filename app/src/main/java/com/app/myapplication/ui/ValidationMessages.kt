@@ -54,7 +54,7 @@ object ValidationMessages {
             "password_long" -> context.getString(R.string.val_password_long, Validation.MAX_PASSWORD_LEN)
             "password_invalid" -> context.getString(R.string.val_password_invalid)
             "password_mismatch" -> context.getString(R.string.val_password_mismatch)
-            else -> message
+            else -> null
         }
     }
 }
@@ -81,6 +81,6 @@ fun localizedValidationMessage(message: String?): String? {
         "password_long" -> stringResource(R.string.val_password_long, Validation.MAX_PASSWORD_LEN)
         "password_invalid" -> stringResource(R.string.val_password_invalid)
         "password_mismatch" -> stringResource(R.string.val_password_mismatch)
-        else -> message
+        else -> null
     }
 }

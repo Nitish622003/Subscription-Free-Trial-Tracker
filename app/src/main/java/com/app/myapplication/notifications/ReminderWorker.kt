@@ -24,7 +24,9 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.Validation
-import com.app.myapplication.ui.design.theme.ThemeRegistry
+import com.app.myapplication.ui.theme.AccentKey
+import com.app.myapplication.ui.theme.RenewalColorResolver
+import com.app.myapplication.ui.theme.ThemeKey
 import kotlinx.coroutines.flow.first
 import java.time.format.DateTimeFormatter
 
@@ -72,7 +74,7 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         }
 
         ensureChannel(ctx)
-        val primaryArgb = runCatching { themedAccentArgb(ctx) }.getOrDefault(0xFF2FBF9B.toInt())
+        val primaryArgb = runCatching { themedAccentArgb(ctx) }.getOrDefault(fallbackAccentArgb(ctx))
 
         val openIntent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -134,9 +136,9 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val dark = when (mode) {
             SettingsRepository.THEME_DARK -> true
             SettingsRepository.THEME_LIGHT -> false
-            else -> (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            else -> isNightMode(ctx)
         }
-        return ThemeRegistry.primaryArgb(settings.appThemeKey.first(), settings.accentKey.first(), dark)
+        return RenewalColorResolver.primaryArgb(settings.appThemeKey.first(), settings.accentKey.first(), dark)
     }
 
     companion object {
@@ -145,6 +147,13 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         const val GROUP_KEY = "renewal_reminders_group"
         private const val SUMMARY_TAG = "renewal_reminders_summary"
         private const val SUMMARY_ID = 999_001
+
+        private fun fallbackAccentArgb(ctx: Context): Int =
+            RenewalColorResolver.primaryArgb(ThemeKey.SAGE.key, AccentKey.DEFAULT.key, isNightMode(ctx))
+
+        private fun isNightMode(ctx: Context): Boolean =
+            (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
 
         /** Prefix shared by every notification belonging to one item (used for bulk cancel). */
         fun tag(itemId: Long): String = "$TAG_PREFIX$itemId"
@@ -189,7 +198,7 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
                 runCatching { NotificationManagerCompat.from(context).cancel(SUMMARY_TAG, SUMMARY_ID) }
                 return
             }
-            val accent = runCatching { ThemeRegistry.primaryArgb("sage", "default", false) }.getOrDefault(0xFF2FBF9B.toInt())
+            val accent = fallbackAccentArgb(context)
             postGroupSummary(context, accent)
         }
 

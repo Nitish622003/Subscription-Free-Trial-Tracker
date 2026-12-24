@@ -65,7 +65,7 @@ class FirebaseAuthRepository(context: Context) : AuthRepository {
 
     override suspend fun signOut() { manager?.signOut() }
 
-    companion object { const val NOT_CONFIGURED = "Firebase is not configured yet" }
+    companion object { const val NOT_CONFIGURED = AuthErrorCodes.NOT_CONFIGURED }
 }
 
 private val Context.stubAuthDataStore: DataStore<Preferences> by preferencesDataStore(name = "stub_auth")
@@ -94,7 +94,7 @@ class StubAuthRepository(context: Context) : AuthRepository {
         Validation.validatePassword(password)?.let { return AuthResult.Failure(it) }
         val key = userKey(clean)
         val exists = store.data.first()[key] != null
-        if (exists) return AuthResult.Failure("An account with this email already exists")
+        if (exists) return AuthResult.Failure(AuthErrorCodes.EXISTS)
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val entry = salt.toHex() + ":" + hash(salt, password)
         store.edit { it[key] = entry; it[KEY_CURRENT_EMAIL] = clean }
@@ -107,11 +107,11 @@ class StubAuthRepository(context: Context) : AuthRepository {
         Validation.validateEmail(clean)?.let { return AuthResult.Failure(it) }
         Validation.validatePassword(password)?.let { return AuthResult.Failure(it) }
         val entry = store.data.first()[userKey(clean)]
-            ?: return AuthResult.Failure("Email or password is incorrect")
+            ?: return AuthResult.Failure(AuthErrorCodes.CREDENTIALS)
         val parts = entry.split(":", limit = 2)
-        if (parts.size != 2) return AuthResult.Failure("Email or password is incorrect")
+        if (parts.size != 2) return AuthResult.Failure(AuthErrorCodes.CREDENTIALS)
         val salt = parts[0].hexToBytes()
-        if (hash(salt, password) != parts[1]) return AuthResult.Failure("Email or password is incorrect")
+        if (hash(salt, password) != parts[1]) return AuthResult.Failure(AuthErrorCodes.CREDENTIALS)
         store.edit { it[KEY_CURRENT_EMAIL] = clean }
         val user = AuthUser(uidFor(clean), clean); state.value = user
         return AuthResult.Success(user)
@@ -122,11 +122,11 @@ class StubAuthRepository(context: Context) : AuthRepository {
         Validation.validateEmail(clean)?.let { return AuthResult.Failure(it) }
         val exists = store.data.first()[userKey(clean)] != null
         return if (exists) AuthResult.Success(AuthUser("", clean))
-        else AuthResult.Failure("No account found for this email (demo mode)")
+        else AuthResult.Failure(AuthErrorCodes.NO_ACCOUNT)
     }
 
     override suspend fun signInWithGoogle(idToken: String): AuthResult =
-        AuthResult.Failure("Google sign-in is available once Firebase is configured")
+        AuthResult.Failure(AuthErrorCodes.GOOGLE_UNCONFIGURED)
 
     override suspend fun signOut() {
         store.edit { it.remove(KEY_CURRENT_EMAIL) }

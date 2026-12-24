@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="window_paper">#F3F7F3</color>
     <color name="paper">#F3F7F3</color>
     <color name="ink">#0B1A14</color>
     <color name="sage_primary">#0E8F6E</color>

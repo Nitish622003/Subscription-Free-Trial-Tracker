@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "settings": {
+    "currencyCode": "INR",
+    "defaultLeadDays": 2,
+    "themeMode": "light",
+    "appThemeKey": "clay",
+    "accentKey": "violet",
+    "monthlyBudgetMinor": 100
+  },
+  "items": [
+    {
+      "name": "V6 Accent",
+      "category": "SUBSCRIPTION",
+      "costMinor": 1599,
+      "currencyCode": "INR",
+      "startEpochDay": 20050,
+      "nextRenewalEpochDay": 20150,
+      "recurrence": "MONTHLY",
+      "reminderLeadDays": 2,
+      "isActive": true,
+      "clientId": "v6-client",
+      "updatedAtEpochMs": 1700000004000,
+      "exportedAtEpochMs": 1700000004500
+    }
+  ]
+}

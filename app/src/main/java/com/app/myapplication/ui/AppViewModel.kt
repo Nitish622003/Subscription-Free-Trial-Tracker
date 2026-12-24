@@ -3,7 +3,9 @@
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.myapplication.auth.AuthErrorCodes
 import com.app.myapplication.auth.AuthFactory
+import com.app.myapplication.auth.AuthFailureException
 import com.app.myapplication.auth.AuthRepository
 import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.auth.AuthUser
@@ -313,7 +315,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val tokenResult = com.app.myapplication.auth.GoogleSignIn.getIdToken(getApplication())
             val r = tokenResult.fold(
                 onSuccess = { token -> auth.signInWithGoogle(token) },
-                onFailure = { e -> AuthResult.Failure(e.message ?: "Google sign-in failed. Please try again.") }
+                onFailure = { e ->
+                    val code = (e as? AuthFailureException)?.code ?: AuthErrorCodes.GOOGLE_FAILED
+                    AuthResult.Failure(code)
+                }
             )
             if (r is AuthResult.Success) settings.setSignedInEmail(r.user.email)
             onResult(r)

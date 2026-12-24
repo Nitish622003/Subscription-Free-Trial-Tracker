@@ -7,6 +7,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.app.myapplication.BuildConfig
 
 /**
@@ -42,27 +43,30 @@ object GoogleSignIn {
         AuthFactory.isFirebaseConfigured(context) && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
     /**
-     * Returns the Google ID token, or a failure carrying a user-facing message.
-     * Retries once with all accounts allowed when no authorized account exists.
+     * Returns the Google ID token, or a failure carrying a typed [AuthErrorCodes]
+     * code. Retries once with all accounts allowed when no authorized account exists.
      */
     suspend fun getIdToken(context: Context): Result<String> {
         val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
         if (serverClientId.isBlank()) {
-            return Result.failure(IllegalStateException("Google sign-in is not configured yet"))
+            return Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_UNCONFIGURED))
         }
         val appContext = context.applicationContext
         val manager = CredentialManager.create(appContext)
         return try {
             val first = runOnce(manager, appContext, serverClientId, filterAuthorized = true)
             val token = first.getOrElse { e ->
-                if (isNoCredentialError(e)) runOnce(manager, appContext, serverClientId, filterAuthorized = false).getOrThrow()
-                else throw e
+                if (e is NoCredentialException) {
+                    runOnce(manager, appContext, serverClientId, filterAuthorized = false).getOrThrow()
+                } else {
+                    throw e
+                }
             }
             Result.success(token)
         } catch (e: GetCredentialInterruptedException) {
-            Result.failure(IllegalStateException("Google sign-in was interrupted. Please try again."))
+            Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_INTERRUPTED))
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_FAILED))
         }
     }
 
@@ -90,22 +94,18 @@ object GoogleSignIn {
             val credential = response.credential
             if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN) {
                 extractToken(credential.data)?.let { Result.success(it) }
-                    ?: Result.failure(IllegalStateException("Could not read the Google sign-in response. Please update Google Play services and try again."))
+                    ?: Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_FAILED))
             } else {
-                Result.failure(IllegalStateException("Unexpected credential type"))
+                Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_FAILED))
             }
         } catch (e: GetCredentialInterruptedException) {
             Result.failure(e)
         } catch (e: GetCredentialException) {
             Result.failure(e)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(AuthFailureException(AuthErrorCodes.GOOGLE_FAILED))
         }
     }
-
-    private fun isNoCredentialError(e: Throwable): Boolean =
-        e.javaClass.simpleName.contains("NoCredential", ignoreCase = true) ||
-            (e.message ?: "").contains("No credential", ignoreCase = true)
 
     /** Extracts the ID token from a Google credential Bundle without the typed googleid API. */
     internal fun extractToken(data: Bundle): String? {
