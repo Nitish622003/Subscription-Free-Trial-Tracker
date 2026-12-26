@@ -598,6 +598,15 @@ fun categoryIcon(category: RenewalCategory): ImageVector = when (category) {
     RenewalCategory.WARRANTY -> AppIcons.Shield
     RenewalCategory.INSURANCE -> AppIcons.Umbrella
     RenewalCategory.OTHER -> AppIcons.Tag
+    RenewalCategory.ENTERTAINMENT -> AppIcons.Play
+    RenewalCategory.PRODUCTIVITY -> AppIcons.Tag
+    RenewalCategory.PRODUCTIVITY_AI -> AppIcons.Sparkles
+    RenewalCategory.AI_ASSISTANT -> AppIcons.Sparkles
+    RenewalCategory.CLOUD_STORAGE -> AppIcons.Tag
+    RenewalCategory.UTILITIES -> AppIcons.Tag
+    RenewalCategory.SECURITY -> AppIcons.Lock
+    RenewalCategory.PHOTOGRAPHY -> AppIcons.Palette
+    RenewalCategory.HEALTH -> AppIcons.Tag
 }
 
 fun categoryIcon(categoryKey: String): ImageVector = when (categoryKey) {

@@ -1,6 +1,21 @@
 package com.app.myapplication.ui.components
 
+import androidx.compose.ui.unit.sp
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.shape.CircleShape
+
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -45,6 +60,7 @@ import com.app.myapplication.R
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.Spacing
 
 /** Token-styled text field: Material 3 colors, 10dp shape, no fixed height. */
@@ -66,45 +82,22 @@ fun AppTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     prefix: String? = null
 ) {
-    OutlinedTextField(
+    StitchTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = Layout.touchTarget),
-        enabled = enabled,
-        textStyle = RenewalTheme.typography.bodyLarge,
-        label = { Text(text = label, style = RenewalTheme.typography.labelMedium) },
-        placeholder = placeholder?.let {
-            {
-                Text(
-                    text = it,
-                    style = RenewalTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        leadingIcon = leadingIcon?.let {
-            {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    modifier = Modifier.size(Spacing.xl)
-                )
-            }
-        },
+        label = label,
+        modifier = modifier,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
-        prefix = prefix?.let {
-            { Text(text = it, style = RenewalTheme.typography.titleMedium) }
-        },
-        supportingText = supportingText?.let { { Text(text = it) } },
         isError = isError,
+        supportingText = supportingText,
         singleLine = singleLine,
         minLines = minLines,
+        enabled = enabled,
         keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation,
-        shape = RenewalTheme.shapes.shape
+        prefix = prefix
     )
 }
 
@@ -147,15 +140,19 @@ fun AppSwitch(
     enabled: Boolean = true
 ) {
     val haptics = RenewalTheme.haptics
-    Switch(
-        checked = checked,
-        onCheckedChange = {
-            haptics.toggle(it)
-            onCheckedChange(it)
-        },
+    Box(
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        enabled = enabled
-    )
+        contentAlignment = Alignment.Center
+    ) {
+        StitchSwitch(
+            checked = checked,
+            onCheckedChange = {
+                haptics.toggle(it)
+                onCheckedChange(it)
+            },
+            enabled = enabled
+        )
+    }
 }
 
 /** Title/subtitle row with a trailing switch; the whole row stays >=56dp tall. */
@@ -239,33 +236,41 @@ fun AppSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     if (options.isEmpty()) return
-    val safeSelected = selectedIndex.coerceIn(0, options.lastIndex)
     val haptics = RenewalTheme.haptics
-    SingleChoiceSegmentedButtonRow(
+    val selected = selectedIndex.coerceIn(0, options.lastIndex)
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Layout.touchTarget)
+            .clip(CircleShape)
+            .background(Stitch.track)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = index == safeSelected,
-                onClick = {
-                    haptics.perform(HapticSemantic.Selection)
-                    onSelect(index)
-                },
-                modifier = Modifier.heightIn(min = Layout.touchTarget),
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = options.size,
-                    baseShape = RenewalTheme.shapes.shape
-                ),
-                icon = {},
-                contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.xs)
+            val active = index == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = Layout.touchTarget)
+                    .clip(CircleShape)
+                    .then(if (active) Modifier.background(Stitch.card) else Modifier)
+                    .clickable {
+                        haptics.perform(HapticSemantic.Selection)
+                        onSelect(index)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
-                    style = RenewalTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center
+                    style = StitchType.sans(
+                        size = 13.sp,
+                        weight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        lineHeight = 17.sp
+                    ),
+                    color = if (active) Stitch.ink else Stitch.slate,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
         }
@@ -315,30 +320,13 @@ fun AppDropdownField(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
-    val colors = MaterialTheme.colorScheme
-    OutlinedButton(
+    StitchSelectTile(
+        label = label,
+        value = value,
         onClick = { expanded = true },
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        enabled = enabled,
-        shape = RenewalTheme.shapes.shape,
-        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label.uppercase(),
-                style = RenewalTheme.typography.overline,
-                color = colors.onSurfaceVariant,
-                maxLines = 2
-            )
-            Text(
-                text = value,
-                style = RenewalTheme.typography.titleSmall,
-                color = colors.onSurface,
-                maxLines = 3
-            )
-        }
-        Icon(imageVector = AppIcons.ChevronDown, contentDescription = null)
-    }
+        enabled = enabled
+    )
     AppMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         options.forEachIndexed { index, option ->
             AppMenuItem(
@@ -362,20 +350,12 @@ fun AppFilterChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
-    FilterChip(
+    StitchPillChip(
+        label = label,
         selected = selected,
         onClick = onClick,
-        label = { Text(text = label) },
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        leadingIcon = leadingIcon?.let {
-            {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        leadingIcon = leadingIcon
     )
 }
 
@@ -388,33 +368,13 @@ fun AppPickerField(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedButton(
+    StitchSelectTile(
+        label = label,
+        value = value,
         onClick = onClick,
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        shape = RenewalTheme.shapes.shape,
-        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
-    ) {
-        if (leadingIcon != null) {
-            Icon(imageVector = leadingIcon, contentDescription = null)
-            Spacer(Modifier.width(Spacing.xs))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label.uppercase(),
-                style = RenewalTheme.typography.overline,
-                color = colors.onSurfaceVariant,
-                maxLines = 2
-            )
-            Text(
-                text = value,
-                style = RenewalTheme.typography.titleSmall,
-                color = colors.onSurface,
-                maxLines = 2
-            )
-        }
-        Icon(imageVector = AppIcons.ChevronDown, contentDescription = null)
-    }
+        leadingIcon = leadingIcon
+    )
 }
 
 /**
@@ -462,33 +422,13 @@ fun AppToggleTile(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedButton(
+    StitchSelectTile(
+        label = label,
+        value = value,
         onClick = onClick,
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        shape = RenewalTheme.shapes.shape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) colors.secondaryContainer else Color.Transparent,
-            contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
-        ),
-        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label.uppercase(),
-                style = RenewalTheme.typography.overline,
-                color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-                maxLines = 2
-            )
-            Text(
-                text = value,
-                style = RenewalTheme.typography.titleSmall,
-                maxLines = 3
-            )
-        }
-        val glyph = if (selected) AppIcons.Check else leadingIcon
-        if (glyph != null) {
-            Icon(imageVector = glyph, contentDescription = null)
-        }
-    }
+        leadingIcon = leadingIcon,
+        trailingIcon = if (selected) Ms.Check else null,
+        container = if (selected) Stitch.emeraldPill else Stitch.canvas
+    )
 }

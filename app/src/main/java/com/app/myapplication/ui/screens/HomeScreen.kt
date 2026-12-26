@@ -1,3 +1,9 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
+)
+
 package com.app.myapplication.ui.screens
 
 import android.Manifest
@@ -8,25 +14,44 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,13 +64,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -55,8 +86,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
-import com.app.myapplication.domain.AgendaSection
-import com.app.myapplication.domain.AnnualReport
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.HomeAgenda
 import com.app.myapplication.domain.HomeQuery
@@ -64,39 +93,238 @@ import com.app.myapplication.domain.HomeSort
 import com.app.myapplication.domain.HomeStatusFilter
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.domain.ShareReport
 import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.domain.TrialGuard
 import com.app.myapplication.premium.FreePremiumManager
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.components.AppButton
-import com.app.myapplication.ui.components.AppButtonStyle
-import com.app.myapplication.ui.components.AppCard
-import com.app.myapplication.ui.components.HeroRingDecoration
-import com.app.myapplication.ui.components.AppDropdownField
-import com.app.myapplication.ui.components.AppIconButton
-import com.app.myapplication.ui.components.AppIconButtonStyle
-import com.app.myapplication.ui.components.AppIcons
-import com.app.myapplication.ui.components.AppToggleTile
-import com.app.myapplication.ui.components.BudgetGauge
-import com.app.myapplication.ui.components.CategoryDonutChart
-import com.app.myapplication.ui.components.CategorySpendRow
-import com.app.myapplication.ui.components.DonutSlice
-import com.app.myapplication.ui.components.EmptyState
-import com.app.myapplication.ui.components.IconTile
-import com.app.myapplication.ui.components.Overline
-import com.app.myapplication.ui.components.SectionTitle
-import com.app.myapplication.ui.components.SearchField
+import com.app.myapplication.ui.components.AppFab
+import com.app.myapplication.ui.components.CircleIconButton
+import com.app.myapplication.ui.components.EmeraldPill
+import com.app.myapplication.ui.components.IconMonogram
+import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.MetalPassCard
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.SkeletonList
+import com.app.myapplication.ui.components.SolidCrimsonPill
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.StitchBody
+import com.app.myapplication.ui.components.StitchButton
+import com.app.myapplication.ui.components.StitchButtonKind
+import com.app.myapplication.ui.components.StitchEmptyCard
+import com.app.myapplication.ui.components.StitchMoney
+import com.app.myapplication.ui.components.StitchPillChip
+import com.app.myapplication.ui.components.StitchSheet
+import com.app.myapplication.ui.components.StitchTitle
+import com.app.myapplication.ui.components.SurfaceCard
 import com.app.myapplication.ui.components.categoryLabel
-import com.app.myapplication.ui.components.itemsLabel
+import com.app.myapplication.ui.components.formatShortDate
+import com.app.myapplication.ui.components.recurrenceLabel
+import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.components.relativeLabel
-import com.app.myapplication.ui.theme.DenseCardPadding
-import com.app.myapplication.ui.theme.Layout
-import com.app.myapplication.ui.theme.Motion
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.toColor
-import kotlin.math.roundToLong
+import com.app.myapplication.ui.theme.StitchType
+import java.time.LocalDate
+
+// ---------------------------------------------------------------------------
+// Stitch "Renewals" flagship Home: urgent metal pass deck, monthly spend card,
+// triage pills, grouped squircle agenda rows and cancelled/saved archive row.
+// Pure HomeContent(state, callbacks) + VM wrapper.
+// ---------------------------------------------------------------------------
+
+enum class HomeQuickView { ALL, TRIALS, OVERDUE }
+
+enum class UrgentKind { OVERDUE, TRIAL, DUE_SOON, DRAFTS }
+
+data class UrgentEntry(
+    val kind: UrgentKind,
+    val item: RenewalItem?,
+    val days: Long
+)
+
+data class HomeSectionUi(
+    val titleRes: Int,
+    val items: List<RenewalItem>
+)
+
+data class HomeUiState(
+    val itemsLoaded: Boolean,
+    val isEmpty: Boolean,
+    val totals: List<SpendCalculator.CurrencyTotals>,
+    val selectedCurrency: String,
+    val budgetMinor: Long,
+    val urgentQueue: List<UrgentEntry>,
+    val draftCount: Int,
+    val permissionGranted: Boolean,
+    val query: String,
+    val searchResults: List<RenewalItem>,
+    val quickView: HomeQuickView,
+    val trialsCount: Int,
+    val overdueCount: Int,
+    val statusFilter: HomeStatusFilter,
+    val categoryFilter: RenewalCategory?,
+    val sort: HomeSort,
+    val sections: List<HomeSectionUi>,
+    val selectedIds: Set<Long>,
+    val selectionMode: Boolean,
+    val freeLimitReached: Boolean,
+    val horizonMarks: List<Int>,
+    val horizonUrgent: List<Int>,
+    val cancelledCount: Int = 0,
+    val cancelledMonthlyMinor: Long = 0L
+) {
+    val isLoading: Boolean get() = !itemsLoaded
+    val hasUrgent: Boolean get() = urgentQueue.isNotEmpty() || draftCount > 0
+    val hasActiveFilters: Boolean
+        get() = statusFilter != HomeStatusFilter.ALL || categoryFilter != null || sort != HomeSort.DATE
+    val activeFilterCount: Int
+        get() = (if (statusFilter != HomeStatusFilter.ALL) 1 else 0) +
+            (if (categoryFilter != null) 1 else 0) +
+            (if (sort != HomeSort.DATE) 1 else 0)
+    val selectedTotals: SpendCalculator.CurrencyTotals?
+        get() = totals.firstOrNull { it.currencyCode == selectedCurrency } ?: totals.firstOrNull()
+}
+
+data class HomeCallbacks(
+    val onAdd: () -> Unit = {},
+    val onOpen: (Long) -> Unit = {},
+    val onOpenDrafts: () -> Unit = {},
+    val onMarkPaid: (RenewalItem) -> Unit = {},
+    val onShare: () -> Unit = {},
+    val onQueryChange: (String) -> Unit = {},
+    val onQuickViewChange: (HomeQuickView) -> Unit = {},
+    val onStatusChange: (HomeStatusFilter) -> Unit = {},
+    val onCategoryChange: (RenewalCategory?) -> Unit = {},
+    val onSortChange: (HomeSort) -> Unit = {},
+    val onCurrencySelected: (String) -> Unit = {},
+    val onClearFilters: () -> Unit = {},
+    val onAllowNotifications: () -> Unit = {},
+    val onOpenNotificationSettings: () -> Unit = {},
+    val onToggleSelection: (Long) -> Unit = {},
+    val onStartSelection: (Long) -> Unit = {},
+    val onCancel: (RenewalItem) -> Unit = {},
+    val onSnooze: (RenewalItem, Int) -> Unit = { _, _ -> },
+    val onOpenCancelled: () -> Unit = {}
+)
+
+/** Pure derivation of every Home region from raw flows. Deterministic with an injected today. */
+fun buildHomeUiState(
+    items: List<RenewalItem>,
+    itemsLoaded: Boolean,
+    totals: List<SpendCalculator.CurrencyTotals>,
+    budgetMinor: Long,
+    draftCount: Int,
+    permissionGranted: Boolean,
+    query: String,
+    quickView: HomeQuickView,
+    status: HomeStatusFilter,
+    category: RenewalCategory?,
+    sort: HomeSort,
+    selectedCurrency: String,
+    selectedIds: Set<Long>,
+    selectionMode: Boolean,
+    today: LocalDate = LocalDate.now()
+): HomeUiState {
+    fun daysOf(item: RenewalItem): Long = DateUtils.daysUntil(item.nextRenewalDate, today)
+
+    val resolvedCurrency = totals.firstOrNull { it.currencyCode == selectedCurrency }?.currencyCode
+        ?: totals.firstOrNull()?.currencyCode
+        ?: selectedCurrency.ifBlank { MoneyUtils.defaultCurrencyCode() }
+
+    val trialWarnings = TrialGuard.trialsEndingSoon(items, withinDays = 7, today = today)
+    val trialIds = trialWarnings.map { it.item.id }.toSet()
+    val overdue = items.filter { it.isActive && daysOf(it) < 0 }
+        .sortedWith(compareBy<RenewalItem> { daysOf(it) }.thenBy { it.name.lowercase() })
+    val dueSoon = items.filter { it.isActive && it.id !in trialIds && daysOf(it) in 0..2 }
+        .sortedWith(compareBy<RenewalItem> { daysOf(it) }.thenBy { it.name.lowercase() })
+    val queue = mutableListOf<UrgentEntry>()
+    overdue.forEach { queue += UrgentEntry(UrgentKind.OVERDUE, it, daysOf(it)) }
+    trialWarnings.forEach { warning ->
+        if (queue.none { it.item?.id == warning.item.id }) {
+            queue += UrgentEntry(UrgentKind.TRIAL, warning.item, warning.daysLeft)
+        }
+    }
+    dueSoon.forEach { queue += UrgentEntry(UrgentKind.DUE_SOON, it, daysOf(it)) }
+
+    val baseQuery = HomeQuery(
+        text = query,
+        status = status,
+        categories = category?.let { setOf(it) } ?: emptySet(),
+        sort = sort
+    )
+    val filtered = HomeAgenda.apply(items, baseQuery)
+    val quickFiltered = when (quickView) {
+        HomeQuickView.ALL -> filtered
+        HomeQuickView.TRIALS -> filtered.filter {
+            it.isActive && it.category == RenewalCategory.TRIAL && daysOf(it) in 0..7
+        }
+        HomeQuickView.OVERDUE -> filtered.filter { it.isActive && daysOf(it) < 0 }
+    }
+    val sections: List<HomeSectionUi> = if (sort == HomeSort.DATE) {
+        HomeAgenda.group(quickFiltered, today).map { group ->
+            HomeSectionUi(titleRes = agendaTitleRes(group.section), items = group.items)
+        }
+    } else if (quickFiltered.isEmpty()) {
+        emptyList()
+    } else {
+        listOf(HomeSectionUi(titleRes = R.string.upcoming_label, items = quickFiltered))
+    }
+
+    val searchResults = if (query.isBlank()) {
+        items.filter { it.isActive }
+            .sortedWith(compareBy<RenewalItem> { it.nextRenewalEpochDay }.thenBy { it.name.lowercase() })
+            .take(8)
+    } else {
+        HomeAgenda.apply(items, HomeQuery(text = query, status = HomeStatusFilter.ALL, sort = HomeSort.DATE))
+            .take(8)
+    }
+
+    val horizonItems = items.filter {
+        it.isActive && it.currencyCode == resolvedCurrency && daysOf(it) in 0..30
+    }
+    val cancelledItems = items.filter { it.isCancelled }
+    val cancelledMonthly = cancelledItems
+        .filter { it.currencyCode == resolvedCurrency }
+        .ifEmpty { cancelledItems }
+        .sumOf { SpendCalculator.monthlyEquivalent(it.copy(isActive = true)) }
+    return HomeUiState(
+        itemsLoaded = itemsLoaded,
+        isEmpty = itemsLoaded && items.isEmpty(),
+        totals = totals,
+        selectedCurrency = resolvedCurrency,
+        budgetMinor = budgetMinor,
+        urgentQueue = queue,
+        draftCount = draftCount,
+        permissionGranted = permissionGranted,
+        query = query,
+        searchResults = searchResults,
+        quickView = quickView,
+        trialsCount = trialWarnings.size,
+        overdueCount = overdue.size,
+        statusFilter = status,
+        categoryFilter = category,
+        sort = sort,
+        sections = sections,
+        selectedIds = selectedIds,
+        selectionMode = selectionMode,
+        freeLimitReached = items.count { it.isActive && !it.isCancelled } >= FreePremiumManager.FREE_ITEM_LIMIT,
+        horizonMarks = horizonItems.map { daysOf(it).toInt() },
+        horizonUrgent = horizonItems.filter { daysOf(it) <= 2 }.map { daysOf(it).toInt() },
+        cancelledCount = cancelledItems.size,
+        cancelledMonthlyMinor = cancelledMonthly
+    )
+}
+
+private fun agendaTitleRes(section: com.app.myapplication.domain.AgendaSection): Int = when (section) {
+    com.app.myapplication.domain.AgendaSection.OVERDUE -> R.string.agenda_overdue
+    com.app.myapplication.domain.AgendaSection.TODAY -> R.string.agenda_today
+    com.app.myapplication.domain.AgendaSection.NEXT_7_DAYS -> R.string.agenda_next7
+    com.app.myapplication.domain.AgendaSection.NEXT_30_DAYS -> R.string.agenda_next30
+    com.app.myapplication.domain.AgendaSection.LATER -> R.string.agenda_later
+    com.app.myapplication.domain.AgendaSection.PAUSED -> R.string.agenda_paused
+    com.app.myapplication.domain.AgendaSection.CANCELLED -> R.string.agenda_cancelled
+}
 
 @Composable
 fun HomeScreen(
@@ -105,9 +333,11 @@ fun HomeScreen(
     onOpen: (Long) -> Unit,
     onOpenDrafts: () -> Unit,
     onOpenInsights: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    onOpenCancelled: () -> Unit = {}
 ) {
-    // Room's own flow has no placeholder value, so the first emission is authoritative:
-    // cold start renders Loading, then Content or Empty - never a false empty state.
     val itemsState by vm.repo.items.collectAsStateWithLifecycle<List<RenewalItem>?>(initialValue = null)
     val items = itemsState.orEmpty()
     val itemsLoaded = itemsState != null
@@ -125,20 +355,12 @@ fun HomeScreen(
         ?.let { runCatching { RenewalCategory.valueOf(it) }.getOrNull() }
     var sortName by rememberSaveable { mutableStateOf(HomeSort.DATE.name) }
     val sort = runCatching { HomeSort.valueOf(sortName) }.getOrDefault(HomeSort.DATE)
-    var agendaMode by rememberSaveable { mutableStateOf(false) }
-    val query = HomeQuery(
-        text = queryText,
-        status = statusFilter,
-        categories = categoryFilter?.let { setOf(it) } ?: emptySet(),
-        sort = sort
-    )
-    val filteredItems = HomeAgenda.apply(items, query)
-    val agendaGroups = if (agendaMode && sort == HomeSort.DATE) HomeAgenda.group(filteredItems) else emptyList()
-    val showAgenda = agendaMode && sort == HomeSort.DATE
-    val next = items.filter { it.isActive }.minByOrNull { it.nextRenewalEpochDay }
-    val trialWarnings = TrialGuard.trialsEndingSoon(items, withinDays = 7)
+    var quickViewName by rememberSaveable { mutableStateOf(HomeQuickView.ALL.name) }
+    val quickView = runCatching { HomeQuickView.valueOf(quickViewName) }.getOrDefault(HomeQuickView.ALL)
+    var selectedCurrencyName by rememberSaveable { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val bulk = rememberBulkSelectionState()
-    val bulkSelectableIds = remember(filteredItems) { filteredItems.map { it.id }.toSet() }
+    val bulkSelectableIds = remember(items) { items.map { it.id }.toSet() }
     LaunchedEffect(items) { bulk.prune(items.map { it.id }.toSet()) }
 
     val context = LocalContext.current
@@ -150,7 +372,6 @@ fun HomeScreen(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifGranted = granted
     }
-    // Permission can change in system settings while we are backgrounded: re-check on every resume.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         refreshPermission()
@@ -164,259 +385,81 @@ fun HomeScreen(
     val shareSubject = stringResource(R.string.share_report_title)
     val shareChooserTitle = stringResource(R.string.share_chooser_title)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = Layout.edge,
-                end = Layout.edge,
-                top = Spacing.md,
-                bottom = Spacing.lg
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            item(key = "header", contentType = "home_header") {
-                HomeHeader(
-                    hasItems = items.isNotEmpty(),
-                    onShare = {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
-                            putExtra(Intent.EXTRA_TEXT, com.app.myapplication.domain.ShareReport.build(items))
-                        }
-                        context.startActivity(Intent.createChooser(intent, shareChooserTitle))
-                    }
+    val state = remember(
+        items, itemsLoaded, totals, draftCount, budgetMinor, currencyCode,
+        queryText, statusFilter, categoryFilter, sort, quickView, selectedCurrencyName,
+        bulk.selectedIds, bulk.active, notifGranted
+    ) {
+        buildHomeUiState(
+            items = items,
+            itemsLoaded = itemsLoaded,
+            totals = totals,
+            budgetMinor = budgetMinor,
+            draftCount = draftCount,
+            permissionGranted = notifGranted,
+            query = queryText,
+            quickView = quickView,
+            status = statusFilter,
+            category = categoryFilter,
+            sort = sort,
+            selectedCurrency = selectedCurrencyName.ifBlank { currencyCode },
+            selectedIds = bulk.selectedIds,
+            selectionMode = bulk.active
+        )
+    }
+
+    val callbacks = HomeCallbacks(
+        onAdd = onAdd,
+        onOpen = onOpen,
+        onOpenDrafts = onOpenDrafts,
+        onMarkPaid = { vm.markPaid(it) },
+        onShare = {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                putExtra(Intent.EXTRA_TEXT, ShareReport.build(items))
+            }
+            context.startActivity(Intent.createChooser(intent, shareChooserTitle))
+        },
+        onQueryChange = { queryText = it },
+        onQuickViewChange = { quickViewName = it.name },
+        onStatusChange = { statusName = it.name },
+        onCategoryChange = { categoryName = it?.name ?: "" },
+        onSortChange = { sortName = it.name },
+        onCurrencySelected = { selectedCurrencyName = it },
+        onClearFilters = {
+            queryText = ""
+            statusName = HomeStatusFilter.ALL.name
+            categoryName = ""
+            sortName = HomeSort.DATE.name
+            quickViewName = HomeQuickView.ALL.name
+        },
+        onAllowNotifications = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        onOpenNotificationSettings = {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
                 )
-            }
-            if (draftCount > 0) {
-                item(key = "drafts", contentType = "banner") {
-                    HomeBanner(
-                        icon = AppIcons.Bell,
-                        title = pluralStringResource(R.plurals.subscriptions_detected_count, draftCount, draftCount),
-                        onClick = onOpenDrafts
-                    )
-                }
-            }
-            if (trialWarnings.isNotEmpty()) {
-                item(key = "trials", contentType = "banner") {
-                    HomeBanner(
-                        icon = AppIcons.Hourglass,
-                        title = pluralStringResource(R.plurals.home_trials_ending_count, trialWarnings.size, trialWarnings.size),
-                        body = stringResource(R.string.home_trials_ending_cta),
-                        container = MaterialTheme.colorScheme.tertiaryContainer,
-                        content = MaterialTheme.colorScheme.onTertiaryContainer,
-                        onClick = onOpenInsights
-                    )
-                }
-            }
-            if (itemsLoaded) {
-                item(key = "hero", contentType = "hero") {
-                    SpendHero(totals, budgetMinor)
-                }
-                if (next != null) {
-                    item(key = "next", contentType = "strip") {
-                        NextRenewalStrip(next)
-                    }
-                }
-            }
-            if (itemsLoaded && items.isNotEmpty()) {
-                item(key = "filters", contentType = "filters") {
-                    val statusOptions = listOf(
-                        HomeStatusFilter.ALL,
-                        HomeStatusFilter.ACTIVE,
-                        HomeStatusFilter.PAUSED,
-                        HomeStatusFilter.CANCELLED
-                    )
-                    val statusLabels = listOf(
-                        stringResource(R.string.filter_all),
-                        stringResource(R.string.filter_active),
-                        stringResource(R.string.filter_paused),
-                        stringResource(R.string.filter_cancelled)
-                    )
-                    val sortOptions = listOf(
-                        HomeSort.DATE,
-                        HomeSort.NAME,
-                        HomeSort.COST_HIGH_TO_LOW,
-                        HomeSort.COST_LOW_TO_HIGH
-                    )
-                    val sortLabels = listOf(
-                        stringResource(R.string.home_sort_date),
-                        stringResource(R.string.home_sort_name),
-                        stringResource(R.string.home_sort_cost_high),
-                        stringResource(R.string.home_sort_cost_low)
-                    )
-                    val categoryKeys: List<RenewalCategory?> =
-                        listOf<RenewalCategory?>(null) + RenewalCategory.entries
-                    val categoryLabels = listOf(stringResource(R.string.home_all_categories)) +
-                        RenewalCategory.entries.map { categoryLabel(it) }
-                    val statusIndex = statusOptions.indexOf(statusFilter).coerceAtLeast(0)
-                    val sortIndex = sortOptions.indexOf(sort).coerceAtLeast(0)
-                    val categoryIndex = categoryKeys.indexOf(categoryFilter).coerceAtLeast(0)
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        SearchField(
-                            value = queryText,
-                            onValueChange = { queryText = it },
-                            placeholder = stringResource(R.string.search_subscriptions_hint),
-                            clearDescription = stringResource(R.string.filter_clear_action),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            AppDropdownField(
-                                label = stringResource(R.string.filter_status_label),
-                                value = statusLabels[statusIndex],
-                                options = statusLabels,
-                                selectedIndex = statusIndex,
-                                onSelect = { index -> statusName = statusOptions[index].name },
-                                modifier = Modifier.weight(1f)
-                            )
-                            AppDropdownField(
-                                label = stringResource(R.string.filter_sort_label),
-                                value = sortLabels[sortIndex],
-                                options = sortLabels,
-                                selectedIndex = sortIndex,
-                                onSelect = { index ->
-                                    val chosen = sortOptions[index]
-                                    sortName = chosen.name
-                                    if (chosen != HomeSort.DATE) agendaMode = false
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            AppDropdownField(
-                                label = stringResource(R.string.filter_categories_label),
-                                value = categoryLabels[categoryIndex],
-                                options = categoryLabels,
-                                selectedIndex = categoryIndex,
-                                onSelect = { index -> categoryName = categoryKeys[index]?.name ?: "" },
-                                modifier = Modifier.weight(1f)
-                            )
-                            AppToggleTile(
-                                label = stringResource(R.string.filter_view_label),
-                                value = stringResource(R.string.home_agenda),
-                                selected = agendaMode && sort == HomeSort.DATE,
-                                leadingIcon = AppIcons.Calendar,
-                                onClick = {
-                                    if (sort != HomeSort.DATE) {
-                                        sortName = HomeSort.DATE.name
-                                        agendaMode = true
-                                    } else {
-                                        agendaMode = !agendaMode
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-            if (!notifGranted) {
-                item(key = "notif", contentType = "banner") {
-                    NotificationPermissionBanner(
-                        onAllow = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        onOpenSettings = {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null)
-                                )
-                            )
-                        }
-                    )
-                }
-            }
-            if (itemsLoaded && items.isNotEmpty()) {
-                item(key = "stats", contentType = "stats") {
-                    SpendGlance(items, defaultCurrency = currencyCode)
-                }
-            }
-            when {
-                !itemsLoaded -> item(key = "loading", contentType = "skeleton") {
-                    SkeletonList(
-                        count = 3,
-                        modifier = Modifier.padding(top = Spacing.xs)
-                    )
-                }
-                items.isEmpty() -> item(key = "empty", contentType = "empty") {
-                    EmptyState(
-                        title = stringResource(R.string.empty_home_title),
-                        body = stringResource(R.string.empty_home_body),
-                        icon = AppIcons.Sparkles,
-                        actionLabel = stringResource(R.string.empty_home_action),
-                        onAction = onAdd
-                    )
-                }
-                filteredItems.isEmpty() -> item(key = "no-match", contentType = "no_match") {
-                    Text(
-                        text = stringResource(R.string.no_matching_items),
-                        style = RenewalTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Spacing.md)
-                    )
-                }
-                showAgenda -> {
-                    agendaGroups.forEach { group ->
-                        item(key = "agenda-" + group.section.name, contentType = "section_header") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SectionTitle(title = agendaSectionTitle(group.section), modifier = Modifier.weight(1f))
-                                CountPill(group.items.size)
-                            }
-                        }
-                        items(group.items, key = { it.id }, contentType = { "renewal_card" }) { item ->
-                            RenewalListCard(
-                                item = item,
-                                onClick = {
-                                    if (bulk.active) bulk.toggle(item.id) else onOpen(item.id)
-                                },
-                                onMarkPaid = if (bulk.active) null else {
-                                    { vm.markPaid(item) }
-                                },
-                                selected = item.id in bulk.selectedIds,
-                                selectionMode = bulk.active,
-                                onLongClick = { bulk.start(item.id) }
-                            )
-                        }
-                    }
-                }
-                else -> {
-                    item(key = "upcoming-head", contentType = "section_header") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SectionTitle(title = stringResource(R.string.upcoming_label), modifier = Modifier.weight(1f))
-                            CountPill(filteredItems.size)
-                        }
-                    }
-                    items(filteredItems, key = { it.id }, contentType = { "renewal_card" }) { item ->
-                        RenewalListCard(
-                            item = item,
-                            onClick = {
-                                if (bulk.active) bulk.toggle(item.id) else onOpen(item.id)
-                            },
-                            onMarkPaid = if (bulk.active) null else {
-                                { vm.markPaid(item) }
-                            },
-                            selected = item.id in bulk.selectedIds,
-                            selectionMode = bulk.active,
-                            onLongClick = { bulk.start(item.id) }
-                        )
-                    }
-                }
-            }
-            if (items.isNotEmpty() && items.count { it.isActive && !it.isCancelled } >= FreePremiumManager.FREE_ITEM_LIMIT) {
-                item(key = "free-limit", contentType = "footnote") {
-                    Text(
-                        text = stringResource(R.string.free_limit_home, FreePremiumManager.FREE_ITEM_LIMIT),
-                        style = RenewalTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+            )
+        },
+        onToggleSelection = { bulk.toggle(it) },
+        onStartSelection = { bulk.start(it) },
+        onCancel = { vm.cancel(it) },
+        onSnooze = { item, days -> vm.snooze(item, days) },
+        onOpenCancelled = onOpenCancelled
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        HomeContent(
+            state = state,
+            callbacks = callbacks,
+            searchExpanded = searchExpanded,
+            onSearchExpandedChange = { searchExpanded = it },
+            bottomBar = bottomBar,
+            floatingActionButton = floatingActionButton,
+            snackbarHost = snackbarHost
+        )
         BulkSelectionBar(
             vm = vm,
             items = items,
@@ -424,404 +467,1189 @@ fun HomeScreen(
             state = bulk,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         )
     }
 }
 
 @Composable
-private fun HomeHeader(hasItems: Boolean, onShare: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.home_title),
-                style = RenewalTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2
-            )
-            Spacer(Modifier.height(Spacing.xxs))
-            Text(
-                text = stringResource(R.string.home_subtitle),
-                style = RenewalTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (hasItems) {
-            AppIconButton(
-                icon = AppIcons.Share,
-                contentDescription = stringResource(R.string.share_action),
-                onClick = onShare,
-                style = AppIconButtonStyle.SOFT
-            )
-        }
-    }
-}
-
-/** Home banner card (drafts detected / trials ending): opaque tonal surface, no glass. */
-@Composable
-private fun HomeBanner(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    body: String? = null,
-    container: Color = MaterialTheme.colorScheme.primaryContainer,
-    content: Color = MaterialTheme.colorScheme.onPrimaryContainer
+fun HomeContent(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+    searchExpanded: Boolean = false,
+    onSearchExpandedChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {}
 ) {
-    AppCard(
-        onClick = onClick,
-        contentPadding = DenseCardPadding
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon = icon, container = container, content = content, size = 40.dp)
-            Spacer(Modifier.width(Spacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = RenewalTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var reviewEntry by remember { mutableStateOf<UrgentEntry?>(null) }
+
+    Box(modifier = modifier.fillMaxSize().background(Stitch.canvas)) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize().imePadding(),
+            containerColor = Stitch.canvas,
+            contentColor = Stitch.ink,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                HomeHeader(
+                    state = state,
+                    callbacks = callbacks,
+                    searchExpanded = searchExpanded,
+                    onSearchExpandedChange = onSearchExpandedChange
                 )
-                if (body != null) {
-                    Spacer(Modifier.height(Spacing.xxs))
-                    Text(
-                        text = body,
-                        style = RenewalTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            bottomBar = bottomBar,
+            floatingActionButton = {
+                if (!state.isEmpty && !searchExpanded) floatingActionButton()
+            },
+            snackbarHost = snackbarHost
+        ) { inner ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 412.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = 112.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    if (state.isLoading) {
+                        item(key = "loading", contentType = "skeleton") {
+                            SkeletonList(count = 3, modifier = Modifier.padding(top = 12.dp))
+                        }
+                    }
+                    if (state.itemsLoaded && !state.isEmpty) {
+                        if (state.urgentQueue.isNotEmpty()) {
+                            item(key = "pass-deck", contentType = "pass_deck") {
+                                UrgentDeck(
+                                    entries = state.urgentQueue.take(4),
+                                    onAction = { reviewEntry = it }
+                                )
+                            }
+                        }
+                        if (state.totals.isNotEmpty()) {
+                            item(key = "spend-summary", contentType = "spend_summary") {
+                                SpendSummary(
+                                    state = state,
+                                    callbacks = callbacks
+                                )
+                            }
+                        }
+                        item(key = "triage", contentType = "triage") {
+                            TriageBar(state = state, callbacks = callbacks, onOpenFilters = { showFilters = true })
+                        }
+                        if (state.hasActiveFilters) {
+                            item(key = "active-filters", contentType = "active_filters") {
+                                ActiveFilterSummary(state = state, callbacks = callbacks)
+                            }
+                        }
+                        if (!state.permissionGranted) {
+                            item(key = "permission", contentType = "permission") {
+                                InfoBanner(
+                                    text = stringResource(R.string.reminders_off_body),
+                                    icon = Ms.Notifications,
+                                    actionLabel = stringResource(R.string.settings_action),
+                                    onAction = callbacks.onOpenNotificationSettings,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    when {
+                        state.isLoading -> Unit
+                        state.isEmpty -> item(key = "empty", contentType = "empty") {
+                            EmptyHome(onAdd = callbacks.onAdd)
+                        }
+                        state.sections.isEmpty() -> item(key = "no-match", contentType = "no_match") {
+                            NoMatchHome(onClear = callbacks.onClearFilters)
+                        }
+                        else -> {
+                            state.sections.forEachIndexed { sectionIndex, section ->
+                                item(
+                                    key = "section-" + section.titleRes + "-" + sectionIndex,
+                                    contentType = "section"
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        AgendaSectionHeader(
+                                            section = section,
+                                            currencyCode = state.selectedCurrency
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            section.items.forEachIndexed { index, item ->
+                                                val shape = RenewalTheme.shapes.rowShape(index, section.items.size)
+                                                AgendaRow(
+                                                    item = item,
+                                                    shape = shape,
+                                                    selected = item.id in state.selectedIds,
+                                                    selectionMode = state.selectionMode,
+                                                    onClick = {
+                                                        if (state.selectionMode) callbacks.onToggleSelection(item.id)
+                                                        else callbacks.onOpen(item.id)
+                                                    },
+                                                    onLongClick = { callbacks.onStartSelection(item.id) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (!state.selectionMode) {
+                                item(key = "cancelled-saved", contentType = "cancelled_saved") {
+                                    CancelledSavedRow(
+                                        cancelledCount = state.cancelledCount,
+                                        monthlyMinor = state.cancelledMonthlyMinor,
+                                        currencyCode = state.selectedCurrency,
+                                        onClick = callbacks.onOpenCancelled
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (state.freeLimitReached) {
+                        item(key = "free-limit", contentType = "footnote") {
+                            Text(
+                                text = stringResource(
+                                    R.string.free_limit_home,
+                                    FreePremiumManager.FREE_ITEM_LIMIT
+                                ),
+                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 17.sp),
+                                color = Stitch.slate,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
+                }
+                if (searchExpanded) {
+                    SearchOverlay(
+                        state = state,
+                        callbacks = callbacks,
+                        onClose = { onSearchExpandedChange(false) }
                     )
                 }
             }
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+        }
+    }
+
+    if (showFilters) {
+        FilterSheet(
+            state = state,
+            callbacks = callbacks,
+            onDismiss = { showFilters = false }
+        )
+    }
+    reviewEntry?.let { entry ->
+        PassReviewSheet(
+            entry = entry,
+            callbacks = callbacks,
+            onDismiss = { reviewEntry = null }
+        )
+    }
+}
+
+@Composable
+private fun HomeHeader(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+    searchExpanded: Boolean,
+    onSearchExpandedChange: (Boolean) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Stitch.canvas)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .widthIn(max = 412.dp)
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            StitchTitle(text = stringResource(R.string.home_title), size = 24.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircleIconButton(
+                    icon = if (searchExpanded) Ms.Close else Ms.Search,
+                    contentDescription = stringResource(R.string.search_subscriptions_hint),
+                    onClick = { onSearchExpandedChange(!searchExpanded) }
+                )
+                if (!state.isEmpty) {
+                    CircleIconButton(
+                        icon = Ms.IosShare,
+                        contentDescription = stringResource(R.string.share_action),
+                        onClick = callbacks.onShare
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SpendHero(
-    totals: List<SpendCalculator.CurrencyTotals>,
-    budgetMinor: Long
+private fun UrgentDeck(
+    entries: List<UrgentEntry>,
+    onAction: (UrgentEntry) -> Unit
 ) {
-    if (totals.isEmpty()) {
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            Overline(
-                text = stringResource(R.string.monthly_spend_label),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.totals_empty_hint),
-                style = RenewalTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth - 36.dp).coerceAtMost(344.dp)
+            val listState = rememberLazyListState()
+            val activeDot = listState.firstVisibleItemIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(
+                        items = entries,
+                        key = { it.item?.id ?: it.hashCode() }
+                    ) { entry ->
+                        UrgentPassCard(
+                            entry = entry,
+                            modifier = Modifier.width(cardWidth),
+                            onAction = { onAction(entry) }
+                        )
+                    }
+                }
+                if (entries.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        entries.indices.forEach { index ->
+                            val active = index == activeDot
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 3.dp)
+                                    .size(width = if (active) 14.dp else 6.dp, height = 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) Stitch.ink else Stitch.ink.copy(alpha = 0.20f))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UrgentPassCard(
+    entry: UrgentEntry,
+    modifier: Modifier = Modifier,
+    onAction: () -> Unit
+) {
+    val item = entry.item ?: return
+    val isTrial = entry.kind == UrgentKind.TRIAL
+    val isOverdue = entry.kind == UrgentKind.OVERDUE
+    val pill = when {
+        isOverdue -> stringResource(R.string.agenda_overdue)
+        isTrial -> stringResource(R.string.home_ends_in_days, entry.days.coerceAtLeast(0).toInt())
+        entry.days == 0L -> stringResource(R.string.home_due_today)
+        else -> stringResource(R.string.home_due_in_days, entry.days.toInt())
+    }
+    val metaRight = if (isTrial) {
+        stringResource(
+            R.string.meta_pair,
+            stringResource(R.string.cat_trial),
+            formatShortDate(item.nextRenewalEpochDay)
+        )
+    } else {
+        stringResource(R.string.payment_due_on, formatShortDate(item.nextRenewalEpochDay))
+    }
+    val subLeft = stringResource(
+        R.string.meta_pair,
+        MoneyUtils.format(item.costMinor, item.currencyCode),
+        if (isTrial) stringResource(R.string.home_auto_renew) else categoryLabel(item.category)
+    )
+    val actionLabel = if (isTrial) stringResource(R.string.home_review_action) else stringResource(R.string.mark_paid)
+    MetalPassCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(24.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            SolidCrimsonPill(text = pill)
+            StitchBody(
+                text = metaRight,
+                size = 12.sp,
+                color = Stitch.card.copy(alpha = 0.70f),
+                weight = FontWeight.Medium,
+                tabular = true,
+                maxLines = 1
             )
         }
-        return
-    }
-    val primary = totals.first()
-    val hero = RenewalTheme.colors
-    val reduced = RenewalTheme.reducedMotion
-    val shape = RenewalTheme.shapes.shape
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(listOf(hero.heroStart.toColor(), hero.heroEnd.toColor()))
-            )
-    ) {
-        HeroRingDecoration(Modifier.matchParentSize())
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Overline(
-                    text = stringResource(R.string.monthly_spend_label),
-                    color = hero.onHeroMuted.toColor()
-                )
-                Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(22.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ServiceMonogram(name = item.name, size = 40.dp)
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = primary.currencyCode,
-                    style = RenewalTheme.typography.labelMedium,
-                    color = hero.onHeroMuted.toColor()
+                    text = item.name,
+                    style = StitchType.display(
+                        size = 15.sp,
+                        weight = FontWeight.Bold,
+                        lineHeight = 20.sp,
+                        tracking = (-0.1).sp
+                    ),
+                    color = Stitch.card,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                StitchBody(
+                    text = subLeft,
+                    size = 13.sp,
+                    color = Stitch.card.copy(alpha = 0.70f),
+                    tabular = true,
+                    maxLines = 1
                 )
             }
-            Spacer(Modifier.height(Spacing.sm))
-            HeroAmount(minor = primary.monthlyMinor, currency = primary.currencyCode, reduced = reduced)
-            Spacer(Modifier.height(Spacing.xs))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Stitch.card)
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    color = Stitch.ink,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpendSummary(
+    state: HomeUiState,
+    callbacks: HomeCallbacks
+) {
+    val totals = state.selectedTotals ?: return
+    val code = totals.currencyCode
+    val formatted = MoneyUtils.format(totals.monthlyMinor, code)
+    val dot = formatted.lastIndexOf('.')
+    val whole = if (dot >= 0) formatted.substring(0, dot) else formatted
+    val decimal = if (dot >= 0) formatted.substring(dot) else ""
+    val yearly = stringResource(R.string.home_spend_yearly, MoneyUtils.format(totals.yearlyMinor, code))
+    val next30 = stringResource(R.string.home_spend_next30, MoneyUtils.format(totals.next30DaysMinor, code))
+    val meta = stringResource(R.string.meta_pair, yearly, next30)
+    val budget = state.budgetMinor
+    val percent = if (budget > 0L) ((totals.monthlyMinor * 100L) / budget).toInt().coerceIn(0, 100) else 0
+    val monthlyFrac = if (budget > 0L) (totals.monthlyMinor.toFloat() / budget.toFloat()).coerceIn(0f, 1f) else 0f
+    val currencyOptions = state.totals.map { it.currencyCode }.distinct()
+        .ifEmpty { listOf(code) }
+
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
-                text = stringResource(
-                    R.string.home_summary_line,
-                    primary.currencyCode,
-                    MoneyUtils.format(primary.yearlyMinor, primary.currencyCode),
-                    MoneyUtils.format(primary.next30DaysMinor, primary.currencyCode),
-                    primary.activeCount
-                ),
-                style = RenewalTheme.typography.bodySmall,
-                color = hero.onHeroMuted.toColor()
+                text = stringResource(R.string.monthly_spend_label),
+                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                color = Stitch.slate
             )
-            if (totals.size > 1) {
-                Spacer(Modifier.height(Spacing.sm))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    totals.drop(1).take(2).forEach { other ->
+            if (currencyOptions.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Stitch.canvas)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    currencyOptions.forEach { option ->
+                        val selected = option == code
                         Box(
                             modifier = Modifier
-                                .clip(RenewalTheme.shapes.pillShape)
-                                .background(hero.onHero.toColor().copy(alpha = 0.12f))
-                                .padding(horizontal = Spacing.sm, vertical = 6.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) Stitch.card else Color.Transparent)
+                                .clickable(role = Role.Button) { callbacks.onCurrencySelected(option) }
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = stringResource(
-                                    R.string.currency_amount_pair,
-                                    other.currencyCode,
-                                    MoneyUtils.format(other.monthlyMinor, other.currencyCode)
+                                text = option,
+                                style = StitchType.sans(
+                                    size = 12.sp,
+                                    weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    lineHeight = 16.sp
                                 ),
-                                style = RenewalTheme.typography.labelSmall,
-                                color = hero.onHero.toColor(),
+                                color = if (selected) Stitch.ink else Stitch.slate,
                                 maxLines = 1
                             )
                         }
                     }
                 }
             }
-            if (budgetMinor > 0L) {
-                val progress = primary.monthlyMinor.toFloat() / budgetMinor.toFloat()
-                Spacer(Modifier.height(Spacing.md))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BudgetGauge(
-                        progress = progress,
-                        modifier = Modifier.size(54.dp),
-                        strokeWidth = 6.dp,
-                        progressColor = hero.onHero.toColor(),
-                        progressColorEnd = hero.auroraA.toColor(),
-                        trackColor = hero.onHero.toColor().copy(alpha = 0.18f)
-                    ) {
-                        Text(
-                            text = (progress * 100).toInt().coerceAtLeast(0).toString() + "%",
-                            style = RenewalTheme.typography.labelSmall,
-                            color = hero.onHero.toColor()
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = whole,
+                style = StitchType.display(
+                    size = 38.sp,
+                    weight = FontWeight.ExtraBold,
+                    lineHeight = 40.sp,
+                    tracking = (-0.9).sp,
+                    tabular = true
+                ),
+                color = Stitch.ink,
+                maxLines = 1
+            )
+            if (decimal.isNotEmpty()) {
+                Text(
+                    text = decimal,
+                    style = StitchType.display(
+                        size = 28.sp,
+                        weight = FontWeight.ExtraBold,
+                        lineHeight = 34.sp,
+                        tracking = (-0.6).sp,
+                        tabular = true
+                    ),
+                    color = Stitch.ink.copy(alpha = 0.75f),
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.home_spend_per_month),
+                style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 18.sp),
+                color = Stitch.slate,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        StitchBody(
+            text = meta,
+            size = 13.sp,
+            color = Stitch.slate,
+            tabular = true,
+            maxLines = 2
+        )
+        if (budget > 0L) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(Stitch.track)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(monthlyFrac)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Stitch.emerald)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.home_budget_left,
+                        MoneyUtils.format((budget - totals.monthlyMinor).coerceAtLeast(0L), code),
+                        MoneyUtils.format(budget, code)
+                    ),
+                    style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp, tabular = true),
+                    color = Stitch.slate
+                )
+                Text(
+                    text = stringResource(R.string.home_budget_percent, percent),
+                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                    color = Stitch.ink
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriageBar(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+    onOpenFilters: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            StitchPillChip(
+                label = stringResource(R.string.filter_all),
+                selected = state.quickView == HomeQuickView.ALL,
+                onClick = { callbacks.onQuickViewChange(HomeQuickView.ALL) }
+            )
+            StitchPillChip(
+                label = stringResource(R.string.triage_trials_count, state.trialsCount),
+                selected = state.quickView == HomeQuickView.TRIALS,
+                onClick = { callbacks.onQuickViewChange(HomeQuickView.TRIALS) }
+            )
+            StitchPillChip(
+                label = stringResource(R.string.triage_overdue_count, state.overdueCount),
+                selected = state.quickView == HomeQuickView.OVERDUE,
+                onClick = { callbacks.onQuickViewChange(HomeQuickView.OVERDUE) },
+                dot = Stitch.crimson
+            )
+            StitchPillChip(
+                label = stringResource(R.string.home_triage_drafts, state.draftCount),
+                selected = false,
+                onClick = callbacks.onOpenDrafts
+            )
+        }
+        CircleIconButton(
+            icon = Ms.Tune,
+            contentDescription = stringResource(R.string.filters_title),
+            onClick = onOpenFilters,
+            size = 34.dp,
+            iconSize = 18.dp
+        )
+        CircleIconButton(
+            icon = Ms.SwapVert,
+            contentDescription = stringResource(R.string.filter_sort_label),
+            onClick = onOpenFilters,
+            size = 34.dp,
+            iconSize = 18.dp
+        )
+    }
+}
+
+@Composable
+private fun ActiveFilterSummary(
+    state: HomeUiState,
+    callbacks: HomeCallbacks
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (state.statusFilter != HomeStatusFilter.ALL) {
+            StitchPillChip(
+                label = statusFilterLabel(state.statusFilter),
+                selected = true,
+                onClick = { callbacks.onStatusChange(HomeStatusFilter.ALL) }
+            )
+        }
+        state.categoryFilter?.let { category ->
+            StitchPillChip(
+                label = categoryLabel(category),
+                selected = true,
+                onClick = { callbacks.onCategoryChange(null) }
+            )
+        }
+        if (state.sort != HomeSort.DATE) {
+            StitchPillChip(
+                label = sortLabel(state.sort),
+                selected = true,
+                onClick = { callbacks.onSortChange(HomeSort.DATE) }
+            )
+        }
+        Text(
+            text = stringResource(R.string.filter_clear_action),
+            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+            color = Stitch.emeraldInk,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = callbacks.onClearFilters)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun AgendaSectionHeader(
+    section: HomeSectionUi,
+    currencyCode: String
+) {
+    val total = section.items.sumOf { it.costMinor }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = stringResource(section.titleRes),
+            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+            color = Stitch.ink
+        )
+        if (section.items.isNotEmpty()) {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.home_bills_count,
+                    section.items.size,
+                    section.items.size,
+                    MoneyUtils.format(total, section.items.first().currencyCode.ifBlank { currencyCode })
+                ),
+                style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                color = Stitch.slate
+            )
+        }
+    }
+}
+
+@Composable
+private fun AgendaRow(
+    item: RenewalItem,
+    shape: androidx.compose.ui.graphics.Shape,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val days = DateUtils.daysUntil(item.nextRenewalDate, LocalDate.now())
+    val recurrence = recurrenceLabel(item.recurrence)
+    val subtitle = stringResource(
+        R.string.meta_pair,
+        formatShortDate(item.nextRenewalEpochDay),
+        recurrence
+    )
+    val statusText = when {
+        days < 0 -> stringResource(R.string.agenda_overdue)
+        item.category == RenewalCategory.TRIAL && days <= 2L ->
+            stringResource(R.string.home_ends_in_days, days.toInt())
+        days == 0L -> stringResource(R.string.home_auto_pay)
+        days <= 7L -> relativeLabel(days)
+        else -> stringResource(R.string.home_auto_pay)
+    }
+    val statusColor = when {
+        days < 0 -> Stitch.crimsonInk
+        item.category == RenewalCategory.TRIAL && days <= 2L -> Stitch.crimsonInk
+        days in 0..7 -> Stitch.slate
+        else -> Stitch.emeraldInk
+    }
+    val container = if (selected) Stitch.emeraldPill else Stitch.card
+    val border = if (selected) Stitch.emerald else Stitch.hairline
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 76.dp)
+            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+            .clip(shape)
+            .background(container)
+            .border(1.dp, border, shape)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) Stitch.emerald else Stitch.track)
+                    .border(1.dp, if (selected) Stitch.emerald else Stitch.hairline, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(Ms.Check, contentDescription = null, tint = Stitch.card, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        ServiceMonogram(name = item.name, size = 40.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = StitchType.display(
+                    size = 15.sp,
+                    weight = FontWeight.Bold,
+                    lineHeight = 20.sp,
+                    tracking = (-0.1).sp
+                ),
+                color = Stitch.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            StitchBody(
+                text = subtitle,
+                size = 13.sp,
+                color = Stitch.slate,
+                tabular = true,
+                maxLines = 1
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            StitchMoney(
+                text = MoneyUtils.format(item.costMinor, item.currencyCode),
+                size = 15.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = statusText,
+                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                color = statusColor,
+                textAlign = TextAlign.End,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun CancelledSavedRow(
+    cancelledCount: Int,
+    monthlyMinor: Long,
+    currencyCode: String,
+    onClick: () -> Unit
+) {
+    val summary = stringResource(
+        R.string.home_cancelled_saved_summary,
+        cancelledCount,
+        MoneyUtils.format(monthlyMinor, currencyCode.ifBlank { MoneyUtils.defaultCurrencyCode() })
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                1.dp,
+                RenewalTheme.shapes.shape,
+                ambientColor = Stitch.shadowTint,
+                spotColor = Stitch.shadowTint
+            )
+            .clip(RenewalTheme.shapes.shape)
+            .background(Stitch.card)
+            .border(1.dp, Stitch.hairline, RenewalTheme.shapes.shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        IconMonogram(
+            icon = Ms.Savings,
+            size = 40.dp,
+            container = Stitch.emeraldPill,
+            content = Stitch.emeraldInk
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.home_cancelled_saved_title),
+                style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                color = Stitch.ink
+            )
+            Spacer(Modifier.height(3.dp))
+            StitchBody(text = summary, size = 12.sp, tabular = true, maxLines = 2)
+        }
+        Icon(Ms.ChevronRight, contentDescription = null, tint = Stitch.slate, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun EmptyHome(onAdd: () -> Unit) {
+    StitchEmptyCard(
+        title = stringResource(R.string.empty_home_title),
+        body = stringResource(R.string.empty_home_body),
+        icon = Ms.Autorenew,
+        actionLabel = stringResource(R.string.empty_home_action),
+        onAction = onAdd,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+    )
+}
+
+@Composable
+private fun NoMatchHome(onClear: () -> Unit) {
+    StitchEmptyCard(
+        title = stringResource(R.string.no_matching_items),
+        body = stringResource(R.string.filter_clear_action),
+        icon = Ms.Search,
+        actionLabel = stringResource(R.string.filter_clear_action),
+        onAction = onClear,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+    )
+}
+
+@Composable
+private fun SearchOverlay(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Stitch.canvas)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                com.app.myapplication.ui.components.StitchTextField(
+                    value = state.query,
+                    onValueChange = callbacks.onQueryChange,
+                    label = stringResource(R.string.search_subscriptions_hint),
+                    leadingIcon = Ms.Search,
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            CircleIconButton(
+                                icon = Ms.Close,
+                                contentDescription = stringResource(R.string.cancel_label),
+                                onClick = { callbacks.onQueryChange("") },
+                                size = 26.dp,
+                                iconSize = 15.dp,
+                                bordered = false,
+                                container = Stitch.track
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            CircleIconButton(
+                icon = Ms.Close,
+                contentDescription = stringResource(R.string.cancel_label),
+                onClick = onClose
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (state.searchResults.isEmpty()) {
+            Text(
+                text = stringResource(R.string.no_matching_items),
+                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                color = Stitch.slate,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(state.searchResults, key = { it.id }) { item ->
+                    val index = state.searchResults.indexOf(item)
+                    val shape = RenewalTheme.shapes.rowShape(index, state.searchResults.size)
+                    AgendaRow(
+                        item = item,
+                        shape = shape,
+                        selected = false,
+                        selectionMode = false,
+                        onClick = {
+                            onClose()
+                            callbacks.onOpen(item.id)
+                        },
+                        onLongClick = {}
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterSheet(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+    onDismiss: () -> Unit
+) {
+    val sorts = HomeSort.entries
+    val statuses = HomeStatusFilter.entries
+    val categories = RenewalCategory.entries
+    StitchSheet(onDismiss = onDismiss) {
+        StitchTitle(text = stringResource(R.string.filters_title), size = 18.sp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            FilterSection(title = stringResource(R.string.filter_sort_label)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    sorts.forEach { sort ->
+                        StitchPillChip(
+                            label = sortLabel(sort),
+                            selected = state.sort == sort,
+                            onClick = { callbacks.onSortChange(sort) }
                         )
                     }
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(
-                        text = if (primary.monthlyMinor > budgetMinor) {
-                            stringResource(
-                                R.string.budget_status_over_plain,
-                                MoneyUtils.format(primary.monthlyMinor - budgetMinor, primary.currencyCode)
-                            )
-                        } else {
-                            stringResource(
-                                R.string.budget_remaining,
-                                MoneyUtils.format(budgetMinor - primary.monthlyMinor, primary.currencyCode)
-                            )
-                        },
-                        style = RenewalTheme.typography.bodySmall,
-                        color = hero.onHeroMuted.toColor(),
-                        modifier = Modifier.weight(1f)
-                    )
                 }
             }
-        }
-    }
-}
-
-/** Hero amount that never truncates: tabular money style plus step-based auto-size. */
-@Composable
-private fun HeroAmount(minor: Long, currency: String, reduced: Boolean) {
-    val animated by animateFloatAsState(
-        targetValue = minor.toFloat(),
-        animationSpec = Motion.standard(),
-        label = "heroAmount"
-    )
-    val shown = if (reduced) minor else animated.roundToLong()
-    Text(
-        text = MoneyUtils.format(shown, currency),
-        style = RenewalTheme.typography.moneyHero,
-        color = RenewalTheme.colors.onHero.toColor(),
-        maxLines = 1,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = 22.sp,
-            maxFontSize = 38.sp,
-            stepSize = 0.5.sp
-        )
-    )
-}
-
-@Composable
-private fun NextRenewalStrip(item: RenewalItem) {
-    val colors = MaterialTheme.colorScheme
-    val days = DateUtils.daysUntil(item.nextRenewalDate)
-    val amount = if (item.costMinor > 0) {
-        MoneyUtils.format(item.costMinor, item.currencyCode)
-    } else {
-        stringResource(R.string.free_label)
-    }
-    AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = DenseCardPadding
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(
-                icon = AppIcons.Calendar,
-                container = colors.secondaryContainer,
-                content = colors.onSecondaryContainer,
-                size = 40.dp
-            )
-            Spacer(Modifier.width(Spacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Overline(text = stringResource(R.string.next_prefix), color = colors.onSurfaceVariant)
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(
-                    text = item.name,
-                    style = RenewalTheme.typography.titleSmall,
-                    color = colors.onSurface
-                )
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(
-                    text = stringResource(R.string.meta_pair, relativeLabel(days), amount),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpendGlance(items: List<RenewalItem>, defaultCurrency: String) {
-    val colors = MaterialTheme.colorScheme
-    val currency = items.firstOrNull { it.isActive }?.currencyCode
-        ?: items.firstOrNull()?.currencyCode
-        ?: defaultCurrency
-    val report = remember(items, currency) { AnnualReport.build(items, currency) }
-    if (report.slices.isEmpty()) return
-    val total = report.yearlyTotalMinor.coerceAtLeast(1L)
-    SectionTitle(title = stringResource(R.string.stats_by_category))
-    Spacer(Modifier.height(Spacing.sm))
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CategoryDonutChart(
-                slices = report.slices.map {
-                    DonutSlice(it.category.name, it.yearlyMinor, categorySliceColor(it.category))
-                },
-                modifier = Modifier.size(100.dp),
-                strokeWidth = 11.dp,
-                contentDescription = stringResource(R.string.stats_yearly_by_category)
-            ) {
-                Column(
-                    modifier = Modifier.width(62.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            FilterSection(title = stringResource(R.string.filter_status_label)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = MoneyUtils.format(report.yearlyTotalMinor, report.currencyCode),
-                        style = RenewalTheme.typography.labelMedium,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 11.sp,
-                            maxFontSize = 13.sp,
-                            stepSize = 0.5.sp
+                    statuses.forEach { status ->
+                        StitchPillChip(
+                            label = statusFilterLabel(status),
+                            selected = state.statusFilter == status,
+                            onClick = { callbacks.onStatusChange(status) }
                         )
-                    )
-                    Text(
-                        text = itemsLabel(report.activeCount),
-                        style = RenewalTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 11.sp,
-                            maxFontSize = 12.sp,
-                            stepSize = 0.5.sp
-                        )
-                    )
+                    }
                 }
             }
-            Spacer(Modifier.width(Spacing.sm))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                report.slices.take(3).forEach { slice ->
-                    CategorySpendRow(
-                        label = categoryLabel(slice.category),
-                        amountText = MoneyUtils.format(slice.yearlyMinor, report.currencyCode),
-                        fraction = slice.yearlyMinor.toFloat() / total.toFloat(),
-                        color = categorySliceColor(slice.category)
-                    )
+            FilterSection(title = stringResource(R.string.filter_categories_label)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categories.forEach { category ->
+                        val selected = state.categoryFilter == category
+                        StitchPillChip(
+                            label = categoryLabel(category),
+                            selected = selected,
+                            onClick = {
+                                callbacks.onCategoryChange(if (selected) null else category)
+                            }
+                        )
+                    }
                 }
             }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StitchButton(
+                label = stringResource(R.string.filter_clear_action),
+                onClick = callbacks.onClearFilters,
+                modifier = Modifier.weight(1f),
+                kind = StitchButtonKind.CANVAS
+            )
+            StitchButton(
+                label = stringResource(R.string.filter_view_label),
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                kind = StitchButtonKind.EMERALD
+            )
         }
     }
 }
 
-/** Category identity color for charts, straight from the Layer 1 category tokens. */
 @Composable
-private fun categorySliceColor(category: RenewalCategory) = when (category) {
-    RenewalCategory.SUBSCRIPTION -> RenewalTheme.colors.catSubscription
-    RenewalCategory.TRIAL -> RenewalTheme.colors.catTrial
-    RenewalCategory.WARRANTY -> RenewalTheme.colors.catWarranty
-    RenewalCategory.INSURANCE -> RenewalTheme.colors.catInsurance
-    RenewalCategory.OTHER -> RenewalTheme.colors.catOther
-}.toColor()
-
-@Composable
-private fun NotificationPermissionBanner(onAllow: () -> Unit, onOpenSettings: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = colors.errorContainer,
-        contentColor = colors.onErrorContainer
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = AppIcons.BellOff,
-                contentDescription = null,
-                tint = colors.onErrorContainer,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(Spacing.sm))
-            Text(
-                text = stringResource(R.string.reminders_off_title),
-                style = RenewalTheme.typography.titleSmall,
-                color = colors.onErrorContainer
-            )
-        }
-        Spacer(Modifier.height(Spacing.xs))
+private fun FilterSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(R.string.reminders_off_body),
-            style = RenewalTheme.typography.bodySmall,
-            color = colors.onErrorContainer
+            text = title.uppercase(),
+            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.6.sp),
+            color = Stitch.slate
         )
-        Spacer(Modifier.height(Spacing.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            AppButton(
-                label = stringResource(R.string.allow_action),
-                onClick = onAllow,
-                style = AppButtonStyle.TONAL,
-                compact = true
-            )
-            AppButton(
-                label = stringResource(R.string.settings_action),
-                onClick = onOpenSettings,
-                style = AppButtonStyle.TEXT,
-                compact = true
-            )
-        }
+        content()
     }
 }
 
 @Composable
-private fun agendaSectionTitle(section: AgendaSection): String = stringResource(
-    when (section) {
-        AgendaSection.OVERDUE -> R.string.agenda_overdue
-        AgendaSection.TODAY -> R.string.agenda_today
-        AgendaSection.NEXT_7_DAYS -> R.string.agenda_next7
-        AgendaSection.NEXT_30_DAYS -> R.string.agenda_next30
-        AgendaSection.LATER -> R.string.agenda_later
-        AgendaSection.PAUSED -> R.string.agenda_paused
-        AgendaSection.CANCELLED -> R.string.agenda_cancelled
+private fun statusFilterLabel(status: HomeStatusFilter): String = stringResource(
+    when (status) {
+        HomeStatusFilter.ALL -> R.string.filter_all
+        HomeStatusFilter.ACTIVE -> R.string.filter_active
+        HomeStatusFilter.PAUSED -> R.string.filter_paused
+        HomeStatusFilter.CANCELLED -> R.string.filter_cancelled
     }
 )
+
+@Composable
+private fun sortLabel(sort: HomeSort): String = stringResource(
+    when (sort) {
+        HomeSort.DATE -> R.string.home_sort_date
+        HomeSort.NAME -> R.string.home_sort_name
+        HomeSort.COST_HIGH_TO_LOW -> R.string.home_sort_cost_high
+        HomeSort.COST_LOW_TO_HIGH -> R.string.home_sort_cost_low
+    }
+)
+
+@Composable
+private fun PassReviewSheet(
+    entry: UrgentEntry,
+    callbacks: HomeCallbacks,
+    onDismiss: () -> Unit
+) {
+    val item = entry.item ?: return
+    val isTrial = entry.kind == UrgentKind.TRIAL
+    val isOverdue = entry.kind == UrgentKind.OVERDUE
+    val pill = when {
+        isOverdue -> stringResource(R.string.agenda_overdue)
+        isTrial -> stringResource(R.string.home_ends_in_days, entry.days.coerceAtLeast(0).toInt())
+        entry.days == 0L -> stringResource(R.string.home_due_today)
+        else -> stringResource(R.string.home_due_in_days, entry.days.toInt())
+    }
+    val subtitle = if (isTrial) {
+        stringResource(
+            R.string.home_trial_ends_meta,
+            formatShortDate(item.nextRenewalEpochDay)
+        )
+    } else {
+        stringResource(R.string.payment_due_on, formatShortDate(item.nextRenewalEpochDay))
+    }
+    val amountText = stringResource(
+        R.string.home_pass_amount,
+        MoneyUtils.format(item.costMinor, item.currencyCode),
+        recurrenceLabel(item.recurrence).lowercase()
+    )
+    val billingText = when {
+        isTrial -> stringResource(R.string.home_billing_auto_renews, formatShortDate(item.nextRenewalEpochDay))
+        isOverdue -> stringResource(R.string.home_payment_overdue_days, (-entry.days).coerceAtLeast(0).toInt())
+        else -> stringResource(R.string.payment_due_on, formatShortDate(item.nextRenewalEpochDay))
+    }
+    StitchSheet(onDismiss = onDismiss) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ServiceMonogram(name = item.name, size = 44.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = item.name,
+                        style = StitchType.display(18.sp, FontWeight.Bold, lineHeight = 23.sp),
+                        color = Stitch.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    SolidCrimsonPill(text = pill)
+                }
+                Spacer(Modifier.height(4.dp))
+                StitchBody(text = subtitle, size = 13.sp, tabular = true, maxLines = 2)
+            }
+            CircleIconButton(
+                icon = Ms.Close,
+                contentDescription = stringResource(R.string.cancel_label),
+                onClick = onDismiss,
+                size = 32.dp,
+                iconSize = 18.dp,
+                container = Stitch.canvas,
+                bordered = false
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SheetInfoRow(
+                label = stringResource(R.string.home_renewal_amount),
+                value = amountText,
+                shape = RenewalTheme.shapes.rowShape(0, 3)
+            )
+            SheetInfoRow(
+                label = stringResource(R.string.billing_label),
+                value = billingText,
+                shape = RenewalTheme.shapes.rowShape(1, 3)
+            )
+            SheetInfoRow(
+                label = stringResource(R.string.home_payment_method),
+                value = stringResource(R.string.home_payment_method_value),
+                shape = RenewalTheme.shapes.rowShape(2, 3)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StitchButton(
+                label = stringResource(
+                    if (isTrial) R.string.home_cancel_trial_full else R.string.home_confirm_paid
+                ),
+                onClick = {
+                    if (isTrial) callbacks.onCancel(item) else callbacks.onMarkPaid(item)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                kind = StitchButtonKind.EMERALD
+            )
+            StitchButton(
+                label = stringResource(
+                    if (isTrial) R.string.home_keep_remind_1d else R.string.snooze_3d
+                ),
+                onClick = {
+                    callbacks.onSnooze(item, if (isTrial) 1 else 3)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                kind = StitchButtonKind.CANVAS
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetInfoRow(
+    label: String,
+    value: String,
+    shape: androidx.compose.ui.graphics.Shape
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Stitch.canvas)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+            color = Stitch.slate,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+            color = Stitch.ink,
+            textAlign = TextAlign.End,
+            maxLines = 2
+        )
+    }
+}

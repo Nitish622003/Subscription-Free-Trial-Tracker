@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +39,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.billingclient.api.ProductDetails
 import com.app.myapplication.R
@@ -60,12 +65,16 @@ import com.app.myapplication.ui.components.AppTopBar
 import com.app.myapplication.ui.components.IconTile
 import com.app.myapplication.ui.components.InfoBanner
 import com.app.myapplication.ui.components.ListRow
+import com.app.myapplication.ui.components.MetalPassCard
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.components.StatusPill
 import com.app.myapplication.ui.localizedBillingEvent
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.toColor
 
 private val BENEFIT_STRINGS = listOf(
@@ -148,6 +157,7 @@ fun PaywallScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .navigationBarsPadding()
     ) {
         AppTopBar(
@@ -163,7 +173,7 @@ fun PaywallScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 412.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
@@ -181,7 +191,7 @@ fun PaywallScreen(
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
                     style = RenewalTheme.typography.headlineMedium,
-                    color = colors.onBackground
+                    color = Stitch.ink
                 )
                 Text(
                     text = stringResource(
@@ -189,14 +199,75 @@ fun PaywallScreen(
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
                     style = RenewalTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
+                    color = Stitch.slate
                 )
+
+                if (!isPremium && products.isNotEmpty()) {
+                    val selectedProduct = products.firstOrNull { it.productId == resolvedSelectedId }
+                    val selectedPricing = selectedProduct?.subscriptionOfferDetails
+                        ?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()
+                    val selectedPriceText = selectedPricing?.formattedPrice ?: ""
+                    if (selectedPriceText.isNotEmpty() && selectedProduct != null) {
+                        MetalPassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(20.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                if (selectedProduct.productId == BillingManager.PRODUCT_YEARLY) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Stitch.emeraldInk)
+                                            .padding(horizontal = 10.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.paywall_best_value).uppercase(),
+                                            style = StitchType.sans(10.5.sp, FontWeight.Bold, lineHeight = 14.sp, tracking = 0.5.sp),
+                                            color = Stitch.card
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.paywall_google_play_label),
+                                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                                    color = Stitch.card.copy(alpha = 0.70f)
+                                )
+                            }
+                            Spacer(Modifier.height(Spacing.sm))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = selectedPriceText,
+                                    style = StitchType.display(
+                                        size = 24.sp,
+                                        weight = FontWeight.ExtraBold,
+                                        lineHeight = 30.sp,
+                                        tracking = (-0.3).sp,
+                                        tabular = true
+                                    ),
+                                    color = Stitch.white
+                                )
+                                if (selectedProduct.productId == BillingManager.PRODUCT_MONTHLY) {
+                                    Text(
+                                        text = stringResource(R.string.home_spend_per_month),
+                                        style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                                        color = Stitch.card.copy(alpha = 0.70f),
+                                        modifier = Modifier.padding(bottom = 2.dp, start = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 AppCard(contentPadding = PaddingValues(vertical = Spacing.xxs)) {
                     BENEFIT_STRINGS.forEach { lineRes ->
                         ListRow(
                             title = stringResource(lineRes),
-                            leadingIcon = AppIcons.Check,
+                            leadingIcon = Ms.CheckCircle,
                             titleStyle = RenewalTheme.typography.bodyMedium,
                             titleMaxLines = 6,
                             minHeight = Layout.touchTarget
@@ -211,21 +282,21 @@ fun PaywallScreen(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
                             IconTile(
-                                icon = AppIcons.Crown,
-                                container = colors.primaryContainer,
-                                content = colors.onPrimaryContainer
+                                icon = Ms.Star,
+                                container = Stitch.emeraldPill,
+                                content = Stitch.emeraldInk
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.paywall_active_title),
                                     style = RenewalTheme.typography.titleMedium,
-                                    color = colors.onSurface
+                                    color = Stitch.ink
                                 )
                                 Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = stringResource(R.string.paywall_active_body),
                                     style = RenewalTheme.typography.bodyMedium,
-                                    color = colors.onSurfaceVariant
+                                    color = Stitch.slate
                                 )
                             }
                         }
@@ -241,7 +312,7 @@ fun PaywallScreen(
                         Text(
                             text = stringResource(R.string.paywall_preparing_title),
                             style = RenewalTheme.typography.titleMedium,
-                            color = colors.onSurface
+                            color = Stitch.ink
                         )
                         Spacer(Modifier.height(Spacing.xs))
                         Text(
@@ -251,7 +322,7 @@ fun PaywallScreen(
                                 FreePremiumManager.FREE_ITEM_LIMIT
                             ),
                             style = RenewalTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant
+                            color = Stitch.slate
                         )
                         if (connecting) {
                             Spacer(Modifier.height(Spacing.sm))
@@ -261,13 +332,13 @@ fun PaywallScreen(
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(Spacing.xl),
-                                    color = colors.primary,
+                                    color = Stitch.emerald,
                                     strokeWidth = 2.dp
                                 )
                                 Text(
                                     text = stringResource(R.string.loading_label),
                                     style = RenewalTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
+                                    color = Stitch.slate
                                 )
                             }
                         }
@@ -323,13 +394,13 @@ fun PaywallScreen(
 
                 val eventText = lastEvent?.let { localizedBillingEvent(it) }
                 if (eventText != null) {
-                    InfoBanner(text = eventText, icon = AppIcons.Info)
+                    InfoBanner(text = eventText, icon = Ms.Info)
                 }
 
                 Text(
                     text = stringResource(R.string.paywall_secure_note),
                     style = RenewalTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
+                    color = Stitch.slate
                 )
                 Text(
                     text = stringResource(
@@ -337,12 +408,12 @@ fun PaywallScreen(
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
                     style = RenewalTheme.typography.bodySmall,
-                    color = colors.onSurface
+                    color = Stitch.ink
                 )
                 Text(
                     text = stringResource(R.string.paywall_terms),
                     style = RenewalTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
+                    color = Stitch.slate
                 )
             }
         }
@@ -361,7 +432,6 @@ private fun PlanCard(
     onSelect: () -> Unit,
     onBuy: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     val isYearly = product.productId == BillingManager.PRODUCT_YEARLY
     val title = stringResource(if (isYearly) R.string.paywall_yearly else R.string.paywall_monthly)
     val cadence = stringResource(
@@ -370,14 +440,14 @@ private fun PlanCard(
     val pricing = product.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()
     val priceText = pricing?.formattedPrice ?: ""
     val interaction = remember { MutableInteractionSource() }
-    val primaryColor = if (selected) colors.onPrimaryContainer else colors.onSurface
-    val secondaryColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    val primaryColor = Stitch.ink
+    val secondaryColor = Stitch.slate
 
     AppCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        containerColor = Stitch.card,
         contentColor = primaryColor,
-        border = BorderStroke(Layout.hairline, if (selected) colors.primary else colors.outlineVariant)
+        border = BorderStroke(Layout.hairline, if (selected) Stitch.emerald else Stitch.hairline)
     ) {
         Row(
             modifier = Modifier
@@ -387,7 +457,7 @@ private fun PlanCard(
                     enabled = !busy,
                     role = Role.RadioButton,
                     interactionSource = interaction,
-                    indication = ripple(color = colors.primary),
+                    indication = ripple(color = Stitch.emerald),
                     onClick = onSelect
                 )
                 .semantics {
@@ -407,15 +477,15 @@ private fun PlanCard(
                     Spacer(Modifier.height(Spacing.xxs))
                     StatusPill(
                         text = stringResource(R.string.paywall_best_value),
-                        container = colors.tertiaryContainer,
-                        content = colors.onTertiaryContainer
+                        container = Stitch.emeraldPill,
+                        content = Stitch.emeraldInk
                     )
                 }
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = priceText,
                     style = RenewalTheme.typography.titleLarge,
-                    color = if (selected) colors.onPrimaryContainer else colors.primary
+                    color = Stitch.ink
                 )
                 Spacer(Modifier.height(Spacing.xxs))
                 Text(
@@ -436,7 +506,7 @@ private fun PlanCard(
                     Text(
                         text = yearlySavings,
                         style = RenewalTheme.typography.bodySmall,
-                        color = if (selected) colors.onPrimaryContainer else RenewalTheme.colors.success.toColor()
+                        color = Stitch.emeraldInk
                     )
                 }
             }
@@ -445,8 +515,8 @@ private fun PlanCard(
                 onClick = null,
                 enabled = !busy,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = if (selected) colors.onPrimaryContainer else colors.primary,
-                    unselectedColor = if (selected) colors.onPrimaryContainer else colors.outline,
+                    selectedColor = Stitch.emeraldInk,
+                    unselectedColor = Stitch.slate,
                     disabledSelectedColor = secondaryColor,
                     disabledUnselectedColor = secondaryColor
                 )

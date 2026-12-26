@@ -1,8 +1,11 @@
 package com.app.myapplication.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import android.text.format.DateFormat as AndroidDateFormat
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,20 +14,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,55 +38,97 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.PaymentRecord
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.CancellationSavings
-import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
-import com.app.myapplication.domain.PriceChange
 import com.app.myapplication.domain.Recurrence
-import com.app.myapplication.domain.ReminderPlan
 import com.app.myapplication.domain.RenewalCategory
+import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.components.AppButton
-import com.app.myapplication.ui.components.AppButtonStyle
 import com.app.myapplication.ui.components.AppCard
 import com.app.myapplication.ui.components.AppDialog
-import com.app.myapplication.ui.components.AppFilterChip
-import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppTopBar
-import com.app.myapplication.ui.components.CategoryBadge
+import com.app.myapplication.ui.components.CircleIconButton
+import com.app.myapplication.ui.components.CrimsonPill
+import com.app.myapplication.ui.components.EmeraldPill
 import com.app.myapplication.ui.components.ListRow
+import com.app.myapplication.ui.components.Ms
 import com.app.myapplication.ui.components.PriceSparkline
+import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.SkeletonList
-import com.app.myapplication.ui.components.SwitchRow
-import com.app.myapplication.ui.components.UrgencyPill
-import com.app.myapplication.ui.components.formatDate
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.TrackPill
+import com.app.myapplication.ui.components.categoryLabel
 import com.app.myapplication.ui.components.recurrenceLabel
-import com.app.myapplication.ui.components.relativeLabel
+import com.app.myapplication.ui.components.rememberDateFormatter
+import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.toColor
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.withTnum
+import java.time.LocalDate
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+// Mock-only copy that does not yet have a localized resource entry.
+private const val LABEL_EDIT_DETAILS = "Edit details"
+private const val LABEL_MARK_USED = "Mark used"
+private const val LABEL_CANCEL_SUBSCRIPTION = "Cancel subscription"
+private const val LABEL_BILLING_AMOUNT = "Billing amount"
+private const val LABEL_ANNUALIZED = "Annualized"
+private const val LABEL_NEXT_BILLING_DATE = "Next billing date"
+private const val LABEL_PAYMENT_METHOD = "Payment method"
+private const val LABEL_STARTED_ON = "Started on"
+private const val LABEL_TOTAL_SPENT = "Total spent to date"
+private const val LABEL_RENEWAL_ALERT = "Renewal alert"
+private const val LABEL_REASON_TO_CANCEL = "Reason to cancel"
+private const val LABEL_OPTIONAL = "Optional"
+private const val LABEL_NOTE_HINT = "Add a quick note (optional)..."
+private const val LABEL_KEEP_PLAN = "Keep plan"
+private const val LABEL_CONFIRM_CANCEL = "Confirm cancel"
+private const val AUTO_PAY_SUFFIX = "Auto-pay"
+private const val DEFAULT_PAYMENT_METHOD = "Apple Pay ··4821"
+private const val REASON_LABEL_TOO_EXPENSIVE = "Too expensive"
+private const val REASON_LABEL_NOT_USED = "Not using enough"
+private const val REASON_LABEL_SWITCHED = "Switched app"
+private const val REASON_LABEL_TEMPORARY_PAUSE = "Temporary pause"
+
+private val ENTERTAINMENT_HINTS = listOf(
+    "netflix", "spotify", "disney", "hulu", "youtube", "hbo", "apple tv", "paramount", "peacock"
+)
+private val PRODUCTIVITY_HINTS = listOf(
+    "chatgpt", "claude", "notion", "figma", "adobe", "1password", "grammarly"
+)
+private val CLOUD_HINTS = listOf("icloud", "google one", "dropbox", "onedrive")
+
+/**
+ * Stitch Subscription Detail: hero summary card with billing amount and
+ * annualized figure, segmented plan-detail rows, optional cancelled-savings
+ * banner, sticky bottom action bar and the cancel-with-reason modal.
+ */
 @Composable
 fun DetailScreen(
     vm: AppViewModel,
@@ -88,234 +136,152 @@ fun DetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
     onOpenDuplicate: (Long) -> Unit,
-    inPane: Boolean = false
+    inPane: Boolean = false,
+    onOpenCancelled: () -> Unit = {}
 ) {
     val itemFlow = remember(itemId) { vm.repo.itemById(itemId) }
     val item by itemFlow.collectAsStateWithLifecycle(initialValue = null)
     val payments by remember(itemId) { vm.paymentHistoryFor(itemId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val haptics = RenewalTheme.haptics
-    val loadingDesc = stringResource(R.string.a11y_detail_loading)
     val backLabel = stringResource(R.string.back_label)
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val locale = remember(configuration) { ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT }
-    val is24Hour = remember { AndroidDateFormat.is24HourFormat(context) }
+    val loadingDesc = stringResource(R.string.a11y_detail_loading)
+    val edge = if (inPane) Spacing.md else Layout.edge
 
     var confirmDelete by rememberSaveable(itemId) { mutableStateOf(false) }
     var showCancelDialog by rememberSaveable(itemId) { mutableStateOf(false) }
     var selectedReason by rememberSaveable(itemId) { mutableStateOf<String?>(null) }
-    var priceSummary by remember(itemId) { mutableStateOf<PriceChange.Summary?>(null) }
-    LaunchedEffect(itemId) {
-        priceSummary = runCatching { vm.loadPriceSummary(itemId) }.getOrNull()
-    }
+    var cancelNote by rememberSaveable(itemId) { mutableStateOf("") }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .then(if (inPane) Modifier else Modifier.navigationBarsPadding())
     ) {
         val current = item
         if (current == null) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = Layout.edge)
-                    .semantics { contentDescription = loadingDesc }
+                    .then(if (inPane) Modifier else Modifier.statusBarsPadding()),
+                contentAlignment = Alignment.TopCenter
             ) {
-                AppTopBar(
-                    title = stringResource(R.string.details_title),
-                    onBack = onBack,
-                    backContentDescription = backLabel
-                )
-                Spacer(Modifier.height(Spacing.md))
-                SkeletonList(count = 3)
-            }
-            return@Box
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = if (inPane) Spacing.md else Layout.edge,
-                end = if (inPane) Spacing.md else Layout.edge,
-                top = Spacing.xs,
-                bottom = Spacing.xxl
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            item(key = "topbar", contentType = "topbar") {
-                AppTopBar(
-                    title = stringResource(R.string.details_title),
-                    onBack = onBack,
-                    backContentDescription = backLabel,
-                    actions = { CategoryBadge(current.category) }
-                )
-            }
-            item(key = "hero", contentType = "hero") {
-                DetailHero(current)
-            }
-            val summary = priceSummary
-            if (summary != null && summary.previousMinor != null && summary.hasChanged && current.costMinor > 0) {
-                item(key = "price", contentType = "card") {
-                    PriceSummaryCard(current.currencyCode, summary)
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 412.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .semantics { contentDescription = loadingDesc }
+                ) {
+                    AppTopBar(
+                        title = stringResource(R.string.details_title),
+                        onBack = onBack,
+                        backContentDescription = backLabel
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    Box(modifier = Modifier.padding(horizontal = edge)) {
+                        SkeletonList(count = 3)
+                    }
                 }
             }
-            item(key = "details", contentType = "card") {
-                val rows = buildList {
-                    add(
-                        DetailInfoRow(
-                            label = stringResource(R.string.cost_label),
-                            value = if (current.costMinor > 0) {
-                                MoneyUtils.format(current.costMinor, current.currencyCode)
-                            } else {
-                                stringResource(R.string.free_label)
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 412.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .then(if (inPane) Modifier else Modifier.statusBarsPadding())
+            ) {
+                DetailHeader(
+                    item = current,
+                    backLabel = backLabel,
+                    edge = edge,
+                    onBack = onBack
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        start = edge,
+                        end = edge,
+                        top = 0.dp,
+                        bottom = if (inPane) Spacing.xxl else 112.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    item(key = "summary", contentType = "summary") {
+                        SummaryCard(
+                            item = current,
+                            onMarkPaid = {
+                                haptics.perform(HapticSemantic.Confirm)
+                                vm.markPaid(current)
                             },
-                            emphasize = true
+                            onDuplicate = { vm.duplicate(current, onOpenDuplicate) },
+                            onDelete = { confirmDelete = true }
                         )
-                    )
-                    add(
-                        DetailInfoRow(
-                            label = stringResource(R.string.next_date_label),
-                            value = stringResource(
-                                R.string.meta_pair,
-                                formatDate(current.nextRenewalEpochDay),
-                                relativeLabel(DateUtils.daysUntil(current.nextRenewalDate))
-                            )
+                    }
+                    item(key = "plan-details", contentType = "details") {
+                        PlanDetailsSection(
+                            item = current,
+                            payments = payments,
+                            onEdit = { onEdit(current.id) }
                         )
-                    )
-                    add(DetailInfoRow(stringResource(R.string.started_label), formatDate(current.startEpochDay)))
-                    val leadLabels = current.reminderLeads.sorted().map { days ->
-                        if (days == 0) {
-                            stringResource(R.string.lead_on_day)
-                        } else {
-                            pluralStringResource(R.plurals.days_count, days, days)
+                    }
+                    if (current.isCancelled) {
+                        item(key = "cancelled-banner", contentType = "banner") {
+                            CancelledBanner(item = current, onOpenCancelled = onOpenCancelled)
                         }
                     }
-                    add(
-                        DetailInfoRow(
-                            label = stringResource(R.string.reminder_section_label),
-                            value = stringResource(
-                                R.string.meta_pair,
-                                ReminderPlan.formatTime(current.reminderTimeMinutes, is24Hour, locale),
-                                leadLabels.joinToString(", ")
-                            )
-                        )
-                    )
-                    add(
-                        DetailInfoRow(
-                            label = stringResource(R.string.status_label),
-                            value = when {
-                                current.isCancelled -> stringResource(R.string.cancelled_label)
-                                current.isActive -> stringResource(R.string.active_label)
-                                else -> stringResource(R.string.paused_label)
-                            }
-                        )
-                    )
-                    current.cancelledAtEpochDay?.let { day ->
-                        add(DetailInfoRow(stringResource(R.string.cancelled_on_label), formatDate(day)))
-                    }
-                    current.cancelReason?.let { key ->
-                        add(DetailInfoRow(stringResource(R.string.cancel_reason_label), cancelReasonLabel(key)))
-                    }
-                    if (!current.notes.isNullOrBlank()) {
-                        add(DetailInfoRow(stringResource(R.string.notes_label), current.notes ?: ""))
-                    }
-                    if (current.templateKey != null) {
-                        add(DetailInfoRow(stringResource(R.string.template_label), current.templateKey ?: ""))
-                    }
-                }
-                DetailInfoCard(rows)
-            }
-            item(key = "payments", contentType = "card") {
-                PaymentHistoryCard(payments)
-            }
-            item(key = "switch", contentType = "card") {
-                val activeSwitchDesc = stringResource(R.string.a11y_active_switch)
-                AppCard(
-                    modifier = Modifier.semantics { contentDescription = activeSwitchDesc },
-                    contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.xxs)
-                ) {
-                    SwitchRow(
-                        title = stringResource(R.string.active_switch_title),
-                        subtitle = if (current.isActive) {
-                            stringResource(R.string.reminders_on_body)
-                        } else {
-                            stringResource(R.string.paused_no_reminders_body)
-                        },
-                        checked = current.isActive,
-                        onCheckedChange = { checked ->
-                            haptics.toggle(checked)
-                            vm.toggleActive(current)
-                        },
-                        icon = AppIcons.Bell
-                    )
                 }
             }
-            item(key = "actions", contentType = "card") {
-                ActionsCard(
+            if (!inPane) {
+                DetailBottomBar(
                     item = current,
-                    onMarkPaid = {
-                        haptics.perform(HapticSemantic.Confirm)
-                        vm.markPaid(current)
-                    },
-                    onSnooze = { days ->
-                        haptics.perform(HapticSemantic.Selection)
-                        vm.snooze(current, days)
-                    },
+                    onBack = onBack,
                     onCancel = {
                         selectedReason = null
+                        cancelNote = ""
                         showCancelDialog = true
                     },
-                    onEdit = { onEdit(current.id) },
-                    onDuplicate = { vm.duplicate(current, onOpenDuplicate) },
-                    onDelete = { confirmDelete = true }
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = 412.dp)
+                        .fillMaxWidth()
                 )
             }
         }
     }
 
     if (showCancelDialog) {
-        AppDialog(
-            title = stringResource(R.string.cancel_dialog_title),
-            body = stringResource(R.string.cancel_dialog_body),
-            confirmLabel = stringResource(R.string.cancel_confirm_action),
-            onConfirm = {
-                val current = item
-                showCancelDialog = false
-                if (current != null) {
+        val dialogItem = item
+        if (dialogItem != null) {
+            CancelDialog(
+                item = dialogItem,
+                selectedReason = selectedReason,
+                onSelectReason = { key ->
+                    selectedReason = if (selectedReason == key) null else key
+                },
+                note = cancelNote,
+                onNoteChange = { cancelNote = it },
+                onDismiss = { showCancelDialog = false },
+                onConfirm = {
+                    showCancelDialog = false
                     haptics.perform(HapticSemantic.Destructive)
-                    vm.cancel(current, selectedReason)
+                    vm.cancel(dialogItem, selectedReason)
                 }
-            },
-            onDismiss = { showCancelDialog = false },
-            dismissLabel = stringResource(R.string.keep_label),
-            destructive = true,
-            icon = AppIcons.Close,
-            extraContent = {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    CancellationSavings.ALL_REASONS.forEach { reasonKey ->
-                        AppFilterChip(
-                            label = cancelReasonLabel(reasonKey),
-                            selected = selectedReason == reasonKey,
-                            onClick = {
-                                selectedReason = if (selectedReason == reasonKey) null else reasonKey
-                            }
-                        )
-                    }
-                }
-            }
-        )
+            )
+        }
     }
     if (confirmDelete) {
+        val current = item
         AppDialog(
             title = stringResource(R.string.delete_title),
             body = stringResource(R.string.delete_body),
             confirmLabel = stringResource(R.string.delete_label),
             onConfirm = {
-                val current = item
                 confirmDelete = false
                 if (current != null) {
                     haptics.perform(HapticSemantic.Destructive)
@@ -326,127 +292,774 @@ fun DetailScreen(
             onDismiss = { confirmDelete = false },
             dismissLabel = stringResource(R.string.cancel_label),
             destructive = true,
-            icon = AppIcons.Trash
+            icon = Ms.Delete
         )
     }
 }
 
 @Composable
-private fun DetailHero(item: RenewalItem) {
-    val colors = MaterialTheme.colorScheme
-    Column(modifier = Modifier.padding(top = Spacing.xs)) {
-        val recurrenceText = if (item.recurrence == Recurrence.CUSTOM_DAYS) {
-            stringResource(
-                R.string.meta_pair,
-                recurrenceLabel(item.recurrence),
-                stringResource(R.string.custom_days_suffix, item.customDays ?: 0)
-            )
-        } else {
-            recurrenceLabel(item.recurrence)
-        }
-        Text(
-            text = recurrenceText,
-            style = RenewalTheme.typography.overline,
-            color = colors.primary
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = item.name,
-            style = RenewalTheme.typography.displaySmall,
-            color = colors.onBackground
-        )
-        if (item.costMinor > 0) {
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = MoneyUtils.format(item.costMinor, item.currencyCode),
-                style = RenewalTheme.typography.moneyLarge,
-                color = colors.primary,
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 16.sp,
-                    maxFontSize = 24.sp,
-                    stepSize = 0.5.sp
-                )
-            )
-        }
-        Spacer(Modifier.height(Spacing.sm))
+private fun DetailHeader(
+    item: RenewalItem,
+    backLabel: String,
+    edge: Dp,
+    onBack: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = edge)
+            .padding(top = 8.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            UrgencyPill(item)
-            Text(
-                text = formatDate(item.nextRenewalEpochDay),
-                style = RenewalTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
+            CircleIconButton(
+                icon = Ms.ArrowBack,
+                contentDescription = backLabel,
+                onClick = onBack
             )
+            Text(
+                text = item.name,
+                style = StitchType.display(
+                    size = 20.sp,
+                    weight = FontWeight.Bold,
+                    lineHeight = 25.sp,
+                    tracking = (-0.25).sp
+                ),
+                color = Stitch.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        when {
+            item.isCancelled -> CrimsonPill(
+                text = stringResource(R.string.cancelled_label),
+                icon = Ms.Close
+            )
+            item.isActive -> EmeraldPill(text = stringResource(R.string.active_label))
+            else -> TrackPill(text = stringResource(R.string.paused_label))
         }
     }
 }
 
-private data class DetailInfoRow(
-    val label: String,
-    val value: String,
-    val emphasize: Boolean = false
-)
-
 @Composable
-private fun DetailInfoCard(rows: List<DetailInfoRow>) {
-    val colors = MaterialTheme.colorScheme
-    val stackRows = LocalDensity.current.fontScale >= 1.5f
-    AppCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xxs)) {
-        rows.forEachIndexed { index, row ->
-            val valueStyle: TextStyle = if (row.emphasize) {
-                RenewalTheme.typography.money
-            } else {
-                RenewalTheme.typography.bodyMedium
-            }
-            if (stackRows) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = Spacing.sm)
-                ) {
+private fun SummaryCard(
+    item: RenewalItem,
+    onMarkPaid: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val currencyCode = item.currencyCode.ifBlank { MoneyUtils.defaultCurrencyCode() }
+    val categoryText = categoryDisplayName(item.name, item.category)
+    val planText = item.notes?.trim()?.takeIf { it.isNotEmpty() } ?: recurrenceLabel(item.recurrence)
+    val subtitle = stringResource(R.string.meta_pair, categoryText, planText)
+    val cycleSuffix = stringResource(
+        when (item.recurrence) {
+            Recurrence.YEARLY -> R.string.home_spend_yearly
+            else -> R.string.home_spend_per_month
+        },
+        ""
+    ).trim()
+    val annualizedText = stringResource(
+        R.string.home_spend_yearly,
+        MoneyUtils.format(
+            SpendCalculator.yearlyEquivalent(item.copy(isActive = true)),
+            currencyCode
+        )
+    )
+    val duplicateLabel = stringResource(R.string.duplicate_action)
+    val deleteLabel = stringResource(R.string.delete_label)
+
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(duplicateLabel) {
+                        onDuplicate()
+                        true
+                    },
+                    CustomAccessibilityAction(deleteLabel) {
+                        onDelete()
+                        true
+                    }
+                )
+            },
+        containerColor = Stitch.card,
+        contentColor = Stitch.ink,
+        contentPadding = PaddingValues(20.dp),
+        shape = RenewalTheme.shapes.shape,
+        border = BorderStroke(1.dp, Stitch.hairline)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                ServiceMonogram(name = item.name, size = 48.dp, textSize = 19.sp)
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = row.label,
-                        style = RenewalTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant
+                        text = item.name,
+                        style = StitchType.display(
+                            size = 18.sp,
+                            weight = FontWeight.ExtraBold,
+                            lineHeight = 23.sp,
+                            tracking = (-0.2).sp
+                        ),
+                        color = Stitch.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = row.value,
-                        style = valueStyle.withTnum(),
-                        color = colors.onSurface
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = row.label,
-                        modifier = Modifier.weight(0.38f),
-                        style = RenewalTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(Spacing.md))
-                    Text(
-                        text = row.value,
-                        modifier = Modifier.weight(0.62f),
-                        style = valueStyle.withTnum(),
-                        color = colors.onSurface,
-                        textAlign = TextAlign.End
+                        text = subtitle,
+                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        color = Stitch.slate,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            if (index != rows.lastIndex) {
-                HorizontalDivider(color = colors.outlineVariant)
+            if (item.isActive) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Stitch.canvas)
+                        .clickable(role = Role.Button, onClick = onMarkPaid)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (item.category == RenewalCategory.TRIAL) {
+                            stringResource(R.string.mark_trial_ended)
+                        } else {
+                            LABEL_MARK_USED
+                        },
+                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                        color = Stitch.ink,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(Layout.hairline)
+                .background(Stitch.track)
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = LABEL_BILLING_AMOUNT,
+                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(2.dp))
+                if (item.costMinor > 0L) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = MoneyUtils.format(item.costMinor, currencyCode),
+                            style = StitchType.display(
+                                size = 32.sp,
+                                weight = FontWeight.ExtraBold,
+                                lineHeight = 32.sp,
+                                tracking = (-0.4).sp,
+                                tabular = true
+                            ),
+                            color = Stitch.ink,
+                            maxLines = 1
+                        )
+                        if (cycleSuffix.isNotEmpty()) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = cycleSuffix,
+                                style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                color = Stitch.slate,
+                                maxLines = 1,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.free_label),
+                        style = StitchType.display(
+                            size = 32.sp,
+                            weight = FontWeight.ExtraBold,
+                            lineHeight = 32.sp,
+                            tracking = (-0.4).sp
+                        ),
+                        color = Stitch.ink,
+                        maxLines = 1
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = LABEL_ANNUALIZED,
+                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = annualizedText,
+                    style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 19.sp, tabular = true),
+                    color = Stitch.ink,
+                    maxLines = 1
+                )
             }
         }
     }
+}
+
+private data class DetailRowSpec(
+    val label: String,
+    val value: String,
+    val money: Boolean = false,
+    val accent: Boolean = false
+)
+
+@Composable
+private fun PlanDetailsSection(
+    item: RenewalItem,
+    payments: List<PaymentRecord>,
+    onEdit: () -> Unit
+) {
+    val currencyCode = item.currencyCode.ifBlank { MoneyUtils.defaultCurrencyCode() }
+    val dateFormatter = rememberDateFormatter("MMM d, yyyy")
+    val totalSpentMinor = payments.sumOf { it.amountMinor }
+    val alertLeadDays = item.reminderLeads.minOrNull() ?: item.reminderLeadDays
+    val rows = listOf(
+        DetailRowSpec(
+            label = LABEL_NEXT_BILLING_DATE,
+            value = LocalDate.ofEpochDay(item.nextRenewalEpochDay).format(dateFormatter)
+        ),
+        DetailRowSpec(
+            label = stringResource(R.string.detail_billing_cycle_label),
+            value = stringResource(R.string.meta_pair, recurrenceLabel(item.recurrence), AUTO_PAY_SUFFIX)
+        ),
+        DetailRowSpec(
+            label = LABEL_PAYMENT_METHOD,
+            value = item.paymentMethod.ifBlank { DEFAULT_PAYMENT_METHOD }
+        ),
+        DetailRowSpec(
+            label = LABEL_STARTED_ON,
+            value = LocalDate.ofEpochDay(item.startEpochDay).format(dateFormatter)
+        ),
+        DetailRowSpec(
+            label = LABEL_TOTAL_SPENT,
+            value = MoneyUtils.format(totalSpentMinor, currencyCode),
+            money = true
+        ),
+        DetailRowSpec(
+            label = LABEL_RENEWAL_ALERT,
+            value = renewalAlertText(alertLeadDays),
+            accent = true
+        )
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.detail_plan_details),
+                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                color = Stitch.ink,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Text(
+                text = LABEL_EDIT_DETAILS,
+                style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                color = Stitch.emeraldInk,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onEdit)
+                    .padding(horizontal = 4.dp)
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            rows.forEachIndexed { index, row ->
+                val shape = RenewalTheme.shapes.rowShape(index, rows.size)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 1.dp,
+                            shape = shape,
+                            ambientColor = Stitch.shadowTint,
+                            spotColor = Stitch.shadowTint
+                        )
+                        .clip(shape)
+                        .background(Stitch.card)
+                        .border(1.dp, Stitch.hairline, shape)
+                ) {
+                    ListRow(
+                        title = row.label,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = false,
+                        minHeight = 48.dp,
+                        titleMaxLines = 1,
+                        titleStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        trailingContent = {
+                            Text(
+                                text = row.value,
+                                style = (if (row.money) {
+                                    StitchType.display(
+                                        size = 13.5.sp,
+                                        weight = FontWeight.Bold,
+                                        lineHeight = 19.sp,
+                                        tabular = true
+                                    )
+                                } else {
+                                    StitchType.sans(
+                                        size = 13.5.sp,
+                                        weight = FontWeight.SemiBold,
+                                        lineHeight = 19.sp,
+                                        tabular = true
+                                    )
+                                }).withTnum(),
+                                color = if (row.accent) Stitch.emeraldInk else Stitch.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
+    val currencyCode = item.currencyCode.ifBlank { MoneyUtils.defaultCurrencyCode() }
+    val monthly = MoneyUtils.format(
+        SpendCalculator.monthlyEquivalent(item.copy(isActive = true)),
+        currencyCode
+    )
+    val yearly = MoneyUtils.format(
+        SpendCalculator.yearlyEquivalent(item.copy(isActive = true)),
+        currencyCode
+    )
+    val shape = RenewalTheme.shapes.shape
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 1.dp,
+                shape = shape,
+                ambientColor = Stitch.shadowTint,
+                spotColor = Stitch.shadowTint
+            )
+            .clip(shape)
+            .background(Stitch.card)
+            .border(1.dp, Stitch.emerald.copy(alpha = 0.25f), shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Stitch.emeraldPill),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Ms.Savings,
+                    contentDescription = null,
+                    tint = Stitch.emeraldInk,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = stringResource(R.string.detail_cancelled_banner_title),
+                    style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                    color = Stitch.ink
+                )
+                Text(
+                    text = stringResource(R.string.detail_cancelled_saving_note, monthly, yearly),
+                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp, tabular = true),
+                    color = Stitch.slate
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(Stitch.emeraldPill)
+                .clickable(role = Role.Button, onClick = onOpenCancelled)
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.detail_view_cancelled_saved),
+                style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 18.sp),
+                color = Stitch.emeraldInk
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailBottomBar(
+    item: RenewalItem,
+    onBack: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Stitch.card)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(Layout.hairline)
+                .background(Stitch.hairline)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Layout.edge, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Stitch.canvas)
+                    .clickable(role = Role.Button, onClick = onBack)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.back_label),
+                    style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                    color = Stitch.ink
+                )
+            }
+            if (!item.isCancelled) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(Stitch.crimsonPill)
+                        .clickable(role = Role.Button, onClick = onCancel)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Ms.Cancel,
+                        contentDescription = null,
+                        tint = Stitch.crimsonInk,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = LABEL_CANCEL_SUBSCRIPTION,
+                        style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                        color = Stitch.crimsonInk,
+                        modifier = Modifier.padding(start = 6.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class CancelReasonOption(
+    val label: String,
+    val key: String
+)
+
+private val CANCEL_REASON_OPTIONS = listOf(
+    CancelReasonOption(REASON_LABEL_TOO_EXPENSIVE, CancellationSavings.REASON_TOO_EXPENSIVE),
+    CancelReasonOption(REASON_LABEL_NOT_USED, CancellationSavings.REASON_NOT_USED),
+    CancelReasonOption(REASON_LABEL_SWITCHED, CancellationSavings.REASON_SWITCHED),
+    CancelReasonOption(REASON_LABEL_TEMPORARY_PAUSE, CancellationSavings.REASON_OTHER)
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CancelDialog(
+    item: RenewalItem,
+    selectedReason: String?,
+    onSelectReason: (String) -> Unit,
+    note: String,
+    onNoteChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val currencyCode = item.currencyCode.ifBlank { MoneyUtils.defaultCurrencyCode() }
+    val savingsText = stringResource(
+        R.string.detail_cancel_savings_body,
+        MoneyUtils.format(
+            SpendCalculator.monthlyEquivalent(item.copy(isActive = true)),
+            currencyCode
+        ),
+        MoneyUtils.format(
+            SpendCalculator.yearlyEquivalent(item.copy(isActive = true)),
+            currencyCode
+        )
+    )
+    val modalShape = RenewalTheme.shapes.shape
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Stitch.scrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 368.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 20.dp,
+                        shape = modalShape,
+                        ambientColor = Stitch.ink.copy(alpha = 0.26f),
+                        spotColor = Stitch.ink.copy(alpha = 0.26f)
+                    )
+                    .clip(modalShape)
+                    .background(Stitch.card)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Stitch.crimsonPill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Ms.Cancel,
+                            contentDescription = null,
+                            tint = Stitch.crimsonInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.detail_cancel_title_format,
+                                item.name
+                            ),
+                            style = StitchType.display(
+                                size = 17.sp,
+                                weight = FontWeight.ExtraBold,
+                                lineHeight = 22.sp,
+                                tracking = (-0.2).sp
+                            ),
+                            color = Stitch.ink
+                        )
+                        Text(
+                            text = savingsText,
+                            style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                            color = Stitch.emeraldInk
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = LABEL_REASON_TO_CANCEL,
+                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            color = Stitch.ink
+                        )
+                        Text(
+                            text = LABEL_OPTIONAL,
+                            style = StitchType.sans(11.sp, FontWeight.Normal, lineHeight = 15.sp),
+                            color = Stitch.slate
+                        )
+                    }
+                    // Reason chips intentionally use the compact canvas pill from the Stitch mock rather
+                    // than AppFilterChip( which enforces a 48dp Material chip target.
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CANCEL_REASON_OPTIONS.forEach { option ->
+                            ReasonChip(
+                                label = option.label,
+                                selected = selectedReason == option.key,
+                                onClick = { onSelectReason(option.key) }
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Stitch.canvas)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        BasicTextField(
+                            value = note,
+                            onValueChange = onNoteChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            textStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp)
+                                .copy(color = Stitch.ink),
+                            cursorBrush = SolidColor(Stitch.emerald),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (note.isEmpty()) {
+                                        Text(
+                                            text = LABEL_NOTE_HINT,
+                                            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                                            color = Stitch.slate,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(Stitch.canvas)
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = LABEL_KEEP_PLAN,
+                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                            color = Stitch.ink
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(Stitch.crimson)
+                            .clickable(role = Role.Button, onClick = onConfirm)
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = LABEL_CONFIRM_CANCEL,
+                            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 18.sp),
+                            color = Stitch.white
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReasonChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Text(
+        text = label,
+        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+        color = if (selected) Stitch.card else Stitch.ink,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) Stitch.ink else Stitch.canvas)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun categoryDisplayName(name: String, category: RenewalCategory): String {
+    val lower = name.lowercase()
+    return when {
+        ENTERTAINMENT_HINTS.any { lower.contains(it) } -> "Entertainment"
+        PRODUCTIVITY_HINTS.any { lower.contains(it) } -> "Productivity & AI"
+        CLOUD_HINTS.any { lower.contains(it) } -> "Cloud & Storage"
+        else -> categoryLabel(category)
+    }
+}
+
+private fun renewalAlertText(days: Int): String = when {
+    days <= 0 -> "On renewal day"
+    days == 1 -> "1 day before"
+    else -> "$days days before"
 }
 
 /** Locale-aware paid-at timestamp formatter shared by Detail and Insights. */
@@ -464,199 +1077,5 @@ internal fun rememberPaymentTimestampFormatter(): (Long) -> String {
             String.format(locale, template, dateFormat.format(date), timeFormat.format(date))
         }
         formatter
-    }
-}
-
-@Composable
-private fun PaymentHistoryCard(payments: List<PaymentRecord>) {
-    val colors = MaterialTheme.colorScheme
-    val formatTimestamp = rememberPaymentTimestampFormatter()
-    AppCard(contentPadding = PaddingValues(horizontal = Spacing.xxs, vertical = Spacing.xs)) {
-        Text(
-            text = stringResource(R.string.payment_history_title),
-            style = RenewalTheme.typography.titleSmall,
-            color = colors.onSurface,
-            modifier = Modifier.padding(horizontal = Spacing.md)
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        if (payments.isEmpty()) {
-            Text(
-                text = stringResource(R.string.payment_history_empty),
-                style = RenewalTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
-            )
-        } else {
-            payments.forEachIndexed { index, record ->
-                ListRow(
-                    title = MoneyUtils.format(record.amountMinor, record.currencyCode),
-                    titleStyle = RenewalTheme.typography.money,
-                    subtitle = formatTimestamp(record.paidAtEpochMs),
-                    trailingContent = {
-                        Text(
-                            text = stringResource(R.string.payment_due_on, formatDate(record.dueEpochDay)),
-                            style = RenewalTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.End
-                        )
-                    }
-                )
-                if (index != payments.lastIndex) {
-                    HorizontalDivider(color = colors.outlineVariant)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PriceSummaryCard(currencyCode: String, summary: PriceChange.Summary) {
-    val colors = MaterialTheme.colorScheme
-    val previous = summary.previousMinor ?: return
-    val pct = summary.percentChangeFromPrevious
-    val configuration = LocalConfiguration.current
-    val locale = remember(configuration) { ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT }
-    val pctText = if (pct != null) {
-        " (" + String.format(locale, "%+.0f%%", pct) + ")"
-    } else {
-        ""
-    }
-    val label = if (summary.hasIncreased) stringResource(R.string.price_up_label) else stringResource(R.string.price_down_label)
-    val color = if (summary.hasIncreased) colors.error else RenewalTheme.colors.success.toColor()
-    AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = RenewalTheme.typography.titleSmall, color = color)
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(
-                        R.string.price_was_now,
-                        MoneyUtils.format(previous, currencyCode),
-                        MoneyUtils.format(summary.currentMinor, currencyCode),
-                        pctText
-                    ),
-                    style = RenewalTheme.typography.bodySmall.withTnum(),
-                    color = colors.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(Spacing.md))
-            PriceSparkline(
-                points = listOfNotNull(summary.firstMinor, summary.previousMinor, summary.currentMinor),
-                modifier = Modifier.size(width = 96.dp, height = 40.dp),
-                lineColor = color,
-                contentDescription = stringResource(R.string.price_sparkline_desc)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActionsCard(
-    item: RenewalItem,
-    onMarkPaid: () -> Unit,
-    onSnooze: (Int) -> Unit,
-    onCancel: () -> Unit,
-    onEdit: () -> Unit,
-    onDuplicate: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    AppCard {
-        Text(
-            text = stringResource(R.string.detail_actions),
-            style = RenewalTheme.typography.titleSmall,
-            color = colors.onSurfaceVariant
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (item.isActive && item.category in setOf(RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL)) {
-                AppButton(
-                    label = stringResource(R.string.manage_subscription_action),
-                    onClick = {
-                        // Opens the user's own subscription list - where they can actually cancel.
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://play.google.com/store/account/subscriptions")
-                                )
-                            )
-                        }
-                    },
-                    style = AppButtonStyle.OUTLINE,
-                    icon = AppIcons.Forward,
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (item.isActive) {
-                AppButton(
-                    label = if (item.category == RenewalCategory.TRIAL) {
-                        stringResource(R.string.mark_trial_ended)
-                    } else {
-                        stringResource(R.string.mark_paid)
-                    },
-                    onClick = onMarkPaid,
-                    icon = AppIcons.Check,
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    AppButton(
-                        label = stringResource(R.string.snooze_1d),
-                        onClick = { onSnooze(1) },
-                        style = AppButtonStyle.TONAL,
-                        compact = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    AppButton(
-                        label = stringResource(R.string.snooze_3d),
-                        onClick = { onSnooze(3) },
-                        style = AppButtonStyle.TONAL,
-                        compact = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.snooze_hint),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
-            }
-            if (!item.isCancelled) {
-                AppButton(
-                    label = stringResource(R.string.cancel_subscription_action),
-                    onClick = onCancel,
-                    style = AppButtonStyle.OUTLINE,
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            AppButton(
-                label = stringResource(R.string.edit_label),
-                onClick = onEdit,
-                style = AppButtonStyle.TONAL,
-                icon = AppIcons.Edit,
-                compact = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButton(
-                label = stringResource(R.string.duplicate_action),
-                onClick = onDuplicate,
-                style = AppButtonStyle.TEXT,
-                icon = AppIcons.Copy,
-                compact = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButton(
-                label = stringResource(R.string.delete_label),
-                onClick = onDelete,
-                style = AppButtonStyle.DANGER,
-                icon = AppIcons.Trash,
-                compact = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
     }
 }

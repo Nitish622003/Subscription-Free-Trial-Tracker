@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Text
@@ -31,36 +31,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.ui.theme.DenseCardPadding
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.toColor
 
-/** Material 3 snackbar used by the shell host for messages and undo prompts. */
+/** Stitch snackbar: obsidian pill surface, white text, emerald action label. */
 @Composable
 fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     val actionLabel = data.visuals.actionLabel
     Snackbar(
         modifier = modifier.widthIn(max = 560.dp),
         shape = RenewalTheme.shapes.shape,
-        containerColor = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        actionContentColor = MaterialTheme.colorScheme.inversePrimary,
-        dismissActionContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        containerColor = Stitch.obsidian,
+        contentColor = Stitch.onObsidian,
+        actionContentColor = Stitch.emeraldPill,
+        dismissActionContentColor = Stitch.onObsidian,
         action = actionLabel?.let { label ->
             {
                 TextButton(
                     onClick = { data.performAction() },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.inversePrimary
-                    )
+                    colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldPill)
                 ) {
-                    Text(text = label)
+                    Text(text = label, style = StitchType.sans(13.sp, FontWeight.Bold))
                 }
             }
         },
@@ -69,7 +70,8 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                 IconButton(onClick = { data.dismiss() }) {
                     Icon(
                         imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.dismiss_action)
+                        contentDescription = stringResource(R.string.dismiss_action),
+                        tint = Stitch.onObsidian
                     )
                 }
             }
@@ -77,7 +79,12 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
             null
         }
     ) {
-        Text(text = data.visuals.message, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = data.visuals.message,
+            style = StitchType.sans(13.sp, FontWeight.Medium),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -87,8 +94,8 @@ fun InfoBanner(
     text: String,
     modifier: Modifier = Modifier,
     icon: ImageVector = AppIcons.Info,
-    container: Color = MaterialTheme.colorScheme.primaryContainer,
-    content: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    container: Color = Stitch.canvas,
+    content: Color = Stitch.slate,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
@@ -97,29 +104,34 @@ fun InfoBanner(
             .fillMaxWidth()
             .clip(RenewalTheme.shapes.shape)
             .background(container)
-            .padding(DenseCardPadding),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = content,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(Spacing.sm))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = text,
-            style = RenewalTheme.typography.bodySmall,
+            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
             color = content,
             modifier = Modifier.weight(1f)
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.width(Spacing.xs))
+            Spacer(Modifier.width(6.dp))
             TextButton(
                 onClick = onAction,
-                colors = ButtonDefaults.textButtonColors(contentColor = content)
+                colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldInk),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text(text = actionLabel, maxLines = 1)
+                Text(
+                    text = actionLabel,
+                    style = StitchType.sans(12.sp, FontWeight.Bold),
+                    maxLines = 1
+                )
             }
         }
     }
@@ -138,28 +150,28 @@ fun StatusPill(
         modifier = modifier
             .clip(RenewalTheme.shapes.pillShape)
             .background(container)
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
         }
         Text(
             text = text,
-            style = RenewalTheme.typography.labelSmall,
+            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
             color = content,
             maxLines = 1
         )
     }
 }
 
-/** Category pill with the Layer 1 category colors and icon. */
+/** Category pill with the Stitch category pill colors and icon. */
 @Composable
 fun CategoryBadge(category: RenewalCategory, modifier: Modifier = Modifier) {
     val (container, content) = categoryColorPair(category)
@@ -198,17 +210,21 @@ fun SectionTitle(
         Column(modifier = Modifier.weight(1f)) {
             if (overline != null) {
                 Overline(text = overline)
-                Spacer(Modifier.height(Spacing.xxs))
+                Spacer(Modifier.height(2.dp))
             }
             Text(
                 text = title,
-                style = RenewalTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = StitchType.display(16.sp, FontWeight.Bold, lineHeight = 21.sp, tracking = (-0.2).sp),
+                color = Stitch.ink
             )
         }
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) {
-                Text(text = actionLabel, style = RenewalTheme.typography.labelMedium)
+                Text(
+                    text = actionLabel,
+                    style = StitchType.sans(12.sp, FontWeight.SemiBold),
+                    color = Stitch.emeraldInk
+                )
             }
         }
     }
@@ -219,37 +235,36 @@ fun SectionTitle(
 fun Overline(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary
+    color: Color = Stitch.slate
 ) {
     Text(
         text = text.uppercase(),
-        style = RenewalTheme.typography.overline,
+        style = StitchType.sans(10.sp, FontWeight.Bold, lineHeight = 13.sp, tracking = 0.8.sp),
         color = color,
         modifier = modifier
     )
 }
 
-/** App mark: hero gradient square with the logo glyph. */
+/** App mark: obsidian tile with the emerald logo glyph. */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Int = 48) {
-    val colors = RenewalTheme.colors
     val shape = RenewalTheme.shapes.shape
     Box(
         modifier = modifier
             .size(size.dp)
             .clip(shape)
             .background(
-                Brush.linearGradient(listOf(colors.heroStart.toColor(), colors.heroEnd.toColor())),
+                Brush.linearGradient(listOf(Stitch.heroStart, Stitch.obsidianCore)),
                 shape
             )
-            .border(1.dp, colors.glassHighlight.toColor().copy(alpha = 0.35f), shape),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = AppIcons.Logo,
             contentDescription = null,
-            tint = colors.onHero.toColor(),
-            modifier = Modifier.size((size * 0.62f).dp)
+            tint = Stitch.emerald,
+            modifier = Modifier.size((size * 0.58f).dp)
         )
     }
 }
@@ -266,7 +281,6 @@ fun EmptyState(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -274,49 +288,25 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            colors.primaryContainer,
-                            colors.primaryContainer.copy(alpha = 0.4f),
-                            Color.Transparent
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceContainer)
-                    .border(1.dp, colors.outlineVariant, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-        }
+        IconMonogram(
+            icon = icon,
+            size = 56.dp,
+            container = Stitch.card,
+            content = Stitch.slate,
+            iconSize = 26.dp
+        )
         Spacer(Modifier.height(Spacing.md))
         Text(
             text = title,
-            style = RenewalTheme.typography.headlineSmall,
-            color = colors.onSurface,
+            style = StitchType.display(18.sp, FontWeight.Bold, lineHeight = 23.sp, tracking = (-0.2).sp),
+            color = Stitch.ink,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(Spacing.xs))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = body,
-            style = RenewalTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
+            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+            color = Stitch.slate,
             textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
@@ -343,7 +333,7 @@ fun EmptyState(
 /** Static tonal skeleton block used by loading placeholders. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = RenewalTheme.shapes.shape) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+    Box(modifier.background(Stitch.track, shape))
 }
 
 /** Placeholder card shown while Room's first emission is in flight. */
@@ -351,7 +341,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = RenewalTheme.sha
 fun SkeletonCard(modifier: Modifier = Modifier) {
     AppCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SkeletonBlock(Modifier.size(44.dp))
+            SkeletonBlock(Modifier.size(40.dp))
             Spacer(Modifier.width(Spacing.sm))
             Column(Modifier.weight(1f)) {
                 SkeletonBlock(Modifier.fillMaxWidth(0.62f).height(14.dp))

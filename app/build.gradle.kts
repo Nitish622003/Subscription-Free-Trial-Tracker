@@ -1,10 +1,12 @@
 import java.util.Properties
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 val keystorePropsFile = rootProject.file("key.properties")
@@ -15,7 +17,9 @@ val keystoreProps = Properties().apply {
 android {
     namespace = "com.app.myapplication"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -83,6 +87,35 @@ android {
         // Play Services / AndroidX / Firebase for other languages.
         localeFilters += listOf("en", "es", "hi", "pt-rBR")
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+// Robolectric native-graphics rendering for Roborazzi JVM screenshot tests.
+// JDK 17+ strongly encapsulates internals Robolectric reflects into, on every test JVM.
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+    maxHeapSize = "1536m"
+    jvmArgs(
+        "--add-opens", "java.base/java.lang=ALL-UNNAMED",
+        "--add-opens", "java.base/java.lang.reflect=ALL-UNNAMED",
+        "--add-opens", "java.base/java.io=ALL-UNNAMED",
+        "--add-opens", "java.base/java.nio=ALL-UNNAMED",
+        "--add-opens", "java.base/java.nio.charset=ALL-UNNAMED",
+        "--add-opens", "java.base/java.util=ALL-UNNAMED",
+        "--add-opens", "java.base/java.util.concurrent=ALL-UNNAMED",
+        "--add-opens", "java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+        "--add-opens", "java.base/jdk.internal.util=ALL-UNNAMED",
+        "--add-opens", "java.base/sun.nio.ch=ALL-UNNAMED",
+        "--add-opens", "java.base/sun.nio.cs=ALL-UNNAMED",
+        "--add-opens", "java.base/sun.security.ssl=ALL-UNNAMED",
+        "--add-opens", "java.base/sun.security.util=ALL-UNNAMED",
+        "--add-opens", "java.desktop/java.awt.font=ALL-UNNAMED",
+        "--add-opens", "java.desktop/java.awt.image=ALL-UNNAMED"
+    )
 }
 
 ksp {
@@ -98,6 +131,9 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    // Expressive tonal color engine + squircle geometry for the 3-layer Home.
+    implementation(libs.materialKolor)
+    implementation(libs.squircleShape)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // App dependencies (Renewal Tracker MVP)
@@ -130,6 +166,11 @@ dependencies {
     // re-add `implementation(libs.googleid)` after a Kotlin 2.4 upgrade.
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

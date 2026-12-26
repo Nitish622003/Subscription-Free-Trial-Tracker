@@ -214,9 +214,11 @@ class LayerEightSettingsTest {
         val hubSpec = SettingsRoute.destinationSpec()
         assertTrue(hubSpec.topLevel)
         assertFalse(hubSpec.hidesDock)
-        assertTrue(hubSpec.showsAddAction)
+        assertFalse(hubSpec.showsAddAction)
         assertEquals(PaneBehavior.FULL_SCREEN, hubSpec.paneBehavior)
 
+        // Mock chrome: Settings sub-screens keep the bottom dock visible with the
+        // Settings tab active, so they behave like top-level chrome without a FAB.
         listOf(
             SettingsAccountRoute,
             SettingsPremiumRoute,
@@ -228,8 +230,7 @@ class LayerEightSettingsTest {
         ).forEach { route ->
             val spec = route.destinationSpec()
             val label = route.javaClass.simpleName
-            assertFalse("$label must not be top level", spec.topLevel)
-            assertTrue("$label must hide the dock", spec.hidesDock)
+            assertTrue("$label must keep the dock", !spec.hidesDock)
             assertFalse("$label must hide the FAB", spec.showsAddAction)
             assertEquals(PaneBehavior.FULL_SCREEN, spec.paneBehavior)
         }

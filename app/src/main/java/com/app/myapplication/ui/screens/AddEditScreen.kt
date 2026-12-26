@@ -5,6 +5,16 @@ import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +34,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,14 +65,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.CURRENCIES
 import com.app.myapplication.data.CustomTemplate
+import com.app.myapplication.data.DetectedDraft
 import com.app.myapplication.data.FormDraft
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.data.TEMPLATES
@@ -78,17 +95,23 @@ import com.app.myapplication.ui.components.AppButton
 import com.app.myapplication.ui.components.AppButtonStyle
 import com.app.myapplication.ui.components.AppCard
 import com.app.myapplication.ui.components.HeroRingDecoration
-import com.app.myapplication.ui.components.AppDatePickerDialog
 import com.app.myapplication.ui.components.AppDialog
 import com.app.myapplication.ui.components.AppDropdownField
 import com.app.myapplication.ui.components.AppFilterChip
 import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppPickerField
+import com.app.myapplication.ui.components.AppSegmentedControl
 import com.app.myapplication.ui.components.AppSheet
 import com.app.myapplication.ui.components.AppTextField
 import com.app.myapplication.ui.components.AppTimePicker
 import com.app.myapplication.ui.components.AppTopBar
+import com.app.myapplication.ui.components.EmeraldPill
 import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.MetalPassCard
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.StitchSwitch
+import com.app.myapplication.ui.components.TrackPill
 import com.app.myapplication.ui.components.ListRow
 import com.app.myapplication.ui.components.MultiLeadDaysPicker
 import com.app.myapplication.ui.components.Overline
@@ -100,10 +123,12 @@ import com.app.myapplication.ui.components.categoryLabel
 import com.app.myapplication.ui.components.formatDate
 import com.app.myapplication.ui.components.recurrenceLabel
 import com.app.myapplication.ui.components.rememberAppTimePickerState
+import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.localizedValidationMessage
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.toColor
 import java.time.LocalDate
 import java.util.Currency
@@ -125,6 +150,7 @@ fun AddEditScreen(
     existing: RenewalItem?,
     onDone: () -> Unit,
     onBack: () -> Unit,
+    onOpenDrafts: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -137,6 +163,7 @@ fun AddEditScreen(
     )
     val defaultLead by vm.settings.defaultLeadDays.collectAsStateWithLifecycle(initialValue = 2)
     val items by vm.items.collectAsStateWithLifecycle()
+    val pendingDrafts by vm.pendingDrafts.collectAsStateWithLifecycle()
     val customTemplates by vm.templates.collectAsStateWithLifecycle()
     val isPremium by vm.isPremium.collectAsStateWithLifecycle()
     val canAdd = remember(items, isPremium) { vm.canAdd() }
@@ -144,21 +171,24 @@ fun AddEditScreen(
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
-    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "Claude Pro") }
     var categoryKey by rememberSaveable(existing?.id) {
-        mutableStateOf((existing?.category ?: RenewalCategory.SUBSCRIPTION).name)
+        mutableStateOf((existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name)
     }
     var recurrenceKey by rememberSaveable(existing?.id) {
         mutableStateOf((existing?.recurrence ?: Recurrence.MONTHLY).name)
     }
     var costText by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "")
+        mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00")
     }
     var currency by rememberSaveable(existing?.id, defaultCurrency) {
         mutableStateOf(existing?.currencyCode ?: defaultCurrency)
     }
     var pickedEpochDay by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(7).toEpochDay())
+        mutableStateOf(existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay())
+    }
+    var paymentMethod by rememberSaveable(existing?.id) {
+        mutableStateOf(existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY)
     }
     var lead by rememberSaveable(existing?.id, defaultLead) {
         mutableStateOf(existing?.reminderLeadDays ?: defaultLead)
@@ -179,6 +209,10 @@ fun AddEditScreen(
     }
     var showTemplates by rememberSaveable(existing?.id) { mutableStateOf(existing == null) }
     var query by remember { mutableStateOf("") }
+    var showReminderDetails by rememberSaveable { mutableStateOf(false) }
+    var showCategorySheet by remember { mutableStateOf(false) }
+    var showPaymentSheet by remember { mutableStateOf(false) }
+    var loadedDraftName by rememberSaveable { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -220,30 +254,32 @@ fun AddEditScreen(
     )
 
     fun hasUnsavedInput(): Boolean {
-        val baseName = existing?.name ?: ""
-        val baseCost = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: ""
+        val baseName = existing?.name ?: "Claude Pro"
+        val baseCost = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00"
         val baseNotes = existing?.notes ?: ""
-        val basePicked = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(7).toEpochDay()
+        val basePicked = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay()
         val baseLead = existing?.reminderLeadDays ?: defaultLead
-        val baseCategory = (existing?.category ?: RenewalCategory.SUBSCRIPTION).name
+        val baseCategory = (existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name
         val baseRecurrence = (existing?.recurrence ?: Recurrence.MONTHLY).name
         val baseCurrency = existing?.currencyCode ?: defaultCurrency
         val baseReminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
         val baseExtraLeads = existing?.extraReminderLeadDays ?: ""
+        val basePayment = existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY
         return name != baseName || costText != baseCost || notes != baseNotes ||
             pickedEpochDay != basePicked || lead != baseLead || categoryKey != baseCategory ||
             recurrenceKey != baseRecurrence || currency != baseCurrency ||
-            templateKey != existing?.templateKey ||
+            templateKey != existing?.templateKey || paymentMethod != basePayment ||
             reminderTime != baseReminderTime || extraLeadCsv != baseExtraLeads
     }
 
     fun resetToDefaults() {
-        name = existing?.name ?: ""
-        categoryKey = (existing?.category ?: RenewalCategory.SUBSCRIPTION).name
+        name = existing?.name ?: "Claude Pro"
+        categoryKey = (existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name
         recurrenceKey = (existing?.recurrence ?: Recurrence.MONTHLY).name
-        costText = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: ""
+        costText = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00"
         currency = existing?.currencyCode ?: defaultCurrency
-        pickedEpochDay = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(7).toEpochDay()
+        pickedEpochDay = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay()
+        paymentMethod = existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY
         lead = existing?.reminderLeadDays ?: defaultLead
         reminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
         extraLeadCsv = existing?.extraReminderLeadDays ?: ""
@@ -426,6 +462,30 @@ fun AddEditScreen(
         showTemplates = false
     }
 
+    fun applyDraftToForm(draft: DetectedDraft) {
+        val draftName = draft.parsedName?.takeIf { it.isNotBlank() } ?: draft.title
+        name = draftName.take(Validation.MAX_NAME_LEN)
+        draft.parsedCostMinor?.let { minor ->
+            costText = MoneyUtils.minorToText(minor)
+            isFree = minor == 0L
+        }
+        draft.parsedCurrencyCode?.takeIf { it.isNotBlank() }?.let { currency = it }
+        draft.parsedEpochDay?.let { pickedEpochDay = it }
+        val combined = draft.title + " " + draft.text + " " + draftName
+        if (combined.contains("trial", ignoreCase = true)) {
+            categoryKey = RenewalCategory.TRIAL.name
+            recurrenceKey = Recurrence.ONE_TIME.name
+        } else {
+            categoryKey = RenewalCategory.PRODUCTIVITY_AI.name
+            recurrenceKey = Recurrence.MONTHLY.name
+        }
+        loadedDraftName = draftName
+        nameError = null
+        costError = null
+        formError = null
+        showTemplates = false
+    }
+
     fun saveItem() {
         nameError = Validation.validateName(name)
         costError = if (isFree) null else Validation.validateCostText(costText)
@@ -485,7 +545,8 @@ fun AddEditScreen(
                     cancelledAtEpochDay = existing?.cancelledAtEpochDay,
                     cancelReason = existing?.cancelReason,
                     reminderTimeMinutes = ReminderPlan.sanitizeTimeMinutes(reminderTime),
-                    extraReminderLeadDays = saveExtraCsv
+                    extraReminderLeadDays = saveExtraCsv,
+                    paymentMethod = paymentMethod.take(40)
                 )
                 if (existing == null) vm.save(item) else vm.update(item)
                 formFinished = true
@@ -498,9 +559,13 @@ fun AddEditScreen(
     Box(
         Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .imePadding()
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             AppTopBar(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(
@@ -510,10 +575,18 @@ fun AddEditScreen(
                     if (!formFinished && draftReady && hasUnsavedInput()) vm.saveFormDraft(buildDraft())
                     onBack()
                 },
-                backContentDescription = backLabel
+                backContentDescription = backLabel,
+                actions = {
+                    EmeraldPill(
+                        text = stringResource(
+                            if (category == RenewalCategory.TRIAL) R.string.cat_trial else R.string.cat_subscription
+                        )
+                    )
+                }
             )
             LazyColumn(
                 modifier = Modifier
+                    .widthIn(max = 412.dp)
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
@@ -524,13 +597,102 @@ fun AddEditScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
+                if (existing == null) {
+                    item(key = "type-toggle", contentType = "type_toggle") {
+                        AppSegmentedControl(
+                            options = listOf(
+                                stringResource(R.string.cat_subscription),
+                                stringResource(R.string.cat_trial)
+                            ),
+                            selectedIndex = if (category == RenewalCategory.TRIAL) 1 else 0,
+                            onSelect = { index ->
+                                if (index == 1) {
+                                    categoryKey = RenewalCategory.TRIAL.name
+                                    recurrenceKey = Recurrence.ONE_TIME.name
+                                } else {
+                                    categoryKey = RenewalCategory.PRODUCTIVITY_AI.name
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                if (existing == null) {
+                    item(key = "saved-drafts", contentType = "saved_drafts") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.add_saved_drafts),
+                                        style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                        color = Stitch.ink
+                                    )
+                                    TrackPill(text = pendingDrafts.size.toString())
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (loadedDraftName.isNotBlank()) {
+                                            stringResource(R.string.add_loaded_draft, loadedDraftName)
+                                        } else {
+                                            stringResource(R.string.add_auto_saved_offline)
+                                        },
+                                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                        color = Stitch.emeraldInk,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.add_manage_all),
+                                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                        color = Stitch.ink,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenDrafts)
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            if (pendingDrafts.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.add_no_drafts_yet),
+                                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                    color = Stitch.slate,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                )
+                            } else {
+                                val nowMs = remember { System.currentTimeMillis() }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(items = pendingDrafts, key = { "strip-" + it.id }) { draft ->
+                                        DraftStripCard(
+                                            draft = draft,
+                                            nowMs = nowMs,
+                                            onReuse = { applyDraftToForm(draft) },
+                                            onRemove = { vm.dismissDraft(draft) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (existing == null && !canAdd) {
                     item(key = "free-limit-banner", contentType = "banner") {
                         InfoBanner(
                             text = stringResource(R.string.free_limit_banner),
-                            icon = AppIcons.Lock,
-                            container = RenewalTheme.colors.warningContainer.toColor(),
-                            content = RenewalTheme.colors.onWarningContainer.toColor()
+                            icon = Ms.Lock,
+                            container = Stitch.amberPill,
+                            content = Stitch.amberInk
                         )
                     }
                 }
@@ -538,7 +700,7 @@ fun AddEditScreen(
                     item(key = "draft-restored-banner", contentType = "banner") {
                         InfoBanner(
                             text = stringResource(R.string.draft_restored),
-                            icon = AppIcons.Refresh,
+                            icon = Ms.Sync,
                             actionLabel = stringResource(R.string.draft_discard),
                             onAction = {
                                 resetToDefaults()
@@ -552,90 +714,97 @@ fun AddEditScreen(
                     item(key = "ocr-notice-banner", contentType = "banner") {
                         InfoBanner(
                             text = notice,
-                            icon = if (ocrSucceeded) AppIcons.CheckCircle else AppIcons.AlertTriangle,
+                            icon = if (ocrSucceeded) Ms.CheckCircle else Ms.Error,
                             actionLabel = stringResource(R.string.dismiss_action),
                             onAction = { ocrNotice = null },
-                            container = if (ocrSucceeded) {
-                                RenewalTheme.colors.successContainer.toColor()
-                            } else {
-                                RenewalTheme.colors.errorContainer.toColor()
-                            },
-                            content = if (ocrSucceeded) {
-                                RenewalTheme.colors.onSuccessContainer.toColor()
-                            } else {
-                                RenewalTheme.colors.onErrorContainer.toColor()
-                            }
+                            container = if (ocrSucceeded) Stitch.emeraldPill else Stitch.crimsonPill,
+                            content = if (ocrSucceeded) Stitch.emeraldInk else Stitch.crimsonInk
                         )
                     }
                 }
 
                 if (existing == null) {
-                    item(key = "quick-add-hero", contentType = "hero") {
-                        val hero = RenewalTheme.colors
-                        val heroShape = RenewalTheme.shapes.shape
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(heroShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(hero.heroStart.toColor(), hero.heroEnd.toColor())
-                                    ),
-                                    heroShape
-                                )
-                        ) {
-                            HeroRingDecoration(Modifier.matchParentSize())
-                            Column(Modifier.padding(Spacing.lg)) {
-                                Overline(
-                                    text = stringResource(R.string.quick_add_label),
-                                    color = hero.onHeroMuted.toColor()
-                                )
-                                Spacer(Modifier.height(Spacing.xxs))
+                    item(key = "quick-fill", contentType = "quick_fill") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.service_label),
-                                    style = RenewalTheme.typography.headlineSmall,
-                                    color = hero.onHero.toColor()
+                                    text = stringResource(R.string.add_quick_fill),
+                                    style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                    color = Stitch.ink
                                 )
-                                Spacer(Modifier.height(Spacing.md))
-                                val quickAddButtons: @Composable (Modifier) -> Unit = { buttonModifier ->
+                                Text(
+                                    text = stringResource(R.string.add_tap_to_prefill),
+                                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                    color = Stitch.slate
+                                )
+                            }
+                            val presets = listOf("claude", "notion", "youtube_premium", "google_one")
+                                .mapNotNull { key -> pickerTemplates.firstOrNull { it.key == key } }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(items = presets, key = { "preset-" + it.key }) { preset ->
+                                    QuickFillPresetPill(
+                                        name = preset.name,
+                                        tileColor = when (preset.key) {
+                                            "claude" -> Stitch.obsidian
+                                            "notion" -> Stitch.ink
+                                            "youtube_premium" -> Stitch.crimson
+                                            else -> Stitch.cobalt
+                                        },
+                                        onClick = { applyTemplate(preset) }
+                                    )
+                                }
+                            }
+                            if (stackQuickAdd) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                     AppButton(
                                         label = if (scanning) scanningReceiptLabel else scanReceiptLabel,
                                         onClick = { photoPicker.launch("image/*") },
-                                        modifier = buttonModifier,
+                                        modifier = Modifier.fillMaxWidth(),
                                         style = AppButtonStyle.TONAL,
                                         icon = AppIcons.Scan,
                                         enabled = !scanning,
                                         loading = scanning,
                                         compact = true
                                     )
-                                    if (showTemplates) {
-                                        AppButton(
-                                            label = stringResource(R.string.custom_entry_action),
-                                            onClick = { showTemplates = false },
-                                            modifier = buttonModifier,
-                                            style = AppButtonStyle.TONAL,
-                                            icon = AppIcons.Edit,
-                                            compact = true
-                                        )
-                                    } else {
-                                        AppButton(
-                                            label = stringResource(R.string.quick_add_label),
-                                            onClick = { showTemplates = true },
-                                            modifier = buttonModifier,
-                                            style = AppButtonStyle.TONAL,
-                                            icon = AppIcons.Sparkles,
-                                            compact = true
-                                        )
-                                    }
+                                    AppButton(
+                                        label = stringResource(
+                                            if (showTemplates) R.string.custom_entry_action else R.string.quick_add_label
+                                        ),
+                                        onClick = { showTemplates = !showTemplates },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        style = AppButtonStyle.TONAL,
+                                        icon = if (showTemplates) AppIcons.Edit else AppIcons.Sparkles,
+                                        compact = true
+                                    )
                                 }
-                                if (stackQuickAdd) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                        quickAddButtons(Modifier.fillMaxWidth())
-                                    }
-                                } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                        quickAddButtons(Modifier.weight(1f))
-                                    }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    AppButton(
+                                        label = if (scanning) scanningReceiptLabel else scanReceiptLabel,
+                                        onClick = { photoPicker.launch("image/*") },
+                                        modifier = Modifier.weight(1f),
+                                        style = AppButtonStyle.TONAL,
+                                        icon = AppIcons.Scan,
+                                        enabled = !scanning,
+                                        loading = scanning,
+                                        compact = true
+                                    )
+                                    AppButton(
+                                        label = stringResource(
+                                            if (showTemplates) R.string.custom_entry_action else R.string.quick_add_label
+                                        ),
+                                        onClick = { showTemplates = !showTemplates },
+                                        modifier = Modifier.weight(1f),
+                                        style = AppButtonStyle.TONAL,
+                                        icon = if (showTemplates) AppIcons.Edit else AppIcons.Sparkles,
+                                        compact = true
+                                    )
                                 }
                             }
                         }
@@ -669,7 +838,7 @@ fun AddEditScreen(
                                 Text(
                                     text = stringResource(R.string.no_matching_items),
                                     style = RenewalTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = Stitch.slate
                                 )
                             }
                         } else {
@@ -696,7 +865,7 @@ fun AddEditScreen(
 
                 item(key = "form-service", contentType = "form_card") {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
-                        FormSectionLabel(stringResource(R.string.service_label))
+                        FormSectionLabel(stringResource(R.string.add_service_name))
                         Spacer(Modifier.height(Spacing.sm))
                         AppTextField(
                             value = name,
@@ -713,38 +882,63 @@ fun AddEditScreen(
                                 imeAction = ImeAction.Next
                             )
                         )
-                        Spacer(Modifier.height(Spacing.md))
-                        Text(
-                            text = stringResource(R.string.category_label),
-                            style = RenewalTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            RenewalCategory.entries.forEach { option ->
-                                AppFilterChip(
-                                    label = categoryLabel(option),
-                                    selected = category == option,
-                                    onClick = {
-                                        categoryKey = option.name
-                                        if (option == RenewalCategory.TRIAL) {
-                                            recurrenceKey = Recurrence.ONE_TIME.name
-                                        }
-                                    },
-                                    leadingIcon = categoryIcon(option)
-                                )
-                            }
-                        }
                     }
                 }
 
                 item(key = "form-billing", contentType = "form_card") {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
-                        FormSectionLabel(stringResource(R.string.billing_label))
+                        FormSectionLabel(stringResource(R.string.add_billing_amount))
                         Spacer(Modifier.height(Spacing.sm))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            AppTextField(
+                                value = costText,
+                                onValueChange = { value ->
+                                    costText = value.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                                    costError = null
+                                },
+                                label = stringResource(R.string.cost_label),
+                                placeholder = MoneyUtils.minorToText(0L),
+                                isError = costError != null,
+                                supportingText = costErrorText,
+                                enabled = !isFree,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next
+                                ),
+                                modifier = Modifier.weight(0.85f)
+                            )
+                            AppPickerField(
+                                label = stringResource(R.string.currency_label),
+                                value = currency,
+                                onClick = { showCurrencyPicker = true },
+                                leadingIcon = Ms.CreditCard,
+                                modifier = Modifier.weight(1.15f)
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.xs))
+                        SwitchRow(
+                            title = stringResource(R.string.free_label),
+                            subtitle = stringResource(R.string.cost_free_hint),
+                            checked = isFree,
+                            onCheckedChange = { checked ->
+                                isFree = checked
+                                if (checked) {
+                                    costText = ""
+                                    costError = null
+                                }
+                            }
+                        )
+                        Spacer(Modifier.height(Spacing.md))
+                        Text(
+                            text = stringResource(R.string.add_billing_cycle),
+                            style = RenewalTheme.typography.labelMedium,
+                            color = Stitch.slate
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                             verticalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -774,133 +968,306 @@ fun AddEditScreen(
                                 )
                             )
                         }
-                        Spacer(Modifier.height(Spacing.md))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            AppTextField(
-                                value = costText,
-                                onValueChange = { value ->
-                                    costText = value.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
-                                    costError = null
-                                },
-                                label = stringResource(R.string.cost_label),
-                                placeholder = MoneyUtils.minorToText(0L),
-                                isError = costError != null,
-                                supportingText = costErrorText,
-                                enabled = !isFree,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                            AppPickerField(
-                                label = stringResource(R.string.currency_label),
-                                value = currency,
-                                onClick = { showCurrencyPicker = true },
-                                leadingIcon = AppIcons.Wallet,
-                                modifier = Modifier.weight(0.9f)
-                            )
-                        }
-                        Spacer(Modifier.height(Spacing.xs))
-                        SwitchRow(
-                            title = stringResource(R.string.free_label),
-                            subtitle = stringResource(R.string.cost_free_hint),
-                            checked = isFree,
-                            onCheckedChange = { checked ->
-                                isFree = checked
-                                if (checked) {
-                                    costText = ""
-                                    costError = null
-                                }
-                            }
-                        )
                     }
                 }
 
                 item(key = "form-schedule", contentType = "form_card") {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        FormSectionLabel(stringResource(R.string.date_section_label))
-                        Spacer(Modifier.height(Spacing.sm))
-                        AppPickerField(
-                            label = stringResource(
-                                if (category == RenewalCategory.TRIAL) {
-                                    R.string.trial_end_date_label
-                                } else {
-                                    R.string.next_renewal_date_label
-                                }
-                            ),
-                            value = formatDate(pickedEpochDay),
-                            onClick = { showDatePicker = true },
-                            leadingIcon = AppIcons.Calendar
-                        )
-                        Spacer(Modifier.height(Spacing.lg))
-                        FormSectionLabel(stringResource(R.string.reminder_section_label))
-                        Spacer(Modifier.height(Spacing.sm))
-                        AppPickerField(
-                            label = stringResource(R.string.reminder_time_label),
-                            value = ReminderPlan.formatTime(reminderTime, is24Hour, locale),
-                            onClick = { showTimePicker = true },
-                            leadingIcon = AppIcons.Clock
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        Text(
-                            text = stringResource(R.string.reminder_leads_title),
-                            style = RenewalTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(Spacing.xxs))
-                        Text(
-                            text = stringResource(R.string.reminder_leads_hint),
-                            style = RenewalTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        MultiLeadDaysPicker(
-                            selected = selectedLeads,
-                            onSelectionChange = { newLeads ->
-                                val (newPrimary, newExtras) = ReminderPlan.encodeLeads(newLeads, lead)
-                                lead = newPrimary
-                                extraLeadCsv = newExtras
-                            }
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        val leadLabels = selectedLeads.sorted().map { days ->
-                            if (days == 0) stringResource(R.string.lead_on_day)
-                            else pluralStringResource(R.plurals.days_count, days, days)
-                        }
-                        val leadTemplate = stringResource(R.string.meta_pair)
-                        val leadsText = leadLabels.drop(1).fold(leadLabels.firstOrNull().orEmpty()) { acc, label ->
-                            String.format(locale, leadTemplate, acc, label)
-                        }
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RenewalTheme.shapes.shape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    val pickedDateFormatter = rememberDateFormatter("MMM d, yyyy")
+                    val pickedText = LocalDate.ofEpochDay(pickedEpochDay).format(pickedDateFormatter)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Text(
+                                text = stringResource(R.string.add_schedule_details),
+                                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                color = Stitch.ink
+                            )
+                            Text(
+                                text = stringResource(R.string.add_offline_first),
+                                style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                color = Stitch.slate
+                            )
+                        }
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
+                            // Next billing date row.
                             Row(
-                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Icon(
-                                    imageVector = AppIcons.Bell,
+                                    imageVector = Ms.Event,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Spacer(Modifier.width(Spacing.xs))
                                 Text(
                                     text = stringResource(
-                                        R.string.reminder_preview_line,
-                                        ReminderPlan.formatTime(reminderTime, is24Hour, locale),
-                                        leadsText
+                                        if (category == RenewalCategory.TRIAL) {
+                                            R.string.trial_end_date_label
+                                        } else {
+                                            R.string.add_next_billing_date
+                                        }
                                     ),
-                                    style = RenewalTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    color = Stitch.ink,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Stitch.canvas)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { showDatePicker = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = pickedText,
+                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                                        color = Stitch.ink,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        imageVector = Ms.ExpandMore,
+                                        contentDescription = null,
+                                        tint = Stitch.slate,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(Layout.hairline)
+                                    .background(Stitch.track)
+                            )
+                            // Category row.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Ms.Category,
+                                    contentDescription = null,
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.category_label),
+                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    color = Stitch.ink,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Stitch.canvas)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { showCategorySheet = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = categoryLabel(category),
+                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                        color = Stitch.ink,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        imageVector = Ms.ExpandMore,
+                                        contentDescription = null,
+                                        tint = Stitch.slate,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(Layout.hairline)
+                                    .background(Stitch.track)
+                            )
+                            // Payment method row.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Ms.CreditCard,
+                                    contentDescription = null,
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.add_payment_method),
+                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    color = Stitch.ink,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Stitch.canvas)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { showPaymentSheet = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = paymentMethod,
+                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                                        color = Stitch.ink,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        imageVector = Ms.ExpandMore,
+                                        contentDescription = null,
+                                        tint = Stitch.slate,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(Layout.hairline)
+                                    .background(Stitch.track)
+                            )
+                            // Renewal alert row.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Ms.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.add_renewal_alert),
+                                        style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                        color = Stitch.ink,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = when {
+                                            lead <= 0 -> stringResource(R.string.add_notify_today)
+                                            lead == 1 -> stringResource(R.string.add_notify_1day)
+                                            else -> stringResource(R.string.add_notify_before, lead)
+                                        },
+                                        style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                        color = Stitch.slate,
+                                        maxLines = 1
+                                    )
+                                }
+                                StitchSwitch(
+                                    checked = lead > 0,
+                                    onCheckedChange = { enabled ->
+                                        lead = if (enabled) defaultLead.coerceAtLeast(1) else 0
+                                    }
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.add_reminder_details),
+                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            color = Stitch.emeraldInk,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                    showReminderDetails = !showReminderDetails
+                                }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                        if (showReminderDetails) {
+                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                                FormSectionLabel(stringResource(R.string.reminder_section_label))
+                                Spacer(Modifier.height(Spacing.sm))
+                                AppPickerField(
+                                    label = stringResource(R.string.reminder_time_label),
+                                    value = ReminderPlan.formatTime(reminderTime, is24Hour, locale),
+                                    onClick = { showTimePicker = true },
+                                    leadingIcon = Ms.Timer
+                                )
+                                Spacer(Modifier.height(Spacing.sm))
+                                Text(
+                                    text = stringResource(R.string.reminder_leads_title),
+                                    style = RenewalTheme.typography.titleSmall,
+                                    color = Stitch.ink
+                                )
+                                Spacer(Modifier.height(Spacing.xxs))
+                                Text(
+                                    text = stringResource(R.string.reminder_leads_hint),
+                                    style = RenewalTheme.typography.bodySmall,
+                                    color = Stitch.slate
+                                )
+                                Spacer(Modifier.height(Spacing.xs))
+                                MultiLeadDaysPicker(
+                                    selected = selectedLeads,
+                                    onSelectionChange = { newLeads ->
+                                        val (newPrimary, newExtras) = ReminderPlan.encodeLeads(newLeads, lead)
+                                        lead = newPrimary
+                                        extraLeadCsv = newExtras
+                                    }
+                                )
+                                Spacer(Modifier.height(Spacing.xs))
+                                val leadLabels = selectedLeads.sorted().map { days ->
+                                    if (days == 0) stringResource(R.string.lead_on_day)
+                                    else pluralStringResource(R.plurals.days_count, days, days)
+                                }
+                                val leadTemplate = stringResource(R.string.meta_pair)
+                                val leadsText = leadLabels.drop(1).fold(leadLabels.firstOrNull().orEmpty()) { acc, label ->
+                                    String.format(locale, leadTemplate, acc, label)
+                                }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RenewalTheme.shapes.shape,
+                                    color = Stitch.canvas
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Ms.Notifications,
+                                            contentDescription = null,
+                                            tint = Stitch.emeraldInk,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(Spacing.xs))
+                                        Text(
+                                            text = stringResource(
+                                                R.string.reminder_preview_line,
+                                                ReminderPlan.formatTime(reminderTime, is24Hour, locale),
+                                                leadsText
+                                            ),
+                                            style = RenewalTheme.typography.bodySmall,
+                                            color = Stitch.slate
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -913,7 +1280,7 @@ fun AddEditScreen(
                         Text(
                             text = stringResource(R.string.save_template_dialog_body),
                             style = RenewalTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Stitch.slate
                         )
                         Spacer(Modifier.height(Spacing.sm))
                         AppButton(
@@ -953,7 +1320,7 @@ fun AddEditScreen(
                         Text(
                             text = stringResource(R.string.notes_counter, notes.length, Validation.MAX_NOTES_LEN),
                             style = RenewalTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Stitch.slate,
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .padding(top = Spacing.xxs)
@@ -963,43 +1330,115 @@ fun AddEditScreen(
             }
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .background(Stitch.card)
                 // The root already handles the IME; only add the navigation-bar inset while
                 // the keyboard is closed so the bar never floats twice above the keyboard.
                 .then(if (imeVisible) Modifier else Modifier.navigationBarsPadding())
-                .padding(horizontal = Layout.edge, vertical = Spacing.sm)
         ) {
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RenewalTheme.shapes.pillShape,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentPadding = PaddingValues(Spacing.xxs)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(Layout.hairline)
+                    .background(Stitch.hairline)
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 412.dp)
+                    .fillMaxWidth()
             ) {
                 if (formError != null) {
                     Text(
                         text = formError.orEmpty(),
-                        style = RenewalTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xxs)
+                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        color = Stitch.crimsonInk,
+                        modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.xxs)
                     )
                 }
-                AppButton(
-                    label = stringResource(
-                        if (existing == null) R.string.save_reminder else R.string.save_changes
-                    ),
-                    onClick = { saveItem() },
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = AppIcons.Check
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Stitch.canvas)
+                            .clickable {
+                                if (!formFinished && draftReady && hasUnsavedInput()) vm.saveFormDraft(buildDraft())
+                                onBack()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cancel_label),
+                            style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                            color = Stitch.ink
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Stitch.canvas)
+                            .clickable {
+                                vm.saveFormDraft(buildDraft())
+                                onBack()
+                            }
+                            .padding(horizontal = 8.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Ms.BookmarkAdd,
+                            contentDescription = null,
+                            tint = Stitch.ink,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.add_save_draft_action),
+                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            color = Stitch.ink,
+                            modifier = Modifier.padding(start = 5.dp),
+                            maxLines = 1
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(Stitch.emeraldInk)
+                            .clickable { saveItem() }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Ms.Check,
+                            contentDescription = null,
+                            tint = Stitch.white,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(
+                                if (existing == null) R.string.add_save_subscription else R.string.save_changes
+                            ),
+                            style = StitchType.sans(12.5.sp, FontWeight.Bold, lineHeight = 17.sp),
+                            color = Stitch.white,
+                            modifier = Modifier.padding(start = 6.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }
 
     if (showDatePicker) {
-        AppDatePickerDialog(
+        StitchDatePickerDialog(
             initialEpochDay = pickedEpochDay,
             onDismiss = { showDatePicker = false },
             onConfirm = { epochDay ->
@@ -1007,6 +1446,80 @@ fun AddEditScreen(
                 showDatePicker = false
             }
         )
+    }
+
+    if (showCategorySheet) {
+        AppSheet(onDismissRequest = { showCategorySheet = false }) {
+            Text(
+                text = stringResource(R.string.category_label),
+                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                color = Stitch.ink
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                RenewalCategory.entries.forEach { option ->
+                    AppFilterChip(
+                        label = categoryLabel(option),
+                        selected = category == option,
+                        onClick = {
+                            categoryKey = option.name
+                            if (option == RenewalCategory.TRIAL) {
+                                recurrenceKey = Recurrence.ONE_TIME.name
+                            }
+                            showCategorySheet = false
+                        },
+                        leadingIcon = categoryIcon(option)
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPaymentSheet) {
+        AppSheet(onDismissRequest = { showPaymentSheet = false }) {
+            Text(
+                text = stringResource(R.string.add_payment_method),
+                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                color = Stitch.ink
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                PAYMENT_OPTIONS.forEach { option ->
+                    val selected = paymentMethod == option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(if (selected) Stitch.emeraldPill else Stitch.canvas)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                paymentMethod = option
+                                showPaymentSheet = false
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = option,
+                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                            color = Stitch.ink,
+                            maxLines = 1
+                        )
+                        if (selected) {
+                            Icon(
+                                imageVector = Ms.Check,
+                                contentDescription = null,
+                                tint = Stitch.emeraldInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showTimePicker) {
@@ -1018,14 +1531,14 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showTimePicker = false }) {
             Text(
                 text = stringResource(R.string.reminder_time_picker_title),
-                style = RenewalTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.xxs))
             Text(
                 text = stringResource(R.string.reminder_time_picker_body),
                 style = RenewalTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Stitch.slate
             )
             Spacer(Modifier.height(Spacing.md))
             Column(
@@ -1101,8 +1614,8 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showCurrencyPicker = false }) {
             Text(
                 text = stringResource(R.string.currency_picker_title),
-                style = RenewalTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
             LazyColumn(
@@ -1121,9 +1634,9 @@ fun AddEditScreen(
                         trailingContent = if (code == currency) {
                             {
                                 Icon(
-                                    imageVector = AppIcons.Check,
+                                    imageVector = Ms.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = Stitch.emeraldInk
                                 )
                             }
                         } else {
@@ -1140,12 +1653,505 @@ fun AddEditScreen(
     }
 }
 
+/** Saved-draft strip card from the mock Add screen (216dp, reuse + remove). */
+@Composable
+private fun DraftStripCard(
+    draft: DetectedDraft,
+    nowMs: Long,
+    onReuse: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val draftName = draft.parsedName?.takeIf { it.isNotBlank() }
+        ?: draft.title.trim().ifBlank { "Untitled draft" }
+    val amount = MoneyUtils.format(
+        draft.parsedCostMinor ?: 0L,
+        draft.parsedCurrencyCode?.takeIf { it.isNotBlank() } ?: MoneyUtils.defaultCurrencyCode()
+    )
+    val cycle = draft.text.substringBefore("\u00b7").trim().takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.rec_monthly)
+    val tag = if (draft.sourcePackage.isBlank()) {
+        stringResource(R.string.add_saved_template_tag)
+    } else {
+        val minutes = (((nowMs - draft.createdAtEpochMs) / 60_000L).coerceAtLeast(1L)).toInt()
+        stringResource(R.string.add_auto_saved_ago, minutes)
+    }
+    val removeLabel = stringResource(R.string.add_remove_draft, draftName)
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .width(216.dp)
+            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+            .clip(shape)
+            .background(Stitch.card)
+            .border(1.dp, Stitch.hairline, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReuse),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = draftName,
+                    style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                    color = Stitch.ink,
+                    maxLines = 1
+                )
+                Text(
+                    text = stringResource(R.string.meta_pair, amount, cycle),
+                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                    color = Stitch.ink,
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Stitch.canvas)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Ms.Close,
+                    contentDescription = removeLabel,
+                    tint = Stitch.slate,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(Layout.hairline)
+                .background(Stitch.track)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = tag,
+                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp),
+                color = Stitch.slate,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(R.string.add_reuse),
+                style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 15.sp),
+                color = Stitch.emeraldInk,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReuse)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+/** Quick-fill preset pill from the mock Add screen (monogram tile + service name). */
+@Composable
+private fun QuickFillPresetPill(
+    name: String,
+    tileColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+            .clip(CircleShape)
+            .background(Stitch.card)
+            .border(1.dp, Stitch.hairline, CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(tileColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = name.trim().firstOrNull()?.uppercase() ?: "S",
+                style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 13.sp),
+                color = Stitch.card,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = name,
+            style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp),
+            color = Stitch.ink,
+            maxLines = 1
+        )
+    }
+}
+
 /** Form group header: one step above field labels, below the screen title. */
 @Composable
 private fun FormSectionLabel(text: String) {
     Text(
         text = text,
-        style = RenewalTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurface
+        style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+        color = Stitch.ink
     )
+}
+
+// ---------------------------------------------------------------------------
+// Custom Stitch date picker (mock `DatePickerCard`): squircle dialog with
+// billing-date headline, quick chips, month grid and canvas/60 footer.
+// ---------------------------------------------------------------------------
+
+private val DATE_PICKER_WEEKDAYS = listOf("S", "M", "T", "W", "T", "F", "S")
+
+// Mock Add payment-method options (Add mock uses spaced bullets; Detail uses none).
+private const val PAYMENT_APPLE_PAY = "Apple Pay \u00b7 \u2022\u20224821"
+private const val PAYMENT_VISA = "Visa \u00b7 \u2022\u20221094"
+private const val PAYMENT_MANUAL = "Manual / Cash"
+private val PAYMENT_OPTIONS = listOf(PAYMENT_APPLE_PAY, PAYMENT_VISA, PAYMENT_MANUAL)
+
+@Composable
+private fun StitchDatePickerDialog(
+    initialEpochDay: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit
+) {
+    var pickedEpochDay by rememberSaveable { mutableStateOf(initialEpochDay) }
+    var monthStartEpochDay by rememberSaveable {
+        mutableStateOf(LocalDate.ofEpochDay(initialEpochDay).withDayOfMonth(1).toEpochDay())
+    }
+    val today = remember { LocalDate.now() }
+    val month = YearMonth.from(LocalDate.ofEpochDay(monthStartEpochDay))
+    val picked = LocalDate.ofEpochDay(pickedEpochDay)
+    val headlineFormatter = rememberDateFormatter("EEE, MMM d")
+    val monthFormatter = rememberDateFormatter("MMMM yyyy")
+    val yearFormatter = rememberDateFormatter("yyyy")
+    val quickChips = listOf(
+        stringResource(R.string.calendar_today) to today,
+        stringResource(R.string.dp_plus_days, 3) to today.plusDays(3),
+        stringResource(R.string.dp_end_of_month) to today.withDayOfMonth(today.lengthOfMonth())
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Stitch.scrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = Layout.edge),
+            contentAlignment = Alignment.Center
+        ) {
+            val cardShape = RoundedCornerShape(24.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 376.dp)
+                    .shadow(20.dp, cardShape)
+                    .clip(cardShape)
+                    .background(Stitch.card)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            ) {
+                // Header: "Select billing date" + year, headline + calendar icon, quick chips.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dp_select_billing_date).uppercase(),
+                            style = StitchType.sans(
+                                size = 11.sp,
+                                weight = FontWeight.SemiBold,
+                                lineHeight = 14.sp,
+                                tracking = 1.0.sp
+                            ),
+                            color = Stitch.slate
+                        )
+                        Text(
+                            text = month.format(yearFormatter),
+                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                            color = Stitch.slate
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = picked.format(headlineFormatter),
+                            style = StitchType.display(
+                                size = 26.sp,
+                                weight = FontWeight.ExtraBold,
+                                lineHeight = 32.sp,
+                                tracking = (-0.4).sp,
+                                tabular = true
+                            ),
+                            color = Stitch.ink,
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Stitch.canvas),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Ms.CalendarToday,
+                                contentDescription = null,
+                                tint = Stitch.slate,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickChips.forEach { (label, date) ->
+                            val active = picked == date
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) Stitch.emeraldPill else Stitch.canvas)
+                                    .clickable { pickedEpochDay = date.toEpochDay() }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp, tabular = true),
+                                    color = if (active) Stitch.emeraldInk else Stitch.ink,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Layout.hairline)
+                        .background(Stitch.track)
+                )
+                // Month header + weekday letters + day grid.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = month.format(monthFormatter),
+                            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp),
+                            color = Stitch.ink
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        monthStartEpochDay = month.minusMonths(1)
+                                            .atDay(1).toEpochDay()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Ms.ChevronLeft,
+                                    contentDescription = stringResource(R.string.calendar_prev_month),
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        monthStartEpochDay = month.plusMonths(1)
+                                            .atDay(1).toEpochDay()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Ms.ChevronRight,
+                                    contentDescription = stringResource(R.string.calendar_next_month),
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        DATE_PICKER_WEEKDAYS.forEach { letter ->
+                            Text(
+                                text = letter,
+                                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                                color = Stitch.slate,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    val leadingBlanks = (month.atDay(1).dayOfWeek.value + 6) % 7
+                    val cells = leadingBlanks + month.lengthOfMonth()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (0 until cells).chunked(7).forEach { weekCells ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                weekCells.forEach { index ->
+                                    val day = index - leadingBlanks + 1
+                                    if (day < 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    } else {
+                                        val date = month.atDay(day)
+                                        DatePickerDayCell(
+                                            date = date,
+                                            today = today,
+                                            picked = picked,
+                                            onClick = { pickedEpochDay = date.toEpochDay() },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Footer: Cancel / Confirm date on canvas/60.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Stitch.canvas.copy(alpha = 0.60f))
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel_label),
+                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                        color = Stitch.slate,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Stitch.emeraldInk)
+                            .clickable { onConfirm(pickedEpochDay) }
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dp_confirm),
+                            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                            color = Stitch.card,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatePickerDayCell(
+    date: LocalDate,
+    today: LocalDate,
+    picked: LocalDate,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isSelected = date == picked
+    val isToday = date == today && !isSelected
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .then(
+                    if (isToday) {
+                        Modifier.border(1.dp, Stitch.emerald, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(
+                    if (isSelected) {
+                        Modifier.background(Stitch.emeraldInk)
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = StitchType.sans(
+                    size = 13.sp,
+                    weight = when {
+                        isSelected -> FontWeight.Bold
+                        isToday -> FontWeight.SemiBold
+                        else -> FontWeight.Medium
+                    },
+                    lineHeight = 17.sp,
+                    tabular = true
+                ),
+                color = when {
+                    isSelected -> Stitch.card
+                    isToday -> Stitch.emeraldInk
+                    else -> Stitch.ink
+                },
+                maxLines = 1
+            )
+        }
+    }
 }

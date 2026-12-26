@@ -71,7 +71,7 @@ class LayerFiveAddEditTest {
             "AppCard(",
             "AppSheet(",
             "AppTimePicker(",
-            "AppDatePickerDialog(",
+            "StitchDatePickerDialog(",
             "AppTextField(",
             "AppFilterChip(",
             "SwitchRow(",

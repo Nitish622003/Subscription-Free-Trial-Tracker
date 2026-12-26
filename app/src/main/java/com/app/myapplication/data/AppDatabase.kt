@@ -20,7 +20,7 @@ class Converters {
 
 @Database(
     entities = [RenewalItem::class, PriceHistoryItem::class, DetectedDraft::class, PaymentRecord::class, CustomTemplate::class],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -116,8 +116,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v5 -> v6: optional payment method label on renewal_items. */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE renewal_items ADD COLUMN paymentMethod TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         /** Every migration path is explicit. There is intentionally no destructive fallback: an unmigrated schema fails loudly instead of erasing user data. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {

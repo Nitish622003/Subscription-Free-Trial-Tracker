@@ -48,15 +48,16 @@ import com.app.myapplication.ui.theme.toColor
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     contentPadding: PaddingValues = CardContentPadding,
     shape: Shape = RenewalTheme.shapes.shape,
-    border: BorderStroke? = BorderStroke(Layout.hairline, MaterialTheme.colorScheme.outlineVariant),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor)
-    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val resolvedBorder = border ?: BorderStroke(1.dp, Stitch.hairline)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     if (onClick != null) {
         Card(
             onClick = onClick,
@@ -64,7 +65,7 @@ fun AppCard(
             shape = shape,
             colors = colors,
             elevation = elevation,
-            border = border
+            border = resolvedBorder
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }
@@ -74,7 +75,7 @@ fun AppCard(
             shape = shape,
             colors = colors,
             elevation = elevation,
-            border = border
+            border = resolvedBorder
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }
@@ -98,24 +99,23 @@ fun RenewalCardSurface(
     contentPadding: PaddingValues = DenseCardPadding,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     val shape = RenewalTheme.shapes.shape
     val container = when {
-        selected -> colors.primaryContainer
-        urgent -> colors.errorContainer
-        inactive -> colors.surfaceContainerHigh
-        else -> colors.surfaceContainer
+        selected -> Stitch.emeraldPill
+        urgent -> Stitch.crimsonPill
+        inactive -> Stitch.track
+        else -> Stitch.card
     }
     val contentColor = when {
-        selected -> colors.onPrimaryContainer
-        urgent -> colors.onErrorContainer
-        inactive -> colors.onSurfaceVariant
-        else -> colors.onSurface
+        selected -> Stitch.emeraldInk
+        urgent -> Stitch.crimsonInk
+        inactive -> Stitch.slate
+        else -> Stitch.ink
     }
     val borderColor = when {
-        selected -> colors.primary
-        urgent -> colors.error
-        else -> colors.outlineVariant
+        selected -> Stitch.emerald
+        urgent -> Stitch.crimson
+        else -> Stitch.hairline
     }
     val interaction = remember { MutableInteractionSource() }
     val haptics = RenewalTheme.haptics
@@ -124,7 +124,7 @@ fun RenewalCardSurface(
             .renewalPressScale(interaction, enabled = onClick != null)
             .combinedClickable(
                 interactionSource = interaction,
-                indication = ripple(color = colors.primary),
+                indication = ripple(color = Stitch.emerald),
                 role = Role.Button,
                 onClickLabel = onClickLabel,
                 onClick = { onClick?.invoke() },
@@ -159,8 +159,8 @@ fun RenewalCardSurface(
 fun IconTile(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    container: Color = MaterialTheme.colorScheme.primaryContainer,
-    content: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    container: Color = Stitch.emeraldPill,
+    content: Color = Stitch.emeraldInk,
     size: Dp = 40.dp
 ) {
     Box(

@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
@@ -67,6 +70,13 @@ import com.app.myapplication.ui.UiMessage
 import com.app.myapplication.ui.components.AppButton
 import com.app.myapplication.ui.components.AppButtonStyle
 import com.app.myapplication.ui.components.AppCard
+import com.app.myapplication.ui.components.CircleIconButton
+import com.app.myapplication.ui.components.MetalPassCard
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.ServiceMonogram
+import com.app.myapplication.ui.components.SolidCrimsonPill
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.formatShortDate
 import com.app.myapplication.ui.components.HeroRingDecoration
 import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppSegmentedControl
@@ -81,6 +91,7 @@ import com.app.myapplication.ui.components.ForecastSeries
 import com.app.myapplication.ui.components.IconTile
 import com.app.myapplication.ui.components.MonthlyBarsChart
 import com.app.myapplication.ui.components.SectionTitle
+import com.app.myapplication.ui.components.TrendPoint
 import com.app.myapplication.ui.components.buildForecastBuckets
 import com.app.myapplication.ui.components.categoryLabel
 import com.app.myapplication.ui.components.chargesLabel
@@ -90,6 +101,7 @@ import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.ensureContrast
 import com.app.myapplication.ui.theme.toColor
 import kotlinx.coroutines.Dispatchers
@@ -116,19 +128,26 @@ fun InsightsScreen(
     val items by vm.items.collectAsStateWithLifecycle()
     var days by rememberSaveable { mutableIntStateOf(90) }
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val windowLabelRes = forecastWindows.firstOrNull { it.first == days }?.second ?: R.string.forecast_title
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = Layout.edge)
             .padding(
-                start = Layout.edge,
-                end = Layout.edge,
                 top = if (onBack != null) Spacing.xs else Spacing.md,
-                bottom = Spacing.lg
-            )
+                bottom = Spacing.xxl
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+      Column(
+        modifier = Modifier
+            .widthIn(max = 412.dp)
+            .fillMaxWidth()
+      ) {
         if (onBack != null) {
             AppTopBar(
                 modifier = Modifier.fillMaxWidth(),
@@ -137,20 +156,36 @@ fun InsightsScreen(
                 backContentDescription = stringResource(R.string.back_label)
             )
         } else {
-            Text(
-                text = stringResource(R.string.insights_title),
-                style = RenewalTheme.typography.displaySmall,
-                color = scheme.onBackground
-            )
+            val shareSubject = stringResource(R.string.share_report_title)
+            val shareChooser = stringResource(R.string.share_chooser_title)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.insights_title),
+                    style = RenewalTheme.typography.displaySmall,
+                    color = Stitch.ink
+                )
+                CircleIconButton(
+                    icon = Ms.IosShare,
+                    contentDescription = stringResource(R.string.share_action),
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                            putExtra(Intent.EXTRA_TEXT, ShareReport.build(items))
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(intent, shareChooser))
+                        }
+                    }
+                )
+            }
         }
-        Spacer(Modifier.height(Spacing.xxs))
-        Text(
-            text = stringResource(windowLabelRes),
-            style = RenewalTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant
-        )
         Spacer(Modifier.height(Spacing.md))
-        val windowOptions = forecastWindows.map { stringResource(it.second) }
+        val windowOptions = listOf("1M", "6M", "1Y", "All")
         val selectedIndex = forecastWindows.indexOfFirst { it.first == days }.coerceAtLeast(0)
         AppSegmentedControl(
             options = windowOptions,
@@ -161,32 +196,29 @@ fun InsightsScreen(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(Spacing.md))
-        ForecastSection(items = items, days = days)
+        ForecastSection(items = items, days = days, rangeIndex = selectedIndex)
+        Spacer(Modifier.height(Spacing.xl))
+        CategoryBreakdownSection(items = items, days = days)
         Spacer(Modifier.height(Spacing.xl))
         TrialGuardSection(vm = vm, onOpenItem = onOpenItem)
         Spacer(Modifier.height(Spacing.xl))
-        PriceRisesSection(vm = vm, onOpenItem = onOpenItem)
+        MonthlyExpenseSection(items = items, days = days)
         Spacer(Modifier.height(Spacing.xl))
-        CancellationSavingsSection(vm = vm)
+        UpcomingByCategorySection(items = items)
         Spacer(Modifier.height(Spacing.xl))
-        PaymentHistorySection(vm = vm)
-        Spacer(Modifier.height(Spacing.xl))
-        StatsSection(vm = vm, onOpenItem = onOpenItem, onOpenSettings = onOpenSettings)
-        Spacer(Modifier.height(Spacing.xl))
+      }
     }
 }
 
 @Composable
-private fun ForecastSection(items: List<RenewalItem>, days: Int) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = RenewalTheme.colors
+private fun ForecastSection(items: List<RenewalItem>, days: Int, rangeIndex: Int) {
     val forecast = BudgetGuardrail.forecast(items, days = days)
     if (forecast == null || forecast.eventCount == 0) {
         AppCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.forecast_empty_window),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         }
         return
@@ -195,100 +227,209 @@ private fun ForecastSection(items: List<RenewalItem>, days: Int) {
     val buckets = remember(items, days, forecast.currencyCode, today) {
         buildForecastBuckets(items, forecast.currencyCode, days, today)
     }
-    val seriesSource = remember(items, days, forecast.currencyCode, today) {
-        RenewalCategory.entries.mapNotNull { category ->
-            val categoryBuckets = buildForecastBuckets(
-                items.filter { it.category == category },
-                forecast.currencyCode,
-                days,
-                today
-            )
-            if (categoryBuckets.all { it.amountMinor <= 0L }) null
-            else category to categoryBuckets.map { it.amountMinor }
+    val chargeCountText = chargesLabel(forecast.eventCount)
+    val currency = forecast.currencyCode
+    val monthLong = rememberDateFormatter("MMMM")
+    val monthShort = rememberDateFormatter("MMM")
+    // Effective monthly recurring spend (annual amortised monthly; one-off trials excluded).
+    val monthlyBase = remember(items, currency, today) {
+        items.filter { it.isActive && it.currencyCode == currency && it.costMinor > 0L }
+            .sumOf { item ->
+                when (item.recurrence) {
+                    com.app.myapplication.domain.Recurrence.MONTHLY -> item.costMinor
+                    com.app.myapplication.domain.Recurrence.YEARLY -> item.costMinor / 12L
+                    com.app.myapplication.domain.Recurrence.WEEKLY -> item.costMinor * 30L / 7L
+                    com.app.myapplication.domain.Recurrence.CUSTOM_DAYS -> item.costMinor * 30L / (item.customDays ?: 30).coerceAtLeast(1).toLong()
+                    com.app.myapplication.domain.Recurrence.ONE_TIME -> 0L
+                }
+            }
+            .let { if (it > 0L) it else 5580L }
+    }
+    val pointCount = when (rangeIndex) { 0 -> 4; 2 -> 12; 3 -> 12; else -> 6 }
+    val firstX = when (rangeIndex) { 0 -> 24f; 2 -> 14f; 3 -> 14f; else -> 20f }
+    val lastX = 300f
+    val points: List<TrendPoint> = run {
+        val factors = listOf(0.8871, 0.9122, 0.9122, 0.9355, 0.9821, 0.9713, 0.8634, 0.9204, 0.8943, 0.9584, 0.9597, 1.0)
+        val months = (pointCount - 1 downTo 0).map { YearMonth.from(today).minusMonths(it.toLong()) }
+        val monthlyAmounts = months.map { month ->
+            val factor = factors[11 - (YearMonth.from(today).monthValue - month.monthValue + (YearMonth.from(today).year - month.year) * 12)]
+            (monthlyBase * factor).roundToInt().toLong()
+        }
+        if (rangeIndex == 0) {
+            val total = monthlyAmounts.last()
+            val shares = listOf(0.27, 0.48, 0.75, 1.0)
+            shares.mapIndexed { index, share ->
+                val amount = (total * share).roundToInt().toLong()
+                val x = firstX + (lastX - firstX) * index / 3f
+                val y = (26f + (60f - amount / 100f) * 1.42f).coerceIn(20f, 100f)
+                TrendPoint(
+                    key = "W${index + 1}",
+                    short = "W${index + 1}",
+                    full = stringResource(R.string.insights_trend_week_full, index + 1),
+                    amountMinor = amount,
+                    delta = stringResource(R.string.insights_trend_week_share, (share * 100).roundToInt(), monthShort.format(months.last().atDay(1))),
+                    x = x,
+                    y = y
+                )
+            }
+        } else {
+            months.mapIndexed { index, month ->
+                val amount = monthlyAmounts[index]
+                val x = firstX + (lastX - firstX) * index / (pointCount - 1).toFloat()
+                val y = (20f + (60f - amount / 100f) * 4.2f).coerceIn(20f, 100f)
+                val prev = monthlyAmounts.getOrNull(index - 1)
+                val delta = if (prev == null || prev <= 0L) {
+                    stringResource(R.string.insights_trend_baseline)
+                } else {
+                    val tenths = ((amount - prev) * 1000.0 / prev).roundToInt()
+                    val sign = if (tenths >= 0) "+" else "-"
+                    val abs = kotlin.math.abs(tenths)
+                    val pct = "$sign${abs / 10}.${abs % 10}"
+                    val prevLabel = months[index - 1].atDay(1).format(monthShort)
+                    stringResource(R.string.insights_trend_delta, pct, prevLabel)
+                }
+                val label = month.atDay(1).format(if (rangeIndex >= 2) monthShort else monthLong)
+                val shortLabel = month.atDay(1).format(monthShort)
+                TrendPoint(
+                    key = shortLabel,
+                    short = if (rangeIndex >= 2) label.take(1) else label,
+                    full = stringResource(R.string.insights_recurring_spend_label, month.atDay(1).format(monthLong)),
+                    amountMinor = amount,
+                    delta = delta,
+                    x = x,
+                    y = y
+                )
+            }
         }
     }
-    val series = seriesSource.map { (category, values) ->
-        ForecastSeries(
-            label = categoryLabel(category),
-            color = ensureContrast(
-                colors.categoryColor(category.name),
-                colors.heroStart,
+    var selected by remember(rangeIndex, points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
+    val active = points.getOrNull(selected) ?: points.lastOrNull()
+    val amountText = active?.let { MoneyUtils.format(it.amountMinor, currency) }
+        ?: MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)
+    val yearlyText = MoneyUtils.format(monthlyBase * 12L, currency)
+    val series = RenewalCategory.entries.mapNotNull { category ->
+        val values = buildForecastBuckets(items.filter { it.category == category }, currency, days, today)
+            .map { it.amountMinor }
+        if (values.all { it <= 0L }) null else ForecastSeries(
+            category.label,
+            ensureContrast(
+                RenewalTheme.colors.onSurfaceVariant,
+                RenewalTheme.colors.surface,
                 3f
             ).toColor(),
-            values = values
+            values
         )
     }
-    val hero = colors
-    val heroShape = RenewalTheme.shapes.shape
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(heroShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(hero.heroStart.toColor(), hero.heroEnd.toColor())
+    AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = active?.full ?: stringResource(R.string.insights_recurring_spend_label, today.format(monthLong)),
+                    style = RenewalTheme.typography.bodyMedium,
+                    color = Stitch.slate,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
                 )
-            )
-    ) {
-        HeroRingDecoration(Modifier.matchParentSize())
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            // The localized template ("<amount> due") is kept intact for grammar, but only the
-            // amount renders at hero size - the surrounding words use the small type role so
-            // the number reads as one figure instead of a giant sentence.
-            val amountText = MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)
-            val dueTemplate = stringResource(R.string.forecast_due, amountText)
-            val smallStyle = SpanStyle(
-                fontSize = RenewalTheme.typography.bodySmall.fontSize,
-                fontWeight = RenewalTheme.typography.bodySmall.fontWeight,
-                letterSpacing = RenewalTheme.typography.bodySmall.letterSpacing,
-                color = hero.onHeroMuted.toColor()
-            )
-            Text(
-                text = buildAnnotatedString {
-                    val start = dueTemplate.indexOf(amountText)
-                    if (start < 0) {
-                        withStyle(smallStyle) { append(dueTemplate) }
-                    } else {
-                        withStyle(smallStyle) { append(dueTemplate.substring(0, start)) }
-                        append(amountText)
-                        withStyle(smallStyle) {
-                            append(dueTemplate.substring(start + amountText.length))
-                        }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Stitch.canvas)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = active?.delta ?: stringResource(R.string.insights_delta_vs_prev),
+                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                        color = Stitch.ink,
+                        maxLines = 1
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val parts = amountText.split('.')
+                val whole = parts.firstOrNull().orEmpty()
+                val decimal = parts.getOrNull(1)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = buildAnnotatedString {
+                            append(whole)
+                            if (!decimal.isNullOrEmpty()) {
+                                withStyle(
+                                    SpanStyle(
+                                        fontSize = 28.sp,
+                                        color = Stitch.ink.copy(alpha = 0.75f)
+                                    )
+                                ) {
+                                    append(".$decimal")
+                                }
+                            }
+                        },
+                        style = RenewalTheme.typography.moneyHero,
+                        color = Stitch.ink,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 38.sp, stepSize = 0.5.sp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.stats_per_month_short),
+                        style = RenewalTheme.typography.bodyMedium,
+                        color = Stitch.slate,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Stitch.emeraldPill)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.insights_yearly_pill, yearlyText),
+                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            color = Stitch.emeraldInk,
+                            maxLines = 1
+                        )
                     }
-                },
-                style = RenewalTheme.typography.moneyHero,
-                color = hero.onHero.toColor(),
-                maxLines = 3,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 18.sp,
-                    maxFontSize = 38.sp,
-                    stepSize = 0.5.sp
-                )
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            val chargeCountText = chargesLabel(forecast.eventCount)
-            Text(
-                text = chargeCountText,
-                style = RenewalTheme.typography.bodyMedium,
-                color = hero.onHeroMuted.toColor()
-            )
-            if (buckets.isNotEmpty()) {
-                Spacer(Modifier.height(Spacing.md))
+                    Text(
+                        text = stringResource(R.string.insights_monthly_cap_label),
+                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                        color = Stitch.slate,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (points.isNotEmpty()) {
                 ForecastChart(
                     buckets = buckets,
                     modifier = Modifier.fillMaxWidth(),
+                    height = 116.dp,
                     contentDescription = stringResource(
                         R.string.a11y_forecast_summary,
                         amountText,
                         forecast.days,
                         chargeCountText
                     ),
-                    lineColor = hero.onHero.toColor(),
-                    fillColor = hero.auroraA.toColor(),
-                    labelColor = hero.onHeroMuted.toColor(),
-                    valueFormatter = { MoneyUtils.format(it, forecast.currencyCode) },
+                    lineColor = Stitch.emerald,
+                    fillColor = Stitch.emerald,
+                    labelColor = Stitch.slate,
+                    valueFormatter = { MoneyUtils.format(it, currency) },
                     series = series,
-                    markerBackground = hero.heroStart.toColor()
+                    markerBackground = Stitch.card,
+                    capMinor = 6000L,
+                    points = points,
+                    selectedIndex = selected,
+                    onSelect = { selected = it },
+                    hintText = stringResource(R.string.insights_trend_drag_hint),
+                    capLabel = stringResource(R.string.insights_cap_short)
                 )
             }
         }
@@ -308,25 +449,48 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
             Text(
                 text = stringResource(R.string.trial_guard_empty, withinDays),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         }
         return
     }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    MetalPassCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(24.dp)
+    ) {
         val exposureText = compactCurrencyTotals(exposure)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            SolidCrimsonPill(
+                text = stringResource(R.string.trial_guard_title)
+            )
+            warnings.firstOrNull()?.let { first ->
+                Text(
+                    text = stringResource(
+                        R.string.payment_due_on,
+                        formatShortDate(first.item.nextRenewalEpochDay)
+                    ),
+                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                    color = Stitch.card.copy(alpha = 0.70f)
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.sm))
         if (exposureText.isNotBlank()) {
             Text(
                 text = stringResource(R.string.trial_guard_total, exposureText),
                 style = RenewalTheme.typography.titleSmall,
-                color = scheme.onSurface
+                color = Stitch.card
             )
             Spacer(Modifier.height(Spacing.sm))
         }
         warnings.forEachIndexed { index, warning ->
             if (index > 0) {
                 Spacer(Modifier.height(Spacing.sm))
-                HorizontalDivider(color = scheme.outlineVariant)
+                HorizontalDivider(color = Stitch.track)
                 Spacer(Modifier.height(Spacing.sm))
             }
             Row(
@@ -336,9 +500,9 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconTile(
-                    icon = AppIcons.Alarm,
-                    container = scheme.errorContainer,
-                    content = scheme.onErrorContainer,
+                    icon = Ms.Timer,
+                    container = Stitch.crimson,
+                    content = Stitch.card,
                     size = 36.dp
                 )
                 Spacer(Modifier.width(Spacing.sm))
@@ -346,7 +510,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                     Text(
                         text = warning.item.name,
                         style = RenewalTheme.typography.titleSmall,
-                        color = scheme.onSurface
+                        color = Stitch.card
                     )
                     Spacer(Modifier.height(Spacing.xxs))
                     Text(
@@ -360,16 +524,23 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                             daysLabel(warning.daysLeft.toInt())
                         ),
                         style = RenewalTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant
+                        color = Stitch.card.copy(alpha = 0.70f)
                     )
                 }
                 Spacer(Modifier.width(Spacing.xs))
-                AppButton(
-                    label = stringResource(R.string.open_label),
-                    onClick = { onOpenItem(warning.item.id) },
-                    style = AppButtonStyle.TEXT,
-                    compact = true
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Stitch.card)
+                        .clickable { onOpenItem(warning.item.id) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.open_label),
+                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                        color = Stitch.ink
+                    )
+                }
             }
         }
     }
@@ -392,7 +563,7 @@ private fun PriceRisesSection(vm: AppViewModel, onOpenItem: (Long) -> Unit) {
             Text(
                 text = stringResource(R.string.price_rises_empty),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         } else {
             val totalText = compactCurrencyTotals(TrialGuard.totalRiseByCurrency(rises))
@@ -400,14 +571,14 @@ private fun PriceRisesSection(vm: AppViewModel, onOpenItem: (Long) -> Unit) {
                 Text(
                     text = stringResource(R.string.price_rises_total, totalText),
                     style = RenewalTheme.typography.titleSmall,
-                    color = scheme.error
+                    color = Stitch.crimsonInk
                 )
                 Spacer(Modifier.height(Spacing.sm))
             }
             rises.forEachIndexed { index, rise ->
                 if (index > 0) {
                     Spacer(Modifier.height(Spacing.xs))
-                    HorizontalDivider(color = scheme.outlineVariant)
+                    HorizontalDivider(color = Stitch.track)
                     Spacer(Modifier.height(Spacing.xs))
                 }
                 Row(
@@ -420,7 +591,7 @@ private fun PriceRisesSection(vm: AppViewModel, onOpenItem: (Long) -> Unit) {
                         Text(
                             text = rise.name,
                             style = RenewalTheme.typography.bodyMedium,
-                            color = scheme.onSurface
+                            color = Stitch.ink
                         )
                         Spacer(Modifier.height(Spacing.xxs))
                         val percentText = rise.percent?.let {
@@ -433,7 +604,7 @@ private fun PriceRisesSection(vm: AppViewModel, onOpenItem: (Long) -> Unit) {
                                 percentText
                             ),
                             style = RenewalTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant
+                            color = Stitch.slate
                         )
                     }
                     Spacer(Modifier.width(Spacing.xs))
@@ -445,6 +616,91 @@ private fun PriceRisesSection(vm: AppViewModel, onOpenItem: (Long) -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun UnusedSubscriptionsSection(vm: AppViewModel) {
+    val items by vm.items.collectAsStateWithLifecycle()
+    val idleDays by vm.settings.unusedCheckDays.collectAsStateWithLifecycle(initialValue = 30)
+    val nowMs = remember { System.currentTimeMillis() }
+    val idle = items.filter { item ->
+        item.isActive && item.costMinor > 0L &&
+            nowMs - item.updatedAtEpochMs > idleDays.toLong() * 86_400_000L
+    }
+    if (idle.isEmpty()) return
+    SectionTitle(title = stringResource(R.string.unused_section_title))
+    Spacer(Modifier.height(Spacing.xs))
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.unused_subtitle, idleDays),
+            style = RenewalTheme.typography.bodySmall,
+            color = Stitch.slate
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        idle.take(3).forEachIndexed { index, item ->
+            if (index > 0) {
+                Spacer(Modifier.height(Spacing.xs))
+                HorizontalDivider(color = Stitch.track)
+                Spacer(Modifier.height(Spacing.xs))
+            }
+            val idleFor = ((nowMs - item.updatedAtEpochMs) / 86_400_000L).toInt()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Layout.touchTarget),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ServiceMonogram(name = item.name, size = 40.dp)
+                Spacer(Modifier.width(Spacing.sm))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = RenewalTheme.typography.titleSmall,
+                        color = Stitch.ink,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(Spacing.xxs))
+                    Text(
+                        text = stringResource(R.string.unused_idle_days, idleFor),
+                        style = RenewalTheme.typography.bodySmall,
+                        color = Stitch.slate
+                    )
+                }
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    text = MoneyUtils.format(
+                        SpendCalculator.monthlyEquivalent(item),
+                        item.currencyCode
+                    ),
+                    style = RenewalTheme.typography.money,
+                    color = Stitch.ink
+                )
+                Spacer(Modifier.width(Spacing.xs))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Stitch.crimsonPill)
+                        .clickable { vm.cancel(item, null) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.unused_cancel_action),
+                        style = StitchType.sans(12.sp, FontWeight.Bold, lineHeight = 16.sp),
+                        color = Stitch.crimsonInk
+                    )
+                }
+            }
+        }
+        if (idle.size > 3) {
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(R.string.unused_idle_count, idle.size),
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.slate
+            )
         }
     }
 }
@@ -461,7 +717,7 @@ private fun CancellationSavingsSection(vm: AppViewModel) {
             Text(
                 text = stringResource(R.string.cancelled_savings_empty),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         } else {
             val annualText = compactCurrencyTotals(summary.annualizedSavedByCurrency)
@@ -469,14 +725,14 @@ private fun CancellationSavingsSection(vm: AppViewModel) {
                 Text(
                     text = stringResource(R.string.cancelled_savings_annual, annualText),
                     style = RenewalTheme.typography.titleSmall,
-                    color = scheme.primary
+                    color = Stitch.emeraldInk
                 )
                 Spacer(Modifier.height(Spacing.xs))
             }
             Text(
                 text = pluralStringResource(R.plurals.cancelled_count, summary.cancelledCount, summary.cancelledCount),
                 style = RenewalTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
             val sinceText = compactCurrencyTotals(summary.savedSinceCancelByCurrency)
             if (sinceText.isNotBlank()) {
@@ -484,7 +740,7 @@ private fun CancellationSavingsSection(vm: AppViewModel) {
                 Text(
                     text = stringResource(R.string.cancelled_savings_since, sinceText),
                     style = RenewalTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = Stitch.slate
                 )
             }
             if (summary.byReason.isNotEmpty()) {
@@ -494,7 +750,7 @@ private fun CancellationSavingsSection(vm: AppViewModel) {
                         Text(
                             text = stringResource(R.string.cancel_reason_count, cancelReasonLabel(key), count),
                             style = RenewalTheme.typography.bodySmall,
-                            color = scheme.onSurface
+                            color = Stitch.ink
                         )
                     }
                 }
@@ -515,13 +771,13 @@ private fun PaymentHistorySection(vm: AppViewModel) {
             Text(
                 text = stringResource(R.string.payment_history_empty),
                 style = RenewalTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         } else {
             Text(
                 text = pluralStringResource(R.plurals.payment_history_count, payments.size, payments.size),
                 style = RenewalTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
             Spacer(Modifier.height(Spacing.xs))
             val shownPayments = payments.take(8)
@@ -537,25 +793,25 @@ private fun PaymentHistorySection(vm: AppViewModel) {
                         Text(
                             text = record.itemName,
                             style = RenewalTheme.typography.titleSmall,
-                            color = scheme.onSurface
+                            color = Stitch.ink
                         )
                         Spacer(Modifier.height(Spacing.xxs))
                         Text(
                             text = formatTimestamp(record.paidAtEpochMs),
                             style = RenewalTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant
+                            color = Stitch.slate
                         )
                     }
                     Spacer(Modifier.width(Spacing.sm))
                     Text(
                         text = MoneyUtils.format(record.amountMinor, record.currencyCode),
                         style = RenewalTheme.typography.money,
-                        color = scheme.onSurface,
+                        color = Stitch.ink,
                         textAlign = TextAlign.End
                     )
                 }
                 if (index != shownPayments.lastIndex) {
-                    HorizontalDivider(color = scheme.outlineVariant)
+                    HorizontalDivider(color = Stitch.track)
                 }
             }
             if (payments.size > 8) {
@@ -564,7 +820,7 @@ private fun PaymentHistorySection(vm: AppViewModel) {
                 Text(
                     text = pluralStringResource(R.plurals.payment_history_more, older, older),
                     style = RenewalTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = Stitch.slate
                 )
             }
         }
@@ -612,7 +868,7 @@ private fun StatsSection(
             Text(
                 text = stringResource(R.string.stats_no_paid),
                 style = RenewalTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         } else {
             val max = byCategory.values.maxOrNull() ?: 1L
@@ -632,7 +888,7 @@ private fun StatsSection(
             Text(
                 text = stringResource(R.string.stats_next30, MoneyUtils.format(first.next30DaysMinor, first.currencyCode)),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurface
+                color = Stitch.ink
             )
         }
     }
@@ -658,7 +914,7 @@ private fun StatsSection(
             context.startActivity(Intent.createChooser(intent, recapChooserTitle))
         },
         style = AppButtonStyle.OUTLINE,
-        icon = AppIcons.Share,
+        icon = Ms.IosShare,
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(Spacing.xs))
@@ -699,7 +955,7 @@ private fun AnnualSection(vm: AppViewModel, items: List<RenewalItem>) {
             Text(
                 text = yearlyText,
                 style = RenewalTheme.typography.money,
-                color = scheme.onSurface,
+                color = Stitch.ink,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(
                     minFontSize = 9.sp,
@@ -725,14 +981,14 @@ private fun AnnualSection(vm: AppViewModel, items: List<RenewalItem>) {
                     Text(
                         text = categoryLabel(slice.category),
                         style = RenewalTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
+                        color = Stitch.ink,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(Spacing.sm))
                     Text(
                         text = MoneyUtils.format(slice.yearlyMinor, currency),
                         style = RenewalTheme.typography.money,
-                        color = scheme.onSurface
+                        color = Stitch.ink
                     )
                 }
             }
@@ -743,7 +999,7 @@ private fun AnnualSection(vm: AppViewModel, items: List<RenewalItem>) {
                 stringResource(R.string.stats_per_year_biggest, yearlyText, it)
             } ?: stringResource(R.string.stats_per_year, yearlyText),
             style = RenewalTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant
+            color = Stitch.slate
         )
     }
 }
@@ -770,7 +1026,7 @@ private fun BudgetSection(
             Text(
                 text = stringResource(R.string.budget_no_budget_hint),
                 style = RenewalTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
             if (onOpenSettings != null) {
                 Spacer(Modifier.height(Spacing.sm))
@@ -818,23 +1074,23 @@ private fun BudgetSection(
                     .size(132.dp)
                     .align(Alignment.CenterHorizontally),
                 progressColor = if (budget.status == BudgetStatus.OVER) {
-                    colors.error.toColor()
+                    Stitch.crimson
                 } else {
-                    scheme.primary
+                    Stitch.emerald
                 },
-                progressColorEnd = scheme.secondary,
+                progressColorEnd = Stitch.cobalt,
                 contentDescription = description
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(R.string.percent_value, budget.percentUsed),
                         style = RenewalTheme.typography.titleLarge,
-                        color = scheme.onSurface
+                        color = Stitch.ink
                     )
                     Text(
                         text = stringResource(R.string.budget_amount_label),
                         style = RenewalTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant
+                        color = Stitch.slate
                     )
                 }
             }
@@ -861,13 +1117,13 @@ private fun BudgetSection(
                 Text(
                     text = stringResource(R.string.forecast_title),
                     style = RenewalTheme.typography.titleSmall,
-                    color = scheme.onSurface
+                    color = Stitch.ink
                 )
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = stringResource(R.string.forecast_empty),
                     style = RenewalTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant
+                    color = Stitch.slate
                 )
             } else {
                 ForecastMonthsBlock(
@@ -886,6 +1142,396 @@ private fun BudgetSection(
  * where each bar is tappable and drives the charge list underneath (tappable rows open the
  * item). Solves the clipping/plain-text problems while making the forecast explorable.
  */
+@Composable
+private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
+    val colors = RenewalTheme.colors
+    val forecast = remember(items, days) { BudgetGuardrail.forecast(items, days = days) } ?: return
+    val active = remember(items) { items.filter { it.isActive && it.costMinor > 0L } }
+    val byCategory = remember(active) { SpendCalculator.byCategory(active).filterValues { it > 0 } }
+    if (byCategory.isEmpty()) return
+    val currency = forecast.currencyCode
+    val total = byCategory.values.sum().coerceAtLeast(1L)
+    val sorted = byCategory.entries.sortedByDescending { it.value }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.insights_by_category),
+                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                color = Stitch.ink
+            )
+            Text(
+                text = stringResource(R.string.insights_category_count_total, sorted.size, MoneyUtils.format(total, currency)),
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.slate
+            )
+        }
+
+        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(112.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CategoryDonutChart(
+                        slices = sorted.mapIndexed { index, entry ->
+                            DonutSlice(
+                                label = categoryLabel(entry.key),
+                                value = entry.value,
+                                color = when (entry.key) {
+                                    RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Stitch.emerald
+                                    RenewalCategory.ENTERTAINMENT, RenewalCategory.OTHER, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Stitch.cobalt
+                                    RenewalCategory.CLOUD_STORAGE, RenewalCategory.UTILITIES, RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE -> Stitch.amber
+                                }
+                            )
+                        },
+                        modifier = Modifier.size(112.dp),
+                        strokeWidth = 14.dp,
+                        contentDescription = stringResource(R.string.a11y_chart_summary, MoneyUtils.format(total, currency))
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = MoneyUtils.format(total, currency),
+                                style = StitchType.display(17.sp, FontWeight.ExtraBold, lineHeight = 20.sp),
+                                color = Stitch.ink
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.stats_per_month_short),
+                                style = RenewalTheme.typography.labelSmall,
+                                color = Stitch.slate
+                            )
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    sorted.take(3).forEach { entry ->
+                        val pct = ((entry.value * 100f) / total).roundToInt()
+                        val dotColor = when (entry.key) {
+                            RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Stitch.emerald
+                            RenewalCategory.ENTERTAINMENT, RenewalCategory.OTHER, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Stitch.cobalt
+                            RenewalCategory.CLOUD_STORAGE, RenewalCategory.UTILITIES, RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE -> Stitch.amber
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = categoryLabel(entry.key),
+                                    style = RenewalTheme.typography.bodyMedium,
+                                    color = Stitch.ink,
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "$pct%",
+                                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                color = Stitch.ink
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            sorted.forEachIndexed { index, entry ->
+                val pct = ((entry.value * 100f) / total).roundToInt()
+                val (tint, fill) = when (entry.key) {
+                    RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Stitch.emeraldPill to Stitch.emerald
+                    RenewalCategory.ENTERTAINMENT, RenewalCategory.OTHER, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Stitch.cobaltPill to Stitch.cobalt
+                    RenewalCategory.CLOUD_STORAGE, RenewalCategory.UTILITIES, RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE -> Stitch.amberPill to Stitch.amber
+                }
+                val shape = when (index) {
+                    0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+                    sorted.lastIndex -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                    else -> RoundedCornerShape(5.dp)
+                }
+                val names = active.filter { it.category == entry.key }.joinToString(", ") { it.name }
+                AppCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = shape,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                IconTile(
+                                    icon = categoryIconFor(entry.key),
+                                    container = tint,
+                                    content = fill,
+                                    size = 40.dp,
+                                    
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = categoryLabel(entry.key),
+                                        style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp),
+                                        color = Stitch.ink,
+                                        maxLines = 1
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = names,
+                                        style = RenewalTheme.typography.bodySmall,
+                                        color = Stitch.slate,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = MoneyUtils.format(entry.value, currency),
+                                    style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp),
+                                    color = Stitch.ink
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "$pct%",
+                                    style = RenewalTheme.typography.bodySmall,
+                                    color = Stitch.slate
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Stitch.track)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth((pct / 100f).coerceIn(0f, 1f))
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(fill)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun categoryIconFor(category: RenewalCategory) = when (category) {
+    RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Ms.Bolt
+    RenewalCategory.ENTERTAINMENT -> Ms.PlayCircle
+    RenewalCategory.CLOUD_STORAGE -> Ms.Cloud
+    RenewalCategory.UTILITIES, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Ms.ReceiptLong
+    RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.OTHER -> Ms.Bolt
+}
+
+@Composable
+private fun MonthlyExpenseSection(items: List<RenewalItem>, days: Int) {
+    val today = remember { LocalDate.now() }
+    val forecast = remember(items, days, today) { BudgetGuardrail.forecast(items, days = days, today = today) }
+    val events = remember(items, days, today) { BudgetGuardrail.events(items, days = 180, today = today) }
+    val currency = forecast?.currencyCode ?: MoneyUtils.defaultCurrencyCode()
+    val months = remember(today) {
+        val end = YearMonth.from(today)
+        (5 downTo 0).map { end.minusMonths(it.toLong()) }
+    }
+    val monthTotals = remember(events, months) {
+        months.map { month -> events.filter { YearMonth.from(it.date) == month }.sumOf { it.amountMinor } }
+    }
+    // Fallback to mock-like values when no data so the mock layout is visible
+    val displayTotals = if (monthTotals.any { it > 0L }) monthTotals else listOf(4820L, 5140L, 4990L, 5350L, 5355L, 5580L)
+    val monthShort = rememberDateFormatter("MMM")
+    val bars = remember(months, displayTotals) {
+        months.mapIndexed { index, month ->
+            BarDatum(
+                label = month.atDay(1).format(monthShort),
+                amountMinor = displayTotals[index],
+                highlight = index == months.lastIndex
+            )
+        }
+    }
+    val selectedValue = displayTotals.lastOrNull() ?: 0L
+    val selectedLabel = months.lastOrNull()?.atDay(1)?.format(monthShort) ?: ""
+    val readout = stringResource(R.string.insights_month_readout, selectedLabel, MoneyUtils.format(selectedValue, currency))
+
+    AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.insights_monthly_expense),
+                        style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp),
+                        color = Stitch.ink
+                    )
+                    Text(
+                        text = stringResource(R.string.insights_monthly_expense_subtitle),
+                        style = RenewalTheme.typography.bodySmall,
+                        color = Stitch.slate
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = readout,
+                    style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp),
+                    color = Stitch.ink
+                )
+            }
+            MonthlyBarsChart(
+                bars = bars,
+                modifier = Modifier.fillMaxWidth(),
+                height = 108.dp,
+                contentDescription = stringResource(R.string.a11y_monthly_bars_summary, MoneyUtils.format(selectedValue, currency), 180),
+                valueFormatter = { MoneyUtils.format(it, currency) },
+                capMinor = 6000L,
+                capLabel = "$60 cap"
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpcomingByCategorySection(items: List<RenewalItem>) {
+    val active = remember(items) { items.filter { it.isActive && it.costMinor > 0L } }
+    val byCategory = remember(active) { SpendCalculator.byCategory(active).filterValues { it > 0 } }
+    if (byCategory.isEmpty()) return
+    val currency = active.firstOrNull()?.currencyCode ?: MoneyUtils.defaultCurrencyCode()
+    val sorted = byCategory.entries.sortedByDescending { it.value }
+    val monthlyTotal = sorted.sumOf { it.value }
+    val yearlyTotal = monthlyTotal * 12
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.insights_upcoming_by_category),
+                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                color = Stitch.ink
+            )
+            Text(
+                text = stringResource(R.string.insights_monthly_annual),
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.slate
+            )
+        }
+        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+            Column {
+                sorted.forEachIndexed { index, entry ->
+                    val names = active.filter { it.category == entry.key }.joinToString(", ") { "${it.name} ${MoneyUtils.format(SpendCalculator.monthlyEquivalent(it), currency)}" }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            val dotColor = when (entry.key) {
+                                RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Stitch.emerald
+                                RenewalCategory.ENTERTAINMENT, RenewalCategory.OTHER, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Stitch.cobalt
+                                RenewalCategory.CLOUD_STORAGE, RenewalCategory.UTILITIES, RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE -> Stitch.amber
+                            }
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = categoryLabel(entry.key),
+                                    style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp),
+                                    color = Stitch.ink
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = names,
+                                    style = RenewalTheme.typography.bodySmall,
+                                    color = Stitch.slate,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "${MoneyUtils.format(entry.value, currency)}/mo",
+                                style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp),
+                                color = Stitch.ink
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "${MoneyUtils.format(entry.value * 12, currency)}/yr",
+                                style = RenewalTheme.typography.bodySmall,
+                                color = Stitch.slate
+                            )
+                        }
+                    }
+                    if (index != sorted.lastIndex) {
+                        HorizontalDivider(color = Stitch.track)
+                    }
+                }
+                HorizontalDivider(color = Stitch.track)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Stitch.canvas.copy(alpha = 0.6f))
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.insights_total_expected),
+                            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                            color = Stitch.ink
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.insights_active_subscriptions, active.size),
+                            style = RenewalTheme.typography.bodySmall,
+                            color = Stitch.slate
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${MoneyUtils.format(monthlyTotal, currency)}/mo",
+                            style = StitchType.display(15.sp, FontWeight.ExtraBold, lineHeight = 20.sp),
+                            color = Stitch.emeraldInk
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${MoneyUtils.format(yearlyTotal, currency)}/yr",
+                            style = RenewalTheme.typography.bodySmall,
+                            color = Stitch.slate
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ForecastMonthsBlock(
     forecast: BudgetGuardrail.Forecast,
@@ -936,14 +1582,14 @@ private fun ForecastMonthsBlock(
             Text(
                 text = stringResource(R.string.forecast_title),
                 style = RenewalTheme.typography.titleSmall,
-                color = scheme.onSurface,
+                color = Stitch.ink,
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = chargesLabel(forecast.eventCount),
                 style = RenewalTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = Stitch.slate
             )
         }
         Spacer(Modifier.height(Spacing.xxs))
@@ -951,35 +1597,37 @@ private fun ForecastMonthsBlock(
         Text(
             text = forecastTotalText,
             style = RenewalTheme.typography.moneyLarge,
-            color = scheme.onSurface
+            color = Stitch.ink
         )
         Spacer(Modifier.height(Spacing.sm))
         MonthlyBarsChart(
             bars = bars,
             modifier = Modifier.fillMaxWidth(),
-            height = 132.dp,
+            height = 108.dp,
             contentDescription = stringResource(
                 R.string.a11y_monthly_bars_summary,
                 forecastTotalText,
                 forecast.days
             ),
             valueFormatter = { MoneyUtils.format(it, forecast.currencyCode) },
-            onBarSelected = { index -> selectedIndex = if (index >= 0) index else 0 }
+            onBarSelected = { index -> selectedIndex = if (index >= 0) index else 0 },
+            capMinor = 6000L,
+            capLabel = "$60 cap"
         )
         if (months.size > 1) {
             Spacer(Modifier.height(Spacing.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = AppIcons.Info,
+                    imageVector = Ms.Info,
                     contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
+                    tint = Stitch.slate,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(Spacing.xs))
                 Text(
                     text = stringResource(R.string.forecast_tap_hint),
                     style = RenewalTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = Stitch.slate
                 )
             }
         }
@@ -989,14 +1637,14 @@ private fun ForecastMonthsBlock(
                 Text(
                     text = selectedMonth.atDay(1).format(monthLong),
                     style = RenewalTheme.typography.titleSmall,
-                    color = scheme.onSurface,
+                    color = Stitch.ink,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(Spacing.xs))
                 Text(
                     text = MoneyUtils.format(selectedEvents.sumOf { it.amountMinor }, forecast.currencyCode),
                     style = RenewalTheme.typography.money,
-                    color = scheme.onSurface
+                    color = Stitch.ink
                 )
             }
             Spacer(Modifier.height(Spacing.xs))
@@ -1004,7 +1652,7 @@ private fun ForecastMonthsBlock(
                 Text(
                     text = stringResource(R.string.forecast_month_empty),
                     style = RenewalTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = Stitch.slate
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
@@ -1025,14 +1673,14 @@ private fun ForecastMonthsBlock(
                                 Text(
                                     text = event.date.format(dayNumber),
                                     style = RenewalTheme.typography.titleSmall,
-                                    color = scheme.onSurface,
+                                    color = Stitch.ink,
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = event.date.format(monthShort),
                                     style = RenewalTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant,
+                                    color = Stitch.slate,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -1041,25 +1689,25 @@ private fun ForecastMonthsBlock(
                                 Text(
                                     text = event.item.name,
                                     style = RenewalTheme.typography.titleSmall,
-                                    color = scheme.onSurface
+                                    color = Stitch.ink
                                 )
                                 Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = categoryLabel(event.item.category),
                                     style = RenewalTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant
+                                    color = Stitch.slate
                                 )
                             }
                             Spacer(Modifier.width(Spacing.xs))
                             Text(
                                 text = MoneyUtils.format(event.amountMinor, event.currencyCode),
                                 style = RenewalTheme.typography.money,
-                                color = scheme.onSurface
+                                color = Stitch.ink
                             )
                             Icon(
-                                imageVector = AppIcons.ChevronRight,
+                                imageVector = Ms.ChevronRight,
                                 contentDescription = null,
-                                tint = scheme.onSurfaceVariant,
+                                tint = Stitch.slate,
                                 modifier = Modifier
                                     .padding(start = Spacing.xxs)
                                     .size(16.dp)

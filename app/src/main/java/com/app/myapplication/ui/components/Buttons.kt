@@ -1,11 +1,16 @@
 package com.app.myapplication.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,23 +28,25 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 
 /**
- * Layer 2 button styles. Every variant keeps a >=48dp interactive height (no fixed
- * `.height()` that would clip 1.3x text) and the shared 10dp shape.
+ * Layer 2 button styles re-skinned to the Stitch pills: full-radius, 48dp minimum
+ * touch height, emerald primary, emerald-pill tonal, hairline outline and crimson pill
+ * danger. Typography is Manrope bold at 14sp.
  */
-enum class AppButtonStyle { PRIMARY, TONAL, OUTLINE, TEXT, DANGER }
+enum class AppButtonStyle { PRIMARY, TONAL, OUTLINE, TEXT, DANGER, OBSIDIAN, CANVAS }
 
 @Composable
 fun AppButton(
@@ -52,27 +59,31 @@ fun AppButton(
     loading: Boolean = false,
     compact: Boolean = false
 ) {
-    val minHeight = if (compact) Layout.touchTarget else Layout.primaryControl
+    val minHeight = if (compact) Layout.touchTarget else 48.dp
     val contentPadding = if (compact) {
-        PaddingValues(horizontal = Spacing.md)
+        PaddingValues(horizontal = 14.dp, vertical = 8.dp)
     } else {
-        ButtonDefaults.ContentPadding
+        PaddingValues(horizontal = 18.dp, vertical = 12.dp)
     }
-    val interaction = remember { MutableInteractionSource() }
     val clickable = enabled && !loading
     val content: @Composable RowScope.() -> Unit = {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
                 color = LocalContentColor.current,
                 strokeWidth = 2.dp
             )
-            Spacer(Modifier.width(Spacing.xs))
+            Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(Spacing.xs))
+            Spacer(Modifier.width(6.dp))
         }
-        Text(text = label, textAlign = TextAlign.Center)
+        Text(
+            text = label,
+            textAlign = TextAlign.Center,
+            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+            maxLines = 1
+        )
     }
     val base = modifier.heightIn(min = minHeight)
     when (style) {
@@ -80,57 +91,90 @@ fun AppButton(
             onClick = onClick,
             modifier = base,
             enabled = clickable,
-            shape = RenewalTheme.shapes.shape,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Stitch.emerald,
+                contentColor = Stitch.white,
+                disabledContainerColor = Stitch.emerald.copy(alpha = 0.4f),
+                disabledContentColor = Stitch.white
+            ),
             contentPadding = contentPadding,
-            interactionSource = interaction,
             content = content
         )
         AppButtonStyle.TONAL -> FilledTonalButton(
             onClick = onClick,
             modifier = base,
             enabled = clickable,
-            shape = RenewalTheme.shapes.shape,
+            shape = CircleShape,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = Stitch.emeraldPill,
+                contentColor = Stitch.onEmeraldPill
+            ),
             contentPadding = contentPadding,
-            interactionSource = interaction,
             content = content
         )
         AppButtonStyle.OUTLINE -> OutlinedButton(
             onClick = onClick,
             modifier = base,
             enabled = clickable,
-            shape = RenewalTheme.shapes.shape,
+            shape = CircleShape,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Stitch.ink),
             contentPadding = contentPadding,
-            interactionSource = interaction,
             content = content
         )
         AppButtonStyle.TEXT -> TextButton(
             onClick = onClick,
             modifier = base,
             enabled = clickable,
-            shape = RenewalTheme.shapes.shape,
+            shape = CircleShape,
+            colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldInk),
             contentPadding = contentPadding,
-            interactionSource = interaction,
             content = content
         )
         AppButtonStyle.DANGER -> Button(
             onClick = onClick,
             modifier = base,
             enabled = clickable,
-            shape = RenewalTheme.shapes.shape,
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                containerColor = Stitch.crimsonPill,
+                contentColor = Stitch.crimsonInk
             ),
             contentPadding = contentPadding,
-            interactionSource = interaction,
+            content = content
+        )
+        AppButtonStyle.OBSIDIAN -> Button(
+            onClick = onClick,
+            modifier = base,
+            enabled = clickable,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Stitch.obsidian,
+                contentColor = Stitch.white,
+                disabledContainerColor = Stitch.obsidian.copy(alpha = 0.4f),
+                disabledContentColor = Stitch.white
+            ),
+            contentPadding = contentPadding,
+            content = content
+        )
+        AppButtonStyle.CANVAS -> Button(
+            onClick = onClick,
+            modifier = base,
+            enabled = clickable,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Stitch.canvas,
+                contentColor = Stitch.ink
+            ),
+            contentPadding = contentPadding,
             content = content
         )
     }
 }
 
-enum class AppIconButtonStyle { SOFT, GHOST, PRIMARY, DANGER, TONAL }
+enum class AppIconButtonStyle { SOFT, GHOST, PRIMARY, DANGER, TONAL, NEUTRAL }
 
-/** Icon-only action with a guaranteed 48dp touch target. */
+/** Round icon-only action; Styles map onto Stitch round card / canvas / emerald-pill tiles. */
 @Composable
 fun AppIconButton(
     icon: ImageVector,
@@ -140,43 +184,36 @@ fun AppIconButton(
     style: AppIconButtonStyle = AppIconButtonStyle.SOFT,
     enabled: Boolean = true
 ) {
-    val target = modifier.size(Layout.touchTarget)
-    val glyph: @Composable () -> Unit = {
-        Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(24.dp))
+    val container = when (style) {
+        AppIconButtonStyle.SOFT -> Stitch.card
+        AppIconButtonStyle.GHOST, AppIconButtonStyle.TONAL -> Color.Transparent
+        AppIconButtonStyle.PRIMARY -> Stitch.emeraldPill
+        AppIconButtonStyle.NEUTRAL -> Stitch.canvas
+        AppIconButtonStyle.DANGER -> Stitch.crimsonPill
     }
-    when (style) {
-        AppIconButtonStyle.GHOST -> IconButton(
-            onClick = onClick,
-            modifier = target,
-            enabled = enabled,
-            content = glyph
-        )
-        AppIconButtonStyle.PRIMARY -> FilledIconButton(
-            onClick = onClick,
-            modifier = target,
-            enabled = enabled,
-            content = glyph
-        )
-        AppIconButtonStyle.SOFT, AppIconButtonStyle.TONAL -> FilledTonalIconButton(
-            onClick = onClick,
-            modifier = target,
-            enabled = enabled,
-            content = glyph
-        )
-        AppIconButtonStyle.DANGER -> FilledIconButton(
-            onClick = onClick,
-            modifier = target,
-            enabled = enabled,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer
-            ),
-            content = glyph
-        )
+    val content = when (style) {
+        AppIconButtonStyle.PRIMARY -> Stitch.onEmeraldPill
+        AppIconButtonStyle.DANGER -> Stitch.crimsonInk
+        AppIconButtonStyle.SOFT, AppIconButtonStyle.GHOST, AppIconButtonStyle.TONAL,
+        AppIconButtonStyle.NEUTRAL -> Stitch.ink
+    }
+    Box(
+        modifier = modifier
+            .size(Layout.touchTarget)
+            .clip(CircleShape)
+            .background(container)
+            .then(
+                if (style == AppIconButtonStyle.SOFT) Modifier.border(1.dp, Stitch.hairline, CircleShape)
+                else Modifier
+            )
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Icon(imageVector = icon, contentDescription = contentDescription, tint = content, modifier = Modifier.size(22.dp))
     }
 }
 
-/** Material 3 FAB: icon-only by default, extended when a label is supplied. */
+/** Flagship FAB: 56dp emerald rounded-16 tile with white glyph; extended when labelled. */
 @Composable
 fun AppFab(
     onClick: () -> Unit,
@@ -184,30 +221,31 @@ fun AppFab(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     label: String? = null,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
+    compact: Boolean = false,
+    containerColor: Color = Stitch.emerald,
+    contentColor: Color = Stitch.white
 ) {
     if (label != null) {
         ExtendedFloatingActionButton(
             onClick = onClick,
             modifier = modifier,
-            shape = RenewalTheme.shapes.shape,
+            shape = RenewalTheme.shapes.fabShape,
             containerColor = containerColor,
             contentColor = contentColor
         ) {
-            Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(Spacing.xs))
-            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text = label, maxLines = 1)
         }
     } else {
         FloatingActionButton(
             onClick = onClick,
-            modifier = modifier,
-            shape = RenewalTheme.shapes.shape,
+            modifier = modifier.size(56.dp),
+            shape = RenewalTheme.shapes.fabShape,
             containerColor = containerColor,
             contentColor = contentColor
         ) {
-            Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(24.dp))
+            Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(26.dp))
         }
     }
 }

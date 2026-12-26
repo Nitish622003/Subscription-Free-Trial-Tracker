@@ -11,9 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
@@ -25,6 +28,7 @@ import com.app.myapplication.ui.theme.ARGB_BLACK
 import com.app.myapplication.ui.theme.ARGB_WHITE
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.blendArgb
 import com.app.myapplication.ui.theme.toColor
 import java.time.LocalDate
@@ -43,6 +47,15 @@ fun categoryLabel(category: RenewalCategory): String = stringResource(
         RenewalCategory.WARRANTY -> R.string.cat_warranty
         RenewalCategory.INSURANCE -> R.string.cat_insurance
         RenewalCategory.OTHER -> R.string.cat_other
+        RenewalCategory.ENTERTAINMENT -> R.string.cat_entertainment
+        RenewalCategory.PRODUCTIVITY -> R.string.cat_productivity
+        RenewalCategory.PRODUCTIVITY_AI -> R.string.cat_productivity_ai
+        RenewalCategory.AI_ASSISTANT -> R.string.cat_ai_assistant
+        RenewalCategory.CLOUD_STORAGE -> R.string.cat_cloud_storage
+        RenewalCategory.UTILITIES -> R.string.cat_utilities
+        RenewalCategory.SECURITY -> R.string.cat_security
+        RenewalCategory.PHOTOGRAPHY -> R.string.cat_photography
+        RenewalCategory.HEALTH -> R.string.cat_health
     }
 )
 
@@ -114,6 +127,13 @@ val DateFmt: DateTimeFormatter
 @Composable
 fun formatDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateFmt)
 
+/** Compact locale-aware day + month label (e.g. `23 Dec`) for tight single-line cards. */
+val ShortDateFmt: DateTimeFormatter
+    @Composable get() = rememberDateFormatter("d MMM")
+
+@Composable
+fun formatShortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(ShortDateFmt)
+
 // ---------------------------------------------------------------------------
 // Category color + status pills
 // ---------------------------------------------------------------------------
@@ -122,19 +142,21 @@ fun formatDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(D
 @Composable
 fun categoryColorPair(category: RenewalCategory): Pair<Color, Color> {
     val colors = RenewalTheme.colors
-    val seed = when (category) {
-        RenewalCategory.SUBSCRIPTION -> colors.catSubscription
-        RenewalCategory.TRIAL -> colors.catTrial
-        RenewalCategory.WARRANTY -> colors.catWarranty
-        RenewalCategory.INSURANCE -> colors.catInsurance
-        RenewalCategory.OTHER -> colors.catOther
-    }
-    val base = if (colors.isDark) colors.surfaceContainer else colors.surface
-    val container = blendArgb(base, seed, if (colors.isDark) 0.26f else 0.16f)
-    val content = if (colors.isDark) {
-        blendArgb(seed, ARGB_WHITE, 0.28f)
-    } else {
-        blendArgb(seed, ARGB_BLACK, 0.30f)
+    val (container, content) = when (category) {
+        RenewalCategory.SUBSCRIPTION -> colors.cobaltPill to colors.cobaltInk
+        RenewalCategory.TRIAL -> colors.emeraldPill to colors.emeraldInk
+        RenewalCategory.WARRANTY -> colors.amberPill to colors.amberInk
+        RenewalCategory.INSURANCE -> colors.violetPill to colors.onVioletPill
+        RenewalCategory.OTHER -> colors.surfaceVariant to colors.onSurfaceVariant
+        RenewalCategory.ENTERTAINMENT -> colors.cobaltPill to colors.cobaltInk
+        RenewalCategory.PRODUCTIVITY -> colors.emeraldPill to colors.emeraldInk
+        RenewalCategory.PRODUCTIVITY_AI -> colors.emeraldPill to colors.emeraldInk
+        RenewalCategory.AI_ASSISTANT -> colors.violetPill to colors.onVioletPill
+        RenewalCategory.CLOUD_STORAGE -> colors.amberPill to colors.amberInk
+        RenewalCategory.UTILITIES -> colors.surfaceVariant to colors.onSurfaceVariant
+        RenewalCategory.SECURITY -> colors.violetPill to colors.onVioletPill
+        RenewalCategory.PHOTOGRAPHY -> colors.amberPill to colors.amberInk
+        RenewalCategory.HEALTH -> colors.errorContainer to colors.onErrorContainer
     }
     return container.toColor() to content.toColor()
 }
@@ -147,49 +169,51 @@ fun categoryColorPair(categoryKey: String): Pair<Color, Color> = categoryColorPa
 /** Urgency pill: overdue/soon uses error/tertiary containers, inactive uses a neutral one. */
 @Composable
 fun UrgencyPill(item: RenewalItem, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     if (!item.isActive) {
         StatusPill(
             text = stringResource(if (item.isCancelled) R.string.cancelled_label else R.string.paused_label),
-            container = colors.surfaceContainerHigh,
-            content = colors.onSurfaceVariant,
+            container = Stitch.track,
+            content = Stitch.slate,
             modifier = modifier
         )
         return
     }
     val days = DateUtils.daysUntil(item.nextRenewalDate)
-    val container = when {
-        days <= 2 -> colors.errorContainer
-        days <= 7 -> colors.tertiaryContainer
-        else -> colors.surfaceContainerHigh
+    when {
+        days <= 2 -> StatusPill(
+            text = relativeLabel(days),
+            container = Stitch.crimson,
+            content = Stitch.white,
+            modifier = modifier
+        )
+        days <= 7 -> StatusPill(
+            text = relativeLabel(days),
+            container = Stitch.amberPill,
+            content = Stitch.amberInk,
+            modifier = modifier
+        )
+        else -> StatusPill(
+            text = relativeLabel(days),
+            container = Stitch.track,
+            content = Stitch.slate,
+            modifier = modifier
+        )
     }
-    val content = when {
-        days <= 2 -> colors.onErrorContainer
-        days <= 7 -> colors.onTertiaryContainer
-        else -> colors.onSurfaceVariant
-    }
-    StatusPill(
-        text = relativeLabel(days),
-        container = container,
-        content = content,
-        modifier = modifier
-    )
 }
 
 /** Small count capsule used beside section headings. */
 @Composable
 fun CountPill(count: Int, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .clip(RenewalTheme.shapes.pillShape)
-            .background(colors.surfaceContainerHigh)
-            .padding(horizontal = Spacing.xs, vertical = 2.dp)
+            .background(Stitch.track)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(
             text = count.toString(),
-            style = RenewalTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant
+            style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 14.sp, tabular = true),
+            color = Stitch.slate
         )
     }
 }

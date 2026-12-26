@@ -3,6 +3,7 @@ package com.app.myapplication.ui.shell
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,11 +11,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -44,9 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -64,23 +70,28 @@ import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.components.AppFab
 import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppSnackbar
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.localized
 import com.app.myapplication.ui.screens.AddEditScreen
 import com.app.myapplication.ui.screens.BillingScreen
 import com.app.myapplication.ui.screens.CalendarScreen
+import com.app.myapplication.ui.screens.CancelledScreen
 import com.app.myapplication.ui.screens.DetailScreen
 import com.app.myapplication.ui.screens.DraftsScreen
 import com.app.myapplication.ui.screens.ForgotPasswordScreen
 import com.app.myapplication.ui.screens.HomeScreen
 import com.app.myapplication.ui.screens.InsightsScreen
-import com.app.myapplication.ui.screens.OnboardingScreen
 import com.app.myapplication.ui.screens.PaywallScreen
 import com.app.myapplication.ui.screens.SettingsAccountScreen
+import com.app.myapplication.ui.screens.SettingsAlertsScreen
 import com.app.myapplication.ui.screens.SettingsAppearanceScreen
 import com.app.myapplication.ui.screens.SettingsBackupScreen
 import com.app.myapplication.ui.screens.SettingsDefaultsScreen
 import com.app.myapplication.ui.screens.SettingsNotificationsScreen
 import com.app.myapplication.ui.screens.SettingsPremiumScreen
+import com.app.myapplication.ui.screens.SettingsPrivacyScreen
 import com.app.myapplication.ui.screens.SettingsScreen
 import com.app.myapplication.ui.screens.SettingsSecurityScreen
 import com.app.myapplication.ui.screens.SignInScreen
@@ -92,17 +103,20 @@ import com.app.myapplication.ui.theme.spatialExit
 import com.app.myapplication.ui.theme.toColor
 
 internal enum class TopTab(@get:StringRes val labelRes: Int, val icon: ImageVector, val route: Any) {
-    HOME(R.string.home_title, AppIcons.Home, HomeRoute),
-    INSIGHTS(R.string.insights_route, AppIcons.PieChart, InsightsRoute),
-    CALENDAR(R.string.calendar_route, AppIcons.Calendar, CalendarRoute),
-    SETTINGS(R.string.settings_title, AppIcons.Settings, SettingsRoute)
+    HOME(R.string.home_title, Ms.Autorenew, HomeRoute),
+    INSIGHTS(R.string.insights_route, Ms.BarChart, InsightsRoute),
+    CALENDAR(R.string.calendar_route, Ms.CalendarMonth, CalendarRoute),
+    SETTINGS(R.string.settings_title, Ms.Settings, SettingsRoute)
 }
 
-internal fun currentTopTab(route: Any?): TopTab = when (route) {
+internal fun currentTopTab(route: Any?): TopTab? = when (route) {
+    HomeRoute -> TopTab.HOME
     InsightsRoute -> TopTab.INSIGHTS
     CalendarRoute -> TopTab.CALENDAR
-    SettingsRoute -> TopTab.SETTINGS
-    else -> TopTab.HOME
+    SettingsRoute, SettingsAccountRoute, SettingsPremiumRoute, SettingsSecurityRoute,
+    SettingsAppearanceRoute, SettingsDefaultsRoute, SettingsNotificationsRoute,
+    SettingsBackupRoute, SettingsAlertsRoute, SettingsPrivacyRoute -> TopTab.SETTINGS
+    else -> null
 }
 
 /**
@@ -128,7 +142,7 @@ fun RenewalApp(
     var frozenStart by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(onboarded) {
         if (frozenStart == null && onboarded != null) {
-            frozenStart = if (onboarded == true) HomeRoute else OnboardingRoute
+            frozenStart = if (onboarded == true) HomeRoute else SignInRoute
         }
     }
 
@@ -198,9 +212,34 @@ fun RenewalApp(
             val showFab = spec?.showsAddAction == true && !imeOpen
             val detailId = selectedDetailId
             val paneWidth = detailPaneWidth(width)
+            val homeOwnsChrome = currentRoute == HomeRoute
             val goTopLevel: (TopTab) -> Unit = { next ->
                 selectedDetailId = null
                 nav.navigateTopLevel(next.route)
+            }
+            // Home hosts its own Material 3 Scaffold (compact pinned top app bar + search
+            // overlay), so the shell hands it the shared navigation bar, FAB and snackbar
+            // instead of duplicating chrome around it.
+            val homeBottomBar: @Composable () -> Unit = {
+                if (showBottomBar) {
+                    AppNavigationBar(current = tab, onSelect = goTopLevel)
+                }
+            }
+            val homeFab: @Composable () -> Unit = {
+                if (showFab) {
+                    AppFab(
+                        onClick = { nav.navigate(AddRoute) },
+                        icon = AppIcons.Plus,
+                        contentDescription = stringResource(R.string.add_item_desc),
+                        compact = true
+                    )
+                }
+            }
+            val homeSnackbar: @Composable () -> Unit = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(horizontal = Spacing.md)
+                ) { data -> AppSnackbar(data) }
             }
 
             LaunchedEffect(deepLinkItemId, twoPane, onboarded, frozenStart) {
@@ -226,17 +265,17 @@ fun RenewalApp(
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    if (topLevel) {
+                    if (topLevel && !homeOwnsChrome) {
                         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     }
                 },
                 bottomBar = {
-                    if (showBottomBar) {
+                    if (showBottomBar && !homeOwnsChrome) {
                         AppNavigationBar(current = tab, onSelect = goTopLevel)
                     }
                 },
                 floatingActionButton = {
-                    if (showFab) {
+                    if (showFab && !homeOwnsChrome) {
                         AppFab(
                             onClick = { nav.navigate(AddRoute) },
                             icon = AppIcons.Plus,
@@ -246,12 +285,14 @@ fun RenewalApp(
                     }
                 },
                 snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding())
-                            .padding(horizontal = Spacing.md)
-                    ) { data -> AppSnackbar(data) }
+                    if (!homeOwnsChrome) {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding())
+                                .padding(horizontal = Spacing.md)
+                        ) { data -> AppSnackbar(data) }
+                    }
                 }
             ) { inner ->
                 Row(
@@ -274,7 +315,7 @@ fun RenewalApp(
                             .weight(1f)
                             .fillMaxHeight()
                             .then(if (topLevel && !showBottomBar) Modifier.navigationBarsPadding() else Modifier)
-                            .then(if (topLevel) Modifier.imePadding() else Modifier)
+                            .then(if (topLevel && !homeOwnsChrome) Modifier.imePadding() else Modifier)
                     ) {
                         RenewalNavHost(
                             nav = nav,
@@ -282,7 +323,10 @@ fun RenewalApp(
                             startDestination = startDestination,
                             twoPane = twoPane,
                             onSelectDetail = { id -> selectedDetailId = id },
-                            reducedMotion = reduced
+                            reducedMotion = reduced,
+                            homeBottomBar = homeBottomBar,
+                            homeFab = homeFab,
+                            homeSnackbar = homeSnackbar
                         )
                     }
                     if (showDetailPane && detailId != null) {
@@ -298,7 +342,8 @@ fun RenewalApp(
                                 onBack = { selectedDetailId = null },
                                 onEdit = { id -> nav.navigate(EditRoute(id)) },
                                 onOpenDuplicate = { id -> selectedDetailId = id },
-                                inPane = true
+                                inPane = true,
+                                onOpenCancelled = { nav.navigate(CancelledRoute) }
                             )
                         }
                     }
@@ -309,59 +354,110 @@ fun RenewalApp(
 }
 
 @Composable
-private fun AppNavigationBar(current: TopTab, onSelect: (TopTab) -> Unit) {
-    val alwaysShowLabel = alwaysShowNavigationLabels(LocalDensity.current.fontScale)
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        TopTab.entries.forEach { tab ->
-            NavigationBarItem(
-                selected = tab == current,
-                onClick = { onSelect(tab) },
-                icon = { Icon(imageVector = tab.icon, contentDescription = null) },
-                label = {
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = RenewalTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+internal fun AppNavigationBar(current: TopTab?, onSelect: (TopTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Stitch.card)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f))
+        ) {
+            Spacer(Modifier.fillMaxWidth().height(1.dp))
+        }
+        NavigationBar(
+            containerColor = colors.surface,
+            contentColor = colors.onSurface,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier.navigationBarsPadding()
+        ) {
+            TopTab.entries.forEach { tab ->
+                val selected = tab == current
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelect(tab) },
+                    icon = {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            style = StitchType.sans(
+                                size = 12.sp,
+                                weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                lineHeight = 15.sp
+                            ),
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
+                        )
+                    },
+                    alwaysShowLabel = alwaysShowNavigationLabels(LocalDensity.current.fontScale),
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = Stitch.emeraldPill,
+                        selectedIconColor = Stitch.emeraldInk,
+                        selectedTextColor = Stitch.emeraldInk,
+                        unselectedIconColor = Stitch.slate,
+                        unselectedTextColor = Stitch.slate
                     )
-                },
-                alwaysShowLabel = alwaysShowLabel,
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer
                 )
-            )
+            }
         }
     }
 }
 
 @Composable
 private fun AppNavigationRail(
-    current: TopTab,
+    current: TopTab?,
     onSelect: (TopTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val alwaysShowLabel = alwaysShowNavigationLabels(LocalDensity.current.fontScale)
+    val colors = MaterialTheme.colorScheme
     NavigationRail(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.background(Stitch.card),
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
         windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
         TopTab.entries.forEach { tab ->
+            val selected = tab == current
             NavigationRailItem(
-                selected = tab == current,
+                selected = selected,
                 onClick = { onSelect(tab) },
-                icon = { Icon(imageVector = tab.icon, contentDescription = null) },
+                icon = {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
                 label = {
                     Text(
                         text = stringResource(tab.labelRes),
+                        style = StitchType.sans(
+                            size = 12.sp,
+                            weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            lineHeight = 15.sp
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = TextAlign.Center
                     )
                 },
                 alwaysShowLabel = alwaysShowLabel,
                 colors = NavigationRailItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                    indicatorColor = Stitch.emeraldPill,
+                    selectedIconColor = Stitch.emeraldInk,
+                    selectedTextColor = Stitch.emeraldInk,
+                    unselectedIconColor = Stitch.slate,
+                    unselectedTextColor = Stitch.slate
                 )
             )
         }
@@ -375,8 +471,25 @@ private fun RenewalNavHost(
     startDestination: Any,
     twoPane: Boolean,
     onSelectDetail: (Long) -> Unit,
-    reducedMotion: Boolean
+    reducedMotion: Boolean,
+    homeBottomBar: @Composable () -> Unit,
+    homeFab: @Composable () -> Unit,
+    homeSnackbar: @Composable () -> Unit
 ) {
+    // First launch lands on the mock Sign in screen: completing auth sets onboardingDone
+    // and replaces the graph root with Home. When auth is opened from Settings (already
+    // onboarded, Home is the root) completing simply pops back to Settings.
+    val authAtRoot = startDestination == SignInRoute
+    val finishAuth: () -> Unit = {
+        if (authAtRoot) {
+            nav.navigate(HomeRoute) {
+                popUpTo(nav.graph.findStartDestination().id) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else {
+            nav.popBackStack()
+        }
+    }
     NavHost(
         navController = nav,
         startDestination = startDestination,
@@ -393,6 +506,10 @@ private fun RenewalNavHost(
                 onOpen = { id -> if (twoPane) onSelectDetail(id) else nav.navigate(DetailRoute(id)) },
                 onOpenDrafts = { nav.navigate(DraftsRoute) },
                 onOpenInsights = { nav.navigateTopLevel(InsightsRoute) },
+                onOpenCancelled = { nav.navigate(CancelledRoute) },
+                bottomBar = homeBottomBar,
+                floatingActionButton = homeFab,
+                snackbarHost = homeSnackbar
             )
         }
         composable<InsightsRoute> {
@@ -407,6 +524,7 @@ private fun RenewalNavHost(
                 vm = vm,
                 onOpenItem = { id -> if (twoPane) onSelectDetail(id) else nav.navigate(DetailRoute(id)) },
                 onOpenInsights = { nav.navigateTopLevel(InsightsRoute) },
+                onAdd = { nav.navigate(AddRoute) },
             )
         }
         composable<SettingsRoute> {
@@ -422,7 +540,22 @@ private fun RenewalNavHost(
                 onOpenAppearance = { nav.navigate(SettingsAppearanceRoute) },
                 onOpenDefaults = { nav.navigate(SettingsDefaultsRoute) },
                 onOpenNotifications = { nav.navigate(SettingsNotificationsRoute) },
-                onOpenBackup = { nav.navigate(SettingsBackupRoute) }
+                onOpenBackup = { nav.navigate(SettingsBackupRoute) },
+                onOpenAlerts = { nav.navigate(SettingsAlertsRoute) },
+                onOpenPrivacy = { nav.navigate(SettingsPrivacyRoute) },
+                onOpenCancelled = { nav.navigate(CancelledRoute) }
+            )
+        }
+        composable<SettingsAlertsRoute> {
+            SettingsAlertsScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable<SettingsPrivacyRoute> {
+            SettingsPrivacyScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
             )
         }
         composable<SettingsAccountRoute> {
@@ -479,6 +612,7 @@ private fun RenewalNavHost(
                 onBack = { nav.popBackStack() },
                 onEdit = { id -> nav.navigate(EditRoute(id)) },
                 onOpenDuplicate = { id -> nav.navigate(DetailRoute(id)) },
+                onOpenCancelled = { nav.navigate(CancelledRoute) },
             )
         }
         composable<AddRoute> {
@@ -487,6 +621,7 @@ private fun RenewalNavHost(
                 existing = null,
                 onDone = { nav.popBackStack() },
                 onBack = { nav.popBackStack() },
+                onOpenDrafts = { nav.navigate(DraftsRoute) },
             )
         }
         composable<EditRoute> { entry ->
@@ -500,31 +635,20 @@ private fun RenewalNavHost(
                 onBack = { nav.popBackStack() },
             )
         }
-        composable<OnboardingRoute> {
-            OnboardingScreen(
-                vm = vm,
-                onDone = {
-                    nav.navigate(HomeRoute) {
-                        popUpTo(nav.graph.findStartDestination().id) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
         composable<SignInRoute> {
             SignInScreen(
                 vm = vm,
                 onSignUp = { nav.navigate(SignUpRoute) },
                 onForgot = { nav.navigate(ForgotRoute) },
-                onDone = { nav.popBackStack() },
-                onBack = { nav.popBackStack() }
+                onDone = finishAuth,
+                onBack = finishAuth
             )
         }
         composable<SignUpRoute> {
             SignUpScreen(
                 vm = vm,
                 onBackToSignIn = { nav.popBackStack() },
-                onDone = { nav.popBackStack() }
+                onDone = finishAuth
             )
         }
         composable<ForgotRoute> {
@@ -535,6 +659,13 @@ private fun RenewalNavHost(
         }
         composable<DraftsRoute> {
             DraftsScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+                onCreateDraft = { nav.navigate(AddRoute) },
+            )
+        }
+        composable<CancelledRoute> {
+            CancelledScreen(
                 vm = vm,
                 onBack = { nav.popBackStack() },
             )
@@ -575,10 +706,12 @@ private fun NavBackStackEntry.resolveRoute(): Any? = when {
     destination.hasRoute<SettingsDefaultsRoute>() -> SettingsDefaultsRoute
     destination.hasRoute<SettingsNotificationsRoute>() -> SettingsNotificationsRoute
     destination.hasRoute<SettingsBackupRoute>() -> SettingsBackupRoute
+    destination.hasRoute<SettingsAlertsRoute>() -> SettingsAlertsRoute
+    destination.hasRoute<SettingsPrivacyRoute>() -> SettingsPrivacyRoute
+    destination.hasRoute<CancelledRoute>() -> CancelledRoute
     destination.hasRoute<DetailRoute>() -> toRoute<DetailRoute>()
     destination.hasRoute<EditRoute>() -> toRoute<EditRoute>()
     destination.hasRoute<AddRoute>() -> AddRoute
-    destination.hasRoute<OnboardingRoute>() -> OnboardingRoute
     destination.hasRoute<SignInRoute>() -> SignInRoute
     destination.hasRoute<SignUpRoute>() -> SignUpRoute
     destination.hasRoute<ForgotRoute>() -> ForgotRoute

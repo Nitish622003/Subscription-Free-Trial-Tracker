@@ -2,7 +2,9 @@ package com.app.myapplication.data
 
 import android.content.Context
 import com.app.myapplication.domain.CancellationSavings
+import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalAnchor
+import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.notifications.ReminderScheduler
 import com.app.myapplication.widget.updateAllWidgets
@@ -104,6 +106,21 @@ class RenewalRepository(
     /** Writes [item] back under its existing id, used by undo after delete / mark paid / cancel. */
     suspend fun restore(item: RenewalItem, recordPriceHistory: Boolean = false) {
         restoreAll(listOf(item), recordPriceHistory)
+    }
+
+    /**
+     * Erase all local content for the Data & Privacy screen: items, price history,
+     * payment ledger, detected drafts and custom templates. Cached preferences
+     * (theme, currency, lock) are deliberately preserved.
+     */
+    suspend fun eraseAllLocalData() {
+        dao.getAllOnce().forEach { item -> ReminderScheduler.cancel(appContext, item.id) }
+        dao.deleteAll()
+        priceHistoryDao.deleteAll()
+        paymentDao.deleteAll()
+        draftDao.deleteAll()
+        templateDao.deleteAll()
+        updateAllWidgets(appContext)
     }
 
     /**
@@ -365,6 +382,159 @@ class RenewalRepository(
     suspend fun deleteDraft(id: Long) { draftDao.delete(id) }
     suspend fun priceHistoryFor(itemId: Long): List<PriceHistoryItem> = priceHistoryDao.getForItem(itemId)
     fun observePriceHistory(itemId: Long): Flow<List<PriceHistoryItem>> = priceHistoryDao.observeForItem(itemId)
+
+    /**
+     * First-run showcase ledger mirroring the Stitch flagship mocks: two bills due
+     * today (Netflix, iCloud+), Figma / 1Password / ChatGPT Plus inside the week,
+     * an overdue Adobe CC, a Spotify free trial converting in two days, three
+     * cancelled plans totalling $53.97/mo saved, ten Netflix payments ($154.90
+     * spent to date) and the two saved drafts (Midjourney, Linear Plus). Dates are
+     * relative to [today] so the Home agenda matches the mock on any install day.
+     * Returns false without touching anything when the ledger is not empty.
+     */
+    suspend fun seedShowcaseDataIfEmpty(today: LocalDate = LocalDate.now()): Boolean {
+        if (dao.getAllOnce().isNotEmpty()) return false
+        val nowMs = System.currentTimeMillis()
+        fun day(date: LocalDate): Long = date.toEpochDay()
+        fun item(
+            name: String,
+            category: RenewalCategory,
+            costMinor: Long,
+            recurrence: Recurrence,
+            start: LocalDate,
+            next: LocalDate,
+            payment: String = "Apple Pay \u00b7\u00b74821",
+            active: Boolean = true,
+            cancelledAt: LocalDate? = null,
+            reason: String? = null,
+            notes: String? = null
+        ) = RenewalItem(
+            name = name,
+            category = category,
+            costMinor = costMinor,
+            currencyCode = "USD",
+            startEpochDay = day(start),
+            nextRenewalEpochDay = day(next),
+            recurrence = recurrence,
+            reminderLeadDays = 2,
+            isActive = active,
+            notes = notes,
+            cancelledAtEpochDay = cancelledAt?.let { day(it) },
+            cancelReason = reason,
+            paymentMethod = payment
+        )
+
+        val netflixId = add(
+            item(
+                name = "Netflix",
+                category = RenewalCategory.ENTERTAINMENT,
+                costMinor = 1549L,
+                recurrence = Recurrence.MONTHLY,
+                start = today.minusMonths(33),
+                next = today,
+                notes = "Standard HD"
+            )
+        )
+        val netflixClientId = dao.getById(netflixId)?.clientId.orEmpty()
+        val payments = (9 downTo 0).map { monthsAgo ->
+            val due = today.minusMonths(monthsAgo.toLong())
+            PaymentRecord(
+                itemId = netflixId,
+                itemClientId = netflixClientId,
+                itemName = "Netflix",
+                amountMinor = 1549L,
+                currencyCode = "USD",
+                paidAtEpochMs = due.toEpochDay() * 86_400_000L + 9L * 3_600_000L,
+                dueEpochDay = day(due)
+            )
+        }
+        paymentDao.insertAll(payments)
+
+        add(item("iCloud+", RenewalCategory.CLOUD_STORAGE, 299L, Recurrence.MONTHLY, today.minusMonths(14), today))
+        add(item("Figma", RenewalCategory.PRODUCTIVITY, 1500L, Recurrence.MONTHLY, today.minusMonths(8), today.plusDays(3)))
+        add(item("1Password", RenewalCategory.SECURITY, 3588L, Recurrence.YEARLY, today.minusMonths(7), today.plusDays(5)))
+        add(item("ChatGPT Plus", RenewalCategory.AI_ASSISTANT, 2000L, Recurrence.MONTHLY, today.minusMonths(4), today.plusDays(6)))
+        add(
+            item(
+                name = "Spotify Premium",
+                category = RenewalCategory.TRIAL,
+                costMinor = 1199L,
+                recurrence = Recurrence.ONE_TIME,
+                start = today.minusDays(12),
+                next = today.plusDays(2),
+                payment = "Visa \u2022\u2022\u2022\u2022 4821"
+            )
+        )
+        // One-time so the overdue pass shows on Home without inflating monthly spend totals.
+        add(item("Adobe CC", RenewalCategory.PHOTOGRAPHY, 2299L, Recurrence.ONE_TIME, today.minusMonths(11), today.minusDays(2)))
+
+        add(
+            item(
+                name = "Adobe Creative Cloud",
+                category = RenewalCategory.PHOTOGRAPHY,
+                costMinor = 2299L,
+                recurrence = Recurrence.MONTHLY,
+                start = LocalDate.of(2025, 11, 18),
+                next = LocalDate.of(2026, 11, 18),
+                active = false,
+                cancelledAt = LocalDate.of(2026, 11, 18),
+                reason = CancellationSavings.REASON_SWITCHED
+            )
+        )
+        add(
+            item(
+                name = "Hulu No-Ads",
+                category = RenewalCategory.ENTERTAINMENT,
+                costMinor = 1799L,
+                recurrence = Recurrence.MONTHLY,
+                start = LocalDate.of(2025, 10, 4),
+                next = LocalDate.of(2026, 10, 4),
+                active = false,
+                cancelledAt = LocalDate.of(2026, 10, 4),
+                reason = CancellationSavings.REASON_NOT_USED
+            )
+        )
+        add(
+            item(
+                name = "Headspace",
+                category = RenewalCategory.HEALTH,
+                costMinor = 1299L,
+                recurrence = Recurrence.MONTHLY,
+                start = LocalDate.of(2025, 9, 12),
+                next = LocalDate.of(2026, 9, 12),
+                active = false,
+                cancelledAt = LocalDate.of(2026, 9, 12),
+                reason = CancellationSavings.REASON_TOO_EXPENSIVE
+            )
+        )
+
+        insertDraft(
+            DetectedDraft(
+                title = "Midjourney",
+                text = "Monthly \u00b7 Productivity & AI",
+                sourcePackage = "com.android.systemui",
+                parsedName = "Midjourney",
+                parsedCostMinor = 1000L,
+                parsedCurrencyCode = "USD",
+                parsedEpochDay = day(today.plusDays(7)),
+                createdAtEpochMs = nowMs - 2L * 60_000L
+            )
+        )
+        insertDraft(
+            DetectedDraft(
+                title = "Linear Plus",
+                text = "Free trial \u00b7 Monthly",
+                sourcePackage = "",
+                parsedName = "Linear Plus",
+                parsedCostMinor = 800L,
+                parsedCurrencyCode = "USD",
+                parsedEpochDay = day(today.plusDays(14)),
+                createdAtEpochMs = nowMs - 86_400_000L
+            )
+        )
+        updateAllWidgets(appContext)
+        return true
+    }
 
     suspend fun snooze(item: RenewalItem, days: Int) {
         val safeDays = days.coerceIn(1, 30)

@@ -13,10 +13,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Step 9 (Onboarding, Auth and Lock flows) contracts: the three screens consume only
- * `ui/theme` + `ui/components`, onboarding is a calm honest 3-step flow without
- * decorative gradients/dots or fabricated sample prices, auth/lock rebuild controls
- * with 48dp targets and safe-area/IME handling, and all auth/validation failures use
+ * Step 9 (Onboarding, Auth and Lock flows) contracts: the screens consume only
+ * `ui/theme` + `ui/components`, first launch replays the Stitch mock auth flow
+ * (Sign in / Create account) and the "Set up your ledger" quick-setup card, auth/lock
+ * rebuild controls with safe-area/IME handling, and all auth/validation failures use
  * typed error codes resolved through all four locales instead of raw English checks.
  */
 class LayerNineOnboardingAuthLockTest {
@@ -97,7 +97,7 @@ class LayerNineOnboardingAuthLockTest {
     }
 
     @Test
-    fun onboardingIsACalmHonestThreeStepFlowOnLayerOne() {
+    fun onboardingIsTheMockSetUpYourLedgerCardOnLayerOne() {
         val text = source(onboarding)
         assertUmbrellaRules("Onboarding", text)
         listOf(
@@ -108,7 +108,6 @@ class LayerNineOnboardingAuthLockTest {
             "Brush.",
             "linearGradient",
             "horizontalGradient",
-            "progress",
             "OnboardingDot",
             "OnboardingSampleCard",
             "OnboardingStoryCard",
@@ -118,54 +117,47 @@ class LayerNineOnboardingAuthLockTest {
             "UrgencyPill",
             "CategoryBadge",
             "StatusPill",
-            "\"USD\"",
             "1199L",
-            "4000L",
             "ob_sample_",
             "ob_story_",
+            "ob1_title",
+            "ob2_title",
+            "ob3_title",
+            "OnboardingPage(",
             "template_meta"
         ).forEach { forbidden ->
             assertFalse("Onboarding still contains $forbidden", text.contains(forbidden))
         }
-        assertFalse("Onboarding must not use custom gradient background", text.contains("background("))
-        assertEquals("Onboarding should define exactly three steps", 3, Regex("OnboardingPage\\(\\s*titleRes").findAll(text).count())
 
         listOf(
-            "statusBarsPadding",
-            "navigationBarsPadding",
-            "imePadding",
-            "verticalScroll(rememberScrollState())",
-            "Layout.edge",
-            "widthIn(max = 460.dp)",
-            "BrandMark(",
-            "Overline(",
-            "AppCard(",
-            "IconTile(",
-            "AppButton(",
-            "AppButtonStyle.TEXT",
-            "RenewalTheme.",
-            "MaterialTheme.",
-            "Spacing.",
-            "Layout.",
-            "ob1_title",
-            "ob1_body",
-            "ob2_title",
-            "ob2_body",
-            "ob3_title",
-            "ob3_body",
-            "ob_bullet_1",
-            "ob_bullet_2",
-            "ob_bullet_3",
-            "ob_step_label",
-            "ob_next",
-            "ob_skip",
-            "ob_start",
-            "ob_notif_title",
-            "ob_notif_body",
-            "ob_notif_allowed",
-            "allow_notifications",
-            "Manifest.permission.POST_NOTIFICATIONS",
-            "setOnboardingDone(true)",
+            "data class LedgerDefaults(",
+            "fun OnboardingCard(",
+            "StitchDialog(",
+            "StitchBasicField(",
+            "StitchButton(",
+            "StitchButtonKind.EMERALD_INK",
+            "rememberSaveable",
+            "Ms.Close",
+            "Ms.Check",
+            "Ms.Fingerprint",
+            "R.string.onb_title",
+            "R.string.onb_quick_setup",
+            "R.string.onb_subtitle",
+            "R.string.onb_display_name",
+            "R.string.onb_currency",
+            "R.string.onb_budget_cap",
+            "R.string.onb_budget_40",
+            "R.string.onb_budget_60",
+            "R.string.onb_budget_100",
+            "R.string.onb_no_cap",
+            "R.string.onb_alert",
+            "R.string.onb_alert_24h",
+            "R.string.onb_alert_2d",
+            "R.string.onb_alert_1w",
+            "R.string.onb_biometric_lock",
+            "R.string.onb_skip",
+            "R.string.onb_save_continue",
+            "R.string.close_label"
         ).forEach { required ->
             assertTrue("Onboarding is missing $required", text.contains(required))
         }
@@ -178,11 +170,13 @@ class LayerNineOnboardingAuthLockTest {
         listOf(
             "pressScale",
             "MutableInteractionSource",
-            "clickable(",
             "ripple(",
-            "Role.Button",
             "r.message",
-            "serverError = r.message"
+            "serverError = r.message",
+            "Validation.validatePasswordConfirmation",
+            "confirm_password_label",
+            "strength_label",
+            "auth_demo_banner"
         ).forEach { forbidden ->
             assertFalse("AuthScreens still contains $forbidden", text.contains(forbidden))
         }
@@ -193,31 +187,35 @@ class LayerNineOnboardingAuthLockTest {
             "verticalScroll(rememberScrollState())",
             "Layout.edge",
             "widthIn(max = 460.dp)",
-            "AppIconButton(",
-            "AppIconButtonStyle.GHOST",
-            "AppButton(",
-            "AppTextField(",
-            "AppCard(",
+            "MetalPassCard(",
+            "SurfaceCard(",
+            "StitchButton(",
+            "StitchButtonKind.OBSIDIAN",
+            "StitchBasicField(",
+            "StitchDivider(",
             "AppDialog(",
             "InfoBanner(",
-            "BrandMark(",
-            "Overline(",
-            "RenewalTheme.",
-            "MaterialTheme.",
-            "Spacing.",
-            "Layout.",
+            "CircleIconButton(",
+            "Ms.Fingerprint",
+            "Ms.Smartphone",
+            "Ms.ArrowForward",
+            "Ms.ArrowBack",
+            "Ms.Visibility",
+            "Ms.VisibilityOff",
             "localizedAuthError",
             "localizedValidationMessage",
             "R.string.show_label",
             "R.string.hide_label",
             "R.string.back_label",
+            "R.string.auth_forgot",
+            "R.string.auth_guest_title",
+            "R.string.auth_guest_sub",
             "KeyboardType.Email",
             "KeyboardType.Password",
             "PasswordVisualTransformation()",
             "VisualTransformation.None",
             "Validation.validateEmail",
             "Validation.validatePassword",
-            "Validation.validatePasswordConfirmation",
             "vm.isStubAuth",
             "vm.canUseGoogle",
             "vm.signInWithGoogle",
@@ -226,11 +224,8 @@ class LayerNineOnboardingAuthLockTest {
             "check_inbox_title",
             "reset_demo_body",
             "reset_sent_body",
-            "strength_label",
-            "strength_weak",
-            "strength_fair",
-            "strength_good",
-            "signup_subtitle",
+            "setOnboardingDone(true)",
+            "OnboardingCard(",
             "fun SignInScreen(",
             "fun SignUpScreen(",
             "fun ForgotPasswordScreen(",
@@ -453,7 +448,27 @@ class LayerNineOnboardingAuthLockTest {
             "app_lock_too_many",
             "app_lock_title_prompt",
             "app_lock_subtitle_prompt",
-            "continue_label"
+            "continue_label",
+            "onb_title",
+            "onb_quick_setup",
+            "onb_subtitle",
+            "onb_display_name",
+            "onb_currency",
+            "onb_budget_cap",
+            "onb_budget_40",
+            "onb_budget_60",
+            "onb_budget_100",
+            "onb_no_cap",
+            "onb_alert",
+            "onb_alert_24h",
+            "onb_alert_2d",
+            "onb_alert_1w",
+            "onb_biometric_lock",
+            "onb_skip",
+            "onb_save_continue",
+            "full_name_label",
+            "auth_biometrics",
+            "close_label"
         )
         locales.forEach { locale ->
             val xml = File(root, "app/src/main/res/$locale/strings.xml").readText()
@@ -473,14 +488,15 @@ class LayerNineOnboardingAuthLockTest {
     fun routesAndHostKeepOnboardingAuthAndLockFlowsConnected() {
         val shellText = source(shell)
         listOf(
-            "OnboardingScreen(",
             "SignInScreen(",
             "SignUpScreen(",
             "ForgotPasswordScreen(",
             "onSignUp =",
             "onForgot =",
             "onBackToSignIn =",
-            "vm = vm"
+            "vm = vm",
+            "finishAuth",
+            "HomeRoute else SignInRoute"
         ).forEach { required ->
             assertTrue("RenewalShell lost $required", shellText.contains(required))
         }

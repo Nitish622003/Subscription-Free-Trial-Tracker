@@ -14,8 +14,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsDefaultsRoute
 @Serializable data object SettingsNotificationsRoute
 @Serializable data object SettingsBackupRoute
+@Serializable data object SettingsAlertsRoute
+@Serializable data object SettingsPrivacyRoute
+@Serializable data object CancelledRoute
 @Serializable data object AddRoute
-@Serializable data object OnboardingRoute
 @Serializable data object SignInRoute
 @Serializable data object SignUpRoute
 @Serializable data object ForgotRoute
@@ -40,23 +42,26 @@ data class DestinationSpec(
 )
 
 fun Any.destinationSpec(): DestinationSpec = when (this) {
-    HomeRoute, InsightsRoute, CalendarRoute -> DestinationSpec(
+    HomeRoute -> DestinationSpec(
         topLevel = true,
         hidesDock = false,
         showsAddAction = true,
         paneBehavior = PaneBehavior.LIST_DETAIL
     )
-    SettingsRoute -> DestinationSpec(
+    InsightsRoute, CalendarRoute -> DestinationSpec(
         topLevel = true,
         hidesDock = false,
-        showsAddAction = true,
-        paneBehavior = PaneBehavior.FULL_SCREEN
+        showsAddAction = false,
+        paneBehavior = PaneBehavior.LIST_DETAIL
     )
-    SettingsAccountRoute, SettingsPremiumRoute, SettingsSecurityRoute, SettingsAppearanceRoute,
-    SettingsDefaultsRoute, SettingsNotificationsRoute, SettingsBackupRoute ->
+    // Mock chrome: Settings sub-screens keep the dock with Settings active; Drafts and
+    // Cancelled keep the dock with no active tab.
+    SettingsRoute, SettingsAccountRoute, SettingsPremiumRoute, SettingsSecurityRoute,
+    SettingsAppearanceRoute, SettingsDefaultsRoute, SettingsNotificationsRoute,
+    SettingsBackupRoute, SettingsAlertsRoute, SettingsPrivacyRoute, DraftsRoute, CancelledRoute ->
         DestinationSpec(
-            topLevel = false,
-            hidesDock = true,
+            topLevel = true,
+            hidesDock = false,
             showsAddAction = false,
             paneBehavior = PaneBehavior.FULL_SCREEN
         )
@@ -72,7 +77,7 @@ fun Any.destinationSpec(): DestinationSpec = when (this) {
         showsAddAction = false,
         paneBehavior = PaneBehavior.FULL_SCREEN
     )
-    OnboardingRoute, SignInRoute, SignUpRoute, ForgotRoute, DraftsRoute, PaywallRoute, BillingRoute ->
+    SignInRoute, SignUpRoute, ForgotRoute, PaywallRoute, BillingRoute ->
         DestinationSpec(
             topLevel = false,
             hidesDock = true,

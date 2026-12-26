@@ -22,6 +22,10 @@ interface DetectedDraftDao {
     @Query("DELETE FROM detected_drafts WHERE id = :id")
     suspend fun delete(id: Long)
 
+    /** Wipes every detected draft (used by erase-all-local-data in Data & Privacy). */
+    @Query("DELETE FROM detected_drafts")
+    suspend fun deleteAll()
+
     /** Legacy content+window dedupe (kept for compatibility with earlier callers). */
     @Query("SELECT COUNT(*) FROM detected_drafts WHERE title = :title AND text = :text AND status = 'pending' AND createdAtEpochMs >= :sinceMs")
     suspend fun existsSimilar(title: String, text: String, sinceMs: Long): Int

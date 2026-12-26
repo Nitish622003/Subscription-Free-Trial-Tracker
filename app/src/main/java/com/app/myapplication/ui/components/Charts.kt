@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,9 +60,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.RenewalAnchor
@@ -70,6 +74,7 @@ import com.app.myapplication.ui.theme.LocalReducedMotion
 import com.app.myapplication.ui.theme.Motion
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -105,6 +110,15 @@ private fun Modifier.fractionalWidth(fraction: () -> Float): Modifier = layout {
         constraints.copy(minWidth = width, maxWidth = width)
     )
     layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+}
+
+/** Places a tooltip centered at a horizontal fraction of the available width, clamped in bounds. */
+private fun Modifier.centerAtFraction(fraction: () -> Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0))
+    val x = (fraction().coerceIn(0f, 1f) * constraints.maxWidth - placeable.width / 2f)
+        .roundToInt()
+        .coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
+    layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(x, 0) }
 }
 
 /** Layout-phase height fraction so animated bars do not recompose each frame. */
@@ -174,264 +188,248 @@ fun buildForecastBuckets(
 }
 
 // ---------------------------------------------------------------------------
-// Forecast area chart
+// Forecast area chart (interactive scrubbable spend trend)
 // ---------------------------------------------------------------------------
 
-/** Smooth area + line forecast chart with gradient fill, reveal animation and tap/drag inspection. */
+/** One scrubbable point on the recurring spend trend line, in 320 x 116 SVG coordinates. */
+data class TrendPoint(
+    val key: String,
+    val short: String,
+    val full: String,
+    val amountMinor: Long,
+    val delta: String,
+    val x: Float,
+    val y: Float
+)
+
+/**
+ * Mock-matched interactive line/area chart: emerald curve with faded area fill,
+ * dashed $60 cap reference line, crosshair, halo, floating tooltip pill and an
+ * x-axis selector row. Tap or drag horizontally to scrub between points.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ForecastChart(
     buckets: List<ForecastBucket>,
     modifier: Modifier = Modifier,
-    height: Dp = 148.dp,
+    height: Dp = 116.dp,
     contentDescription: String? = null,
-    lineColor: Color = MaterialTheme.colorScheme.primary,
-    fillColor: Color = MaterialTheme.colorScheme.primary,
-    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    lineColor: Color = Stitch.emerald,
+    fillColor: Color = Stitch.emerald,
+    labelColor: Color = Stitch.slate,
     valueFormatter: (Long) -> String = { it.toString() },
     series: List<ForecastSeries> = emptyList(),
-    markerBackground: Color = MaterialTheme.colorScheme.surfaceContainer
+    markerBackground: Color = Stitch.card,
+    capMinor: Long = 6000L,
+    points: List<TrendPoint> = emptyList(),
+    selectedIndex: Int = 0,
+    onSelect: (Int) -> Unit = {},
+    hintText: String = "",
+    capLabel: String = ""
 ) {
-    val colors = MaterialTheme.colorScheme
     val haptics = RenewalTheme.haptics
     val reveal = rememberChartReveal()
-    val gridColor = colors.outlineVariant.copy(alpha = 0.55f)
-    val maxValue = buckets.maxOfOrNull { it.amountMinor } ?: 0L
-    val safeMax = if (maxValue <= 0L) 1f else maxValue.toFloat()
-    val dateFmt = rememberDateFormatter("d MMM")
-    var selectedIndex by remember(buckets) { mutableIntStateOf(-1) }
-    val activeIndex = selectedIndex.takeIf { it in buckets.indices }
+    val ink = Stitch.ink
+    val slate = Stitch.slate
+    val emerald = lineColor
+    val card = markerBackground
+    val active = points.getOrNull(selectedIndex) ?: points.lastOrNull()
+    val rangeFmt = rememberDateFormatter("d MMM")
+    val bucketRange = buckets.firstOrNull()?.let { first ->
+        buckets.lastOrNull()?.let { last ->
+            stringResource(R.string.forecast_range_pair, first.start.format(rangeFmt), last.end.format(rangeFmt))
+        }
+    }.orEmpty()
+    val chartA11y = contentDescription ?: stringResource(
+        R.string.a11y_chart_selected,
+        bucketRange,
+        active?.let { valueFormatter(it.amountMinor) }.orEmpty()
+    )
     fun selectAt(x: Float, width: Float) {
-        if (buckets.isEmpty() || width <= 0f) return
-        val next = ((x / width) * (buckets.size - 1)).roundToInt().coerceIn(0, buckets.lastIndex)
+        if (points.isEmpty() || width <= 0f) return
+        val svgX = x / width * 320f
+        val next = points.indices.minByOrNull { kotlin.math.abs(points[it].x - svgX) } ?: return
         if (next != selectedIndex) {
-            selectedIndex = next
+            onSelect(next)
             haptics.perform(HapticSemantic.ScrubTick)
         }
     }
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Floating tooltip pill (mock: absolute top-0, clamped 12%..88%, obsidian background)
+        if (active != null) {
+            Box(modifier = Modifier.fillMaxWidth().height(28.dp)) {
+                Box(
+                    modifier = Modifier
+                        .centerAtFraction { (active.x / 320f).coerceIn(0.12f, 0.84f) }
+                        .clip(CircleShape)
+                        .background(Stitch.obsidian)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.insights_trend_tooltip,
+                            active.key,
+                            valueFormatter(active.amountMinor)
+                        ),
+                        style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                        color = card,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = hintText.ifBlank { stringResource(R.string.insights_trend_drag_hint) },
+                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                color = slate
+            )
+            Text(
+                text = capLabel.ifBlank { stringResource(R.string.insights_cap_short) },
+                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                color = slate
+            )
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .pointerInput(buckets) {
+                .pointerInput(points) {
                     detectTapGestures { offset -> selectAt(offset.x, size.width.toFloat()) }
                 }
-                .pointerInput(buckets) {
+                .pointerInput(points) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset -> selectAt(offset.x, size.width.toFloat()) },
                         onHorizontalDrag = { change, _ -> selectAt(change.position.x, size.width.toFloat()) }
                     )
                 }
-                .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+                .semantics { this.contentDescription = chartA11y }
         ) {
             val w = size.width
             val h = size.height
-            val bottomPad = 6.dp.toPx()
-            val topPad = 8.dp.toPx()
-            val graphH = (h - bottomPad - topPad).coerceAtLeast(1f)
-            val n = buckets.size
-            // Horizontal guide lines
-            for (i in 0..2) {
-                val y = topPad + graphH * i / 2f
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-            if (n == 0) return@Canvas
-
-            fun pointAtValue(index: Int, amountMinor: Long): Offset {
-                val x = if (n == 1) w / 2f else w * index / (n - 1).toFloat()
-                val fraction = (amountMinor / safeMax).coerceIn(0f, 1f)
-                val y = topPad + graphH * (1f - fraction)
-                return Offset(x, y)
-            }
-
-            fun pointAt(index: Int): Offset = pointAtValue(index, buckets[index].amountMinor)
-
-            if (n == 1) {
-                val p = pointAt(0)
-                drawCircle(color = lineColor, radius = 5.dp.toPx(), center = p)
-                series.forEach { s ->
-                    val value = s.values.getOrNull(0) ?: 0L
-                    if (value > 0L) drawCircle(color = s.color, radius = 3.5.dp.toPx(), center = pointAtValue(0, value))
-                }
-                return@Canvas
-            }
-
+            val sx = w / 320f
+            val sy = h / 116f
+            fun px(x: Float) = x * sx
+            fun py(y: Float) = y * sy
+            // Dashed $60 cap line & subtle baseline
+            drawLine(
+                color = ink.copy(alpha = 0.14f),
+                start = Offset(px(8f), py(16f)),
+                end = Offset(px(312f), py(16f)),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
+            )
+            drawLine(
+                color = ink.copy(alpha = 0.06f),
+                start = Offset(px(8f), py(104f)),
+                end = Offset(px(312f), py(104f)),
+                strokeWidth = 1.dp.toPx()
+            )
+            if (points.isEmpty()) return@Canvas
             val linePath = Path().apply {
-                val first = pointAt(0)
-                moveTo(first.x, first.y)
-                for (i in 1 until n) {
-                    val prev = pointAt(i - 1)
-                    val cur = pointAt(i)
+                val first = points.first()
+                moveTo(px(first.x), py(first.y))
+                for (i in 1 until points.size) {
+                    val prev = points[i - 1]
+                    val cur = points[i]
                     val midX = (prev.x + cur.x) / 2f
-                    cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+                    cubicTo(px(midX), py(prev.y), px(midX), py(cur.y), px(cur.x), py(cur.y))
                 }
             }
             val areaPath = Path().apply {
                 addPath(linePath)
-                val last = pointAt(n - 1)
-                lineTo(last.x, h)
-                lineTo(0f, h)
+                val last = points.last()
+                lineTo(px(last.x), py(104f))
+                lineTo(px(points.first().x), py(104f))
                 close()
             }
             clipRect(right = w * reveal.value.coerceIn(0f, 1f)) {
                 drawPath(
                     path = areaPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(fillColor.copy(alpha = 0.38f), fillColor.copy(alpha = 0.02f)),
-                        startY = topPad,
-                        endY = h
+                        colors = listOf(fillColor.copy(alpha = 0.20f), fillColor.copy(alpha = 0f)),
+                        startY = py(16f),
+                        endY = py(104f)
                     )
                 )
-                if (series.isEmpty()) {
-                    drawPath(
-                        path = linePath,
-                        color = lineColor,
-                        style = Stroke(
-                            width = 2.6.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
+                drawPath(
+                    path = linePath,
+                    color = emerald,
+                    style = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
                     )
-                } else {
-                    // One colored line per subscription type, sharing the total's scale.
-                    series.forEach { s ->
-                        if (s.values.size != n || s.values.all { it <= 0L }) return@forEach
-                        val path = Path().apply {
-                            val first = pointAtValue(0, s.values[0])
-                            moveTo(first.x, first.y)
-                            for (i in 1 until n) {
-                                val prev = pointAtValue(i - 1, s.values[i - 1])
-                                val cur = pointAtValue(i, s.values[i])
-                                val midX = (prev.x + cur.x) / 2f
-                                cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
-                            }
-                        }
-                        drawPath(
-                            path = path,
-                            color = s.color,
-                            style = Stroke(
-                                width = 2.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
-                        )
-                    }
-                }
-                // Emphasize the peak bucket
-                val peakIndex = buckets.indices.maxByOrNull { buckets[it].amountMinor } ?: 0
-                if (buckets[peakIndex].amountMinor > 0L) {
-                    val peak = pointAt(peakIndex)
-                    drawCircle(color = markerBackground, radius = 5.5.dp.toPx(), center = peak)
-                    drawCircle(color = lineColor, radius = 3.6.dp.toPx(), center = peak)
-                }
-            }
-            if (activeIndex != null) {
-                val point = pointAt(activeIndex)
-                drawLine(
-                    color = lineColor.copy(alpha = 0.45f),
-                    start = Offset(point.x, topPad),
-                    end = Offset(point.x, h - bottomPad),
-                    strokeWidth = 1.2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
                 )
-                drawCircle(color = markerBackground, radius = 6.5.dp.toPx(), center = point)
-                drawCircle(color = lineColor, radius = 4.dp.toPx(), center = point)
             }
-        }
-        if (buckets.isNotEmpty()) {
-            val active = activeIndex?.let { buckets[it] }
             if (active != null) {
-                val rangeText = stringResource(
-                    R.string.forecast_range_pair,
-                    active.start.format(dateFmt),
-                    active.end.format(dateFmt)
+                drawLine(
+                    color = emerald.copy(alpha = 0.35f),
+                    start = Offset(px(active.x), py(active.y)),
+                    end = Offset(px(active.x), py(104f)),
+                    strokeWidth = 1.25.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f), 0f)
                 )
-                val valueText = valueFormatter(active.amountMinor)
-                val selectionLabel = stringResource(R.string.a11y_chart_selected, rangeText, valueText)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Spacing.xs)
-                        .clearAndSetSemantics {
-                            this.contentDescription = selectionLabel
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = rangeText,
-                        style = RenewalTheme.typography.labelMedium,
-                        color = labelColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        text = valueText,
-                        style = RenewalTheme.typography.money,
-                        color = labelColor,
-                        textAlign = TextAlign.End
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Spacing.xxs)
-                ) {
-                    val mid = buckets[buckets.size / 2]
-                    Text(
-                        text = buckets.first().start.format(dateFmt),
-                        style = RenewalTheme.typography.labelSmall,
-                        color = labelColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (buckets.size > 2) {
-                        Text(
-                            text = mid.start.format(dateFmt),
-                            style = RenewalTheme.typography.labelSmall,
-                            color = labelColor,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Text(
-                        text = buckets.last().end.format(dateFmt),
-                        style = RenewalTheme.typography.labelSmall,
-                        color = labelColor,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                drawCircle(
+                    color = emerald.copy(alpha = 0.16f),
+                    radius = 9.dp.toPx(),
+                    center = Offset(px(active.x), py(active.y))
+                )
+            }
+            val nodeRadius = if (points.size > 6) 2.8.dp.toPx() else 3.5.dp.toPx()
+            points.forEachIndexed { index, point ->
+                val isActive = index == selectedIndex
+                val center = Offset(px(point.x), py(point.y))
+                drawCircle(
+                    color = if (isActive) emerald else card,
+                    radius = if (isActive) 4.5.dp.toPx() else nodeRadius,
+                    center = center
+                )
+                drawCircle(
+                    color = if (isActive) card else slate,
+                    radius = if (isActive) 4.5.dp.toPx() else nodeRadius,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx())
+                )
             }
         }
-        if (series.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xxs)
-            ) {
-                series.forEach { s ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(Spacing.xs)
-                                .clip(CircleShape)
-                                .background(s.color)
-                        )
-                        Spacer(Modifier.width(Spacing.xxs))
+        // Interactive x-axis selector row (mock: grid of 4 / 6 / 12 pills)
+        if (points.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                points.forEachIndexed { index, point ->
+                    val isActive = index == selectedIndex
+                    val selectionLabel = stringResource(
+                        R.string.a11y_chart_selected,
+                        point.full,
+                        valueFormatter(point.amountMinor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isActive) Stitch.canvas else Color.Transparent)
+                            .clickable { onSelect(index); haptics.perform(HapticSemantic.ScrubTick) }
+                            .clearAndSetSemantics {
+                                this.contentDescription = selectionLabel
+                                if (isActive) liveRegion = LiveRegionMode.Polite
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = s.label,
-                            style = RenewalTheme.typography.labelSmall,
-                            color = labelColor
+                            text = point.short,
+                            style = StitchType.sans(
+                                12.sp,
+                                if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                lineHeight = 16.sp
+                            ),
+                            color = if (isActive) ink else slate,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
                         )
                     }
                 }
@@ -584,90 +582,102 @@ fun MonthlyBarsChart(
     modifier: Modifier = Modifier,
     height: Dp = 150.dp,
     contentDescription: String? = null,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    accentEnd: Color = MaterialTheme.colorScheme.secondary,
+    accent: Color = Stitch.emerald,
+    accentEnd: Color = Stitch.emerald,
     valueFormatter: (Long) -> String = { it.toString() },
-    onBarSelected: ((Int) -> Unit)? = null
+    onBarSelected: ((Int) -> Unit)? = null,
+    capMinor: Long = 0L,
+    capLabel: String = ""
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = RenewalTheme.haptics
     val reveal = rememberChartReveal()
     val maxValue = bars.maxOfOrNull { it.amountMinor } ?: 0L
     val safeMax = if (maxValue <= 0L) 1f else maxValue.toFloat()
+    val capFraction = if (capMinor > 0L && safeMax > 0f) (capMinor / safeMax).coerceIn(0f, 1f) else 0f
     var selectedIndex by remember(bars.size) { mutableIntStateOf(-1) }
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
     ) {
-        bars.forEachIndexed { index, bar ->
-            val fraction = (bar.amountMinor / safeMax).coerceIn(0f, 1f)
-            val isSelected = index == selectedIndex
-            val valueText = valueFormatter(bar.amountMinor)
-            val selectionLabel = stringResource(R.string.a11y_chart_selected, bar.label, valueText)
-            Column(
+        // Dashed cap line + label, pinned near the top of the chart stage.
+        if (capMinor > 0L && capLabel.isNotEmpty()) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = Layout.touchTarget)
-                    .clickable(role = Role.Button) {
-                        // Host-driven charts keep one bar selected while the host reacts;
-                        // standalone charts toggle off on a second tap.
-                        val next = if (isSelected && onBarSelected == null) -1 else index
-                        haptics.perform(HapticSemantic.Selection)
-                        selectedIndex = next
-                        onBarSelected?.invoke(next)
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxWidth()
+                    .padding(top = 20.dp)
+                    .height(1.dp)
             ) {
-                Box(
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawLine(
+                        color = colors.onSurface.copy(alpha = 0.15f),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
+                    )
+                }
+                Text(
+                    text = capLabel,
+                    style = RenewalTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.End,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(height),
-                    contentAlignment = Alignment.BottomCenter
+                        .align(Alignment.CenterEnd)
+                        .background(Stitch.card)
+                        .padding(start = 4.dp)
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp)
+                .height(height),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            bars.forEachIndexed { index, bar ->
+                val fraction = (bar.amountMinor / safeMax).coerceIn(0f, 1f)
+                val isSelected = index == selectedIndex
+                val isHighlight = bar.highlight || isSelected
+                val valueText = valueFormatter(bar.amountMinor)
+                val selectionLabel = stringResource(R.string.a11y_chart_selected, bar.label, valueText)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = Layout.touchTarget)
+                        .clickable(role = Role.Button) {
+                            val next = if (isSelected && onBarSelected == null) -1 else index
+                            haptics.perform(HapticSemantic.Selection)
+                            selectedIndex = next
+                            onBarSelected?.invoke(next)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.66f)
+                            .widthIn(max = 36.dp)
+                            .fillMaxWidth()
                             .fractionalHeight {
                                 if (bar.amountMinor <= 0L) 0f
                                 else (fraction * reveal.value).coerceAtLeast(0.03f)
                             }
-                            .clip(RenewalTheme.shapes.shape)
-                            .background(
-                                if (bar.highlight || isSelected) {
-                                    Brush.verticalGradient(listOf(accent, accentEnd))
-                                } else {
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            accent.copy(alpha = 0.55f),
-                                            accent.copy(alpha = 0.28f)
-                                        )
-                                    )
-                                }
-                            )
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isHighlight) Stitch.emerald else Stitch.track)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = bar.label,
+                        style = RenewalTheme.typography.labelSmall,
+                        fontWeight = if (isHighlight) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isHighlight) Stitch.ink else Stitch.slate,
+                        textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(
-                    text = if (isSelected) valueText else bar.label,
-                    style = RenewalTheme.typography.labelSmall,
-                    color = if (bar.highlight || isSelected) colors.onSurface else colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (isSelected) {
-                                Modifier.clearAndSetSemantics {
-                                    this.contentDescription = selectionLabel
-                                    liveRegion = LiveRegionMode.Polite
-                                }
-                            } else {
-                                Modifier
-                            }
-                        )
-                )
             }
         }
     }

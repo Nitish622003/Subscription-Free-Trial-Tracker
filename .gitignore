@@ -4,6 +4,9 @@
 build/
 
 # Android Studio / IntelliJ
+.agents/skills
+.opencode
+opencode.json
 .idea/
 *.iml
 local.properties
@@ -49,3 +52,17 @@ Thumbs.db
 *.png
 *.PNG
 *.apng
+
+# Temp analysis / design / planning artifacts (never shipped)
+DESIGN-android.md
+PRODUCT.md
+UI.md
+theme.md
+log.md
+plan.md
+context.md
+idea-implementation-architecture.md
+skills-lock.json
+html/
+design-system/
+docs/

@@ -82,6 +82,7 @@ object Backup {
             if (it.cancelReason != null) append(",\"cancelReason\":\"").append(esc(it.cancelReason)).append("\"")
             // v8 additions (optional on import, so v1-v7 backups still load)
             append(",\"reminderTimeMinutes\":").append(ReminderPlan.sanitizeTimeMinutes(it.reminderTimeMinutes))
+            if (it.paymentMethod.isNotBlank()) append(",\"paymentMethod\":\"").append(esc(it.paymentMethod.take(40))).append("\"")
             if (it.extraReminderLeadDays.isNotBlank()) {
                 append(",\"extraReminderLeadDays\":\"").append(esc(it.extraReminderLeadDays)).append("\"")
             }
@@ -262,7 +263,8 @@ object Backup {
                 cancelledAtEpochDay = cancelledAt,
                 cancelReason = cancelReason,
                 reminderTimeMinutes = timeMinutes,
-                extraReminderLeadDays = extraCsv
+                extraReminderLeadDays = extraCsv,
+                paymentMethod = (strField(obj, "paymentMethod") ?: "").filter { !it.isISOControl() }.take(40)
             )
             if (!seenKeys.add(duplicateKey(item))) { skipped++; return@forEachObject }
             out.add(item)

@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,8 @@ import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppTopBar
 import com.app.myapplication.ui.components.IconTile
 import com.app.myapplication.ui.components.InfoBanner
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.localizedBillingEvent
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
@@ -72,6 +75,7 @@ fun BillingScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .navigationBarsPadding()
     ) {
         AppTopBar(
@@ -87,7 +91,7 @@ fun BillingScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 412.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
@@ -105,9 +109,9 @@ fun BillingScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         IconTile(
-                            icon = if (isPremium) AppIcons.CheckCircle else AppIcons.Crown,
-                            container = if (isPremium) colors.primaryContainer else colors.surfaceContainerHigh,
-                            content = if (isPremium) colors.onPrimaryContainer else colors.onSurface
+                            icon = if (isPremium) Ms.CheckCircle else Ms.Star,
+                            container = if (isPremium) Stitch.emeraldPill else Stitch.canvas,
+                            content = if (isPremium) Stitch.emeraldInk else Stitch.ink
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -116,7 +120,7 @@ fun BillingScreen(
                                     else R.string.billing_premium_inactive
                                 ),
                                 style = RenewalTheme.typography.titleMedium,
-                                color = colors.onSurface
+                                color = Stitch.ink
                             )
                             Spacer(Modifier.height(Spacing.xxs))
                             Text(
@@ -125,7 +129,7 @@ fun BillingScreen(
                                     else R.string.billing_status_unknown
                                 ),
                                 style = RenewalTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
+                                color = Stitch.slate
                             )
                         }
                     }
@@ -137,13 +141,13 @@ fun BillingScreen(
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(Spacing.xl),
-                                color = colors.primary,
+                                color = Stitch.emerald,
                                 strokeWidth = 2.dp
                             )
                             Text(
                                 text = stringResource(R.string.loading_label),
                                 style = RenewalTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
+                                color = Stitch.slate
                             )
                         }
                     }
@@ -152,7 +156,7 @@ fun BillingScreen(
                         Text(
                             text = stringResource(R.string.paywall_preparing_title),
                             style = RenewalTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant
+                            color = Stitch.slate
                         )
                     }
                     Spacer(Modifier.height(Spacing.lg))
@@ -178,7 +182,7 @@ fun BillingScreen(
 
                 val eventText = lastEvent?.let { localizedBillingEvent(it) }
                 if (eventText != null) {
-                    InfoBanner(text = eventText, icon = AppIcons.Info)
+                    InfoBanner(text = eventText, icon = Ms.Info)
                 }
 
                 InfoBanner(
@@ -186,9 +190,9 @@ fun BillingScreen(
                         R.string.paywall_trust_line,
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
-                    icon = AppIcons.Shield,
-                    container = colors.surfaceContainerHigh,
-                    content = colors.onSurface
+                    icon = Ms.ShieldLock,
+                    container = Stitch.canvas,
+                    content = Stitch.ink
                 )
             }
         }

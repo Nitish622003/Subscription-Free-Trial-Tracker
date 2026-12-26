@@ -17,6 +17,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -25,12 +27,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 
 /**
  * Centralized motion tokens: physics springs for spatial/press feedback, standard curves
  * for fades and route transitions. Every animation is disabled or reduced when
  * [LocalReducedMotion] is true.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 object Motion {
     // Spatial + interaction springs (dampingRatio 0.65-0.8, medium stiffness).
     val spatialSpring = spring<IntOffset>(
@@ -62,6 +66,16 @@ object Motion {
         dampingRatio = 0.8f,
         stiffness = Spring.StiffnessMediumLow
     )
+
+    // Material 3 Expressive motion scheme (public in material3 1.5.0) drives spatial
+    // and effect specs everywhere; the constants above stay as the stable fallback.
+    private val expressiveScheme: MotionScheme = MotionScheme.expressive()
+
+    fun expressiveSpatial(): FiniteAnimationSpec<IntOffset> = expressiveScheme.defaultSpatialSpec()
+    fun expressiveSpatialInt(): FiniteAnimationSpec<Int> = expressiveScheme.defaultSpatialSpec()
+    fun expressiveEffects(): FiniteAnimationSpec<Float> = expressiveScheme.defaultEffectsSpec()
+    fun expressiveSpatialSize(): FiniteAnimationSpec<IntSize> = expressiveScheme.defaultSpatialSpec()
+    fun expressiveFastEffects(): FiniteAnimationSpec<Float> = expressiveScheme.fastEffectsSpec()
 
     val enterEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val exitEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)

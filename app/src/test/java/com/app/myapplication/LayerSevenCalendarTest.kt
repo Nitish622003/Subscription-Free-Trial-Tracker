@@ -124,7 +124,7 @@ class LayerSevenCalendarTest {
             "detectHorizontalDragGestures",
             "onSwipeMonth(1L)",
             "onSwipeMonth(-1L)",
-            "DayOfWeek.MONDAY",
+            "DayOfWeek.SUNDAY",
             "month.lengthOfMonth()",
             "DateUtils.daysUntil",
             "rememberDateFormatter(\"EEEE, d MMMM yyyy\")",

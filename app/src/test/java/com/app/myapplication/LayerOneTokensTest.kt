@@ -1,10 +1,13 @@
 package com.app.myapplication
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -13,12 +16,17 @@ import com.app.myapplication.ui.theme.DenseCardPadding
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.LocalReducedMotion
+import com.app.myapplication.ui.theme.InterFamily
+import com.app.myapplication.ui.theme.ManropeFamily
 import com.app.myapplication.ui.theme.Motion
-import com.app.myapplication.ui.theme.PlusJakartaFamily
 import com.app.myapplication.ui.theme.RenewalBaseRadius
 import com.app.myapplication.ui.theme.RenewalHaptics
+import com.app.myapplication.ui.theme.RenewalPassRadius
+import com.app.myapplication.ui.theme.RenewalRowInnerRadius
+import com.app.myapplication.ui.theme.RenewalRowRadius
 import com.app.myapplication.ui.theme.RenewalShapes
 import com.app.myapplication.ui.theme.RenewalSheetTopRadius
+import com.app.myapplication.ui.theme.RenewalSummaryRadius
 import com.app.myapplication.ui.theme.Spacing
 import com.app.myapplication.ui.theme.modalEnter
 import com.app.myapplication.ui.theme.modalExit
@@ -33,12 +41,14 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sv.lib.squircleshape.CornerSmoothing
+import sv.lib.squircleshape.SquircleShape
 
 /** Step 1 Layer 1 token contracts: typography, shapes, spacing, motion and haptics. */
 class LayerOneTokensTest {
 
     @Test
-    fun typographyMapsAllFifteenMaterialRolesToPlusJakartaSansWithTabularMoney() {
+    fun typographyMapsAllFifteenMaterialRolesToInterAndManropeWithTabularMoney() {
         val typography = renewalTypography()
         val material = typography.toMaterialTypography()
 
@@ -63,15 +73,23 @@ class LayerOneTokensTest {
         expected.forEach { (name, pair) ->
             val (actual, source) = pair
             assertEquals("$name source style", source, actual)
-            assertEquals("$name font family", PlusJakartaFamily, actual.fontFamily)
+            assertTrue(
+                "$name font family must be Inter or Manrope",
+                actual.fontFamily == InterFamily || actual.fontFamily == ManropeFamily
+            )
         }
+        // Display roles are Manrope; body/label roles are Inter.
+        assertEquals(ManropeFamily, typography.displayXl.fontFamily)
+        assertEquals(ManropeFamily, typography.headlineLarge.fontFamily)
+        assertEquals(InterFamily, typography.bodyMedium.fontFamily)
+        assertEquals(InterFamily, typography.labelSmall.fontFamily)
 
         // Money roles pin tabular figures so live amounts do not jitter.
         listOf(typography.money, typography.moneyLarge, typography.moneyHero).forEachIndexed { index, style ->
             assertEquals("money role $index tnum", "tnum", style.fontFeatureSettings)
-            assertEquals("money role $index family", PlusJakartaFamily, style.fontFamily)
+            assertEquals("money role $index family", ManropeFamily, style.fontFamily)
         }
-        assertEquals(16.sp, typography.money.fontSize)
+        assertEquals(15.sp, typography.money.fontSize)
         assertEquals(24.sp, typography.moneyLarge.fontSize)
         assertEquals(38.sp, typography.moneyHero.fontSize)
         assertEquals(FontWeight.ExtraBold, typography.moneyHero.fontWeight)
@@ -81,29 +99,62 @@ class LayerOneTokensTest {
         assertNotEquals("tnum", typography.bodyLarge.fontFeatureSettings)
     }
 
+    private fun CornerSize.radiusPx(): Float = toPx(Size(400f, 400f), Density(1f))
+
     @Test
-    fun shapesUseUnifiedTenDpRadiusAndTopOnlySheetCorners() {
-        assertEquals(10.dp, RenewalBaseRadius)
-        assertEquals(14.dp, RenewalSheetTopRadius)
+    fun shapesUseStitchTwentyDpCardsAndFiveDpInnerRows() {
+        assertEquals(20.dp, RenewalBaseRadius)
+        assertEquals(24.dp, RenewalSheetTopRadius)
+        assertEquals(20.dp, RenewalPassRadius)
+        assertEquals(20.dp, RenewalSummaryRadius)
+        assertEquals(20.dp, RenewalRowRadius)
+        assertEquals(5.dp, RenewalRowInnerRadius)
 
         val shapes = RenewalShapes()
         assertEquals(RenewalBaseRadius, shapes.base)
         assertEquals(RenewalSheetTopRadius, shapes.sheetTop)
-        val square = RoundedCornerShape(10.dp)
-        val sheet = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
-        assertEquals(square, shapes.shape)
-        assertEquals(sheet, shapes.sheetShape)
+
+        val square = shapes.shape as SquircleShape
+        assertEquals(20f, square.topStart.radiusPx(), 0.01f)
+        assertEquals(20f, square.topEnd.radiusPx(), 0.01f)
+        assertEquals(20f, square.bottomStart.radiusPx(), 0.01f)
+        assertEquals(20f, square.bottomEnd.radiusPx(), 0.01f)
+        assertEquals(CornerSmoothing.Medium, square.smoothing)
+
+        val sheet = shapes.sheetShape as SquircleShape
+        assertEquals(24f, sheet.topStart.radiusPx(), 0.01f)
+        assertEquals(24f, sheet.topEnd.radiusPx(), 0.01f)
+        assertEquals(0f, sheet.bottomStart.radiusPx(), 0.01f)
+        assertEquals(0f, sheet.bottomEnd.radiusPx(), 0.01f)
         assertEquals(RoundedCornerShape(percent = 50), shapes.pillShape)
+
+        val pass = shapes.passShape as SquircleShape
+        assertEquals(20f, pass.topStart.radiusPx(), 0.01f)
+        val summary = shapes.summaryShape as SquircleShape
+        assertEquals(20f, summary.topStart.radiusPx(), 0.01f)
+        val rowFirst = shapes.rowFirstShape as SquircleShape
+        assertEquals(20f, rowFirst.topStart.radiusPx(), 0.01f)
+        assertEquals(5f, rowFirst.bottomStart.radiusPx(), 0.01f)
+        val rowLast = shapes.rowLastShape as SquircleShape
+        assertEquals(5f, rowLast.topStart.radiusPx(), 0.01f)
+        assertEquals(20f, rowLast.bottomStart.radiusPx(), 0.01f)
+        val rowMiddle = shapes.rowMiddleShape as SquircleShape
+        assertEquals(5f, rowMiddle.topStart.radiusPx(), 0.01f)
 
         val material = shapes.toMaterialShapes()
         listOf(
             material.extraSmall, material.small, material.medium,
             material.large, material.extraLarge
-        ).forEach { shape -> assertEquals(square, shape) }
+        ).forEach { shape ->
+            val squircle = shape as SquircleShape
+            assertEquals(20f, squircle.topStart.radiusPx(), 0.01f)
+            assertEquals(20f, squircle.bottomEnd.radiusPx(), 0.01f)
+            assertEquals(CornerSmoothing.Medium, squircle.smoothing)
+        }
     }
 
     @Test
-    fun spacingScaleFollowsFourDpRhythmAndTwentyDpEdges() {
+    fun spacingScaleFollowsFourDpRhythmAndStitchLayoutTokens() {
         val expected = listOf(4, 8, 12, 16, 20, 24, 32, 40).map { it.dp }
         assertEquals(expected, Spacing.scale)
         assertEquals(
@@ -113,18 +164,18 @@ class LayerOneTokensTest {
                 Spacing.lg, Spacing.xl, Spacing.xxl, Spacing.xxxl
             )
         )
-        assertEquals(20.dp, Layout.edge)
+        assertEquals(16.dp, Layout.edge)
         assertEquals(48.dp, Layout.touchTarget)
-        assertEquals(56.dp, Layout.primaryControl)
-        assertEquals(68.dp, Layout.dockHeight)
-        assertEquals(118.dp, Layout.dockClearance)
+        assertEquals(52.dp, Layout.primaryControl)
+        assertEquals(62.dp, Layout.dockHeight)
+        assertEquals(112.dp, Layout.dockClearance)
         assertEquals(56.dp, Layout.topBarHeight)
         assertEquals(1.dp, Layout.hairline)
 
         assertEquals(20.dp, CardContentPadding.calculateLeftPadding(LayoutDirection.Ltr))
         assertEquals(20.dp, CardContentPadding.calculateRightPadding(LayoutDirection.Ltr))
-        assertEquals(18.dp, CardContentPadding.calculateTopPadding())
-        assertEquals(18.dp, CardContentPadding.calculateBottomPadding())
+        assertEquals(20.dp, CardContentPadding.calculateTopPadding())
+        assertEquals(20.dp, CardContentPadding.calculateBottomPadding())
         assertEquals(16.dp, DenseCardPadding.calculateLeftPadding(LayoutDirection.Ltr))
         assertEquals(14.dp, DenseCardPadding.calculateTopPadding())
     }

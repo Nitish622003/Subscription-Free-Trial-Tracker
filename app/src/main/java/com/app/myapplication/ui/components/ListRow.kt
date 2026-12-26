@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -27,20 +25,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 
 /**
- * Generic tappable row: optional leading visual, title/subtitle, trailing slot and
- * chevron. Enforces the 48dp minimum target and the flat 4dp rhythm. Optional
- * `onLongClick` enters multi-select with long-press haptics, and `selected` exposes
- * the selection state to accessibility services. Callers can lift the default
- * 2-line limits with [titleMaxLines]/[subtitleMaxLines] when rows must wrap freely.
+ * Stitch list row: 40dp monogram/icon tile, Manrope 14sp bold title, Inter 12sp
+ * slate subtitle, optional tabular trailing value and chevron. Enforces a 48dp
+ * minimum target, supports long-press multi-select with haptics and exposes the
+ * selected state to accessibility services.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -56,14 +55,13 @@ fun ListRow(
     enabled: Boolean = true,
     selected: Boolean = false,
     minHeight: Dp = Layout.touchTarget,
-    titleStyle: TextStyle = RenewalTheme.typography.titleSmall,
-    subtitleStyle: TextStyle = RenewalTheme.typography.bodySmall,
+    titleStyle: TextStyle = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+    subtitleStyle: TextStyle = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
     titleMaxLines: Int = 2,
     subtitleMaxLines: Int = 2,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
 ) {
-    val colors = MaterialTheme.colorScheme
     val isSelected = selected
     val haptics = RenewalTheme.haptics
     val interaction = remember { MutableInteractionSource() }
@@ -73,7 +71,7 @@ fun ListRow(
             .clip(RenewalTheme.shapes.shape)
             .combinedClickable(
                 interactionSource = interaction,
-                indication = ripple(color = colors.primary),
+                indication = ripple(color = Stitch.emerald),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = { onClick?.invoke() },
@@ -88,26 +86,32 @@ fun ListRow(
         Modifier
     }
     val titleColor = when {
-        !enabled -> colors.onSurfaceVariant
-        isSelected -> colors.onPrimaryContainer
-        else -> colors.onSurface
+        !enabled -> Stitch.slate
+        isSelected -> Stitch.emeraldInk
+        else -> Stitch.ink
     }
-    val subtitleColor = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    val subtitleColor = if (isSelected) Stitch.emeraldInk else Stitch.slate
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .then(clickable)
             .semantics { if (isSelected) this.selected = true }
-            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         when {
             leadingContent != null -> leadingContent()
-            leadingIcon != null -> IconTile(icon = leadingIcon)
+            leadingIcon != null -> IconMonogram(
+                icon = leadingIcon,
+                size = 36.dp,
+                container = if (isSelected) Stitch.emeraldPill else Stitch.track,
+                content = if (isSelected) Stitch.emeraldInk else Stitch.ink,
+                iconSize = 19.dp
+            )
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = titleStyle,
@@ -116,7 +120,6 @@ fun ListRow(
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrEmpty()) {
-                Spacer(Modifier.height(Spacing.xxs))
                 Text(
                     text = subtitle,
                     style = subtitleStyle,
@@ -129,17 +132,17 @@ fun ListRow(
         if (trailingText != null) {
             Text(
                 text = trailingText,
-                style = RenewalTheme.typography.labelMedium,
-                color = colors.primary,
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                color = if (isSelected) Stitch.emeraldInk else Stitch.ink,
                 maxLines = 1
             )
         }
         trailingContent?.invoke()
         if (showChevron) {
             Icon(
-                imageVector = AppIcons.ChevronRight,
+                imageVector = Ms.ChevronRight,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
+                tint = Stitch.slate,
                 modifier = Modifier.size(18.dp)
             )
         }

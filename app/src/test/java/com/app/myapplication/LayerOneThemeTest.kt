@@ -1,9 +1,12 @@
 package com.app.myapplication
 
 import com.app.myapplication.data.SettingsRepository
-import com.app.myapplication.ui.theme.ARGB_BLACK
+import com.app.myapplication.ui.theme.ARGB_WHITE
 import com.app.myapplication.ui.theme.AccentKey
 import com.app.myapplication.ui.theme.DynamicAccentArgb
+import com.app.myapplication.ui.theme.RENEWAL_DARK_CANVAS
+import com.app.myapplication.ui.theme.RENEWAL_DARK_SURFACE
+import com.app.myapplication.ui.theme.RENEWAL_LIGHT_CANVAS
 import com.app.myapplication.ui.theme.RenewalColorResolver
 import com.app.myapplication.ui.theme.SurfaceTreatment
 import com.app.myapplication.ui.theme.ThemeKey
@@ -14,7 +17,6 @@ import com.app.myapplication.ui.theme.surfaceTreatmentFor
 import com.app.myapplication.ui.theme.toColor
 import com.app.myapplication.ui.theme.toColorScheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -22,7 +24,7 @@ import java.util.Locale
 /**
  * Step 1 Layer 1 colour foundation contracts:
  *  - all 9 themes x 11 accents x light/dark resolve to opaque semantic tokens;
- *  - dark canvas is true black with a strictly stepped tinted container ramp;
+ *  - canvases are neutral (porcelain light / charcoal dark) with a strictly stepped ramp;
  *  - expanded Material 3 role-pair contrast (including the six baseline gaps) is >= 4.5;
  *  - Material You dynamic accent overlay is opt-in and preserves canvas/status/surfaces;
  *  - persisted effect keys collapse to Standard + Glass chrome;\r?\n *  - ARGB entry points share the same palette.
@@ -67,7 +69,7 @@ class LayerOneThemeTest {
                     c.onHero, c.onHeroMuted, c.inset,
                     c.auroraA, c.auroraB, c.auroraC, c.auroraD,
                     c.glowPrimary, c.glowSecondary, c.glassTint, c.glassBorder,
-                    c.glassHighlight, c.shadowTint,
+                    c.glassHighlight,
                     c.catSubscription, c.catTrial, c.catWarranty, c.catInsurance, c.catOther
                 ) + c.chart
                 opaque.forEach { argb ->
@@ -77,6 +79,11 @@ class LayerOneThemeTest {
                         (argb ushr 24) and 0xFFL
                     )
                 }
+                assertEquals(
+                    "$label shadowTint alpha",
+                    if (dark) 0xFFL else 0x29L,
+                    (c.shadowTint ushr 24) and 0xFFL
+                )
                 assertEquals(5, c.chart.size)
                 assertEquals(5, c.chart.distinct().size)
                 if (c.accentKey != AccentKey.DEFAULT) {
@@ -92,14 +99,15 @@ class LayerOneThemeTest {
                 assertEquals(c.catOther, c.categoryColor("OTHER"))
                 assertEquals(c.catOther, c.categoryColor("anything-else"))
                 assertEquals(
-                    if (dark) 0xB3L else 0x8AL,
+                    if (dark) 0xCCL else 0x66L,
                     (c.scrim ushr 24) and 0xFFL
                 )
                 if (dark) {
-                    assertEquals(label, ARGB_BLACK, c.background)
-                    assertEquals(label, ARGB_BLACK, c.surface)
+                    assertEquals(label, RENEWAL_DARK_CANVAS, c.background)
+                    assertEquals(label, RENEWAL_DARK_SURFACE, c.surface)
                 } else {
-                    assertNotEquals(label, ARGB_BLACK, c.background)
+                    assertEquals(label, RENEWAL_LIGHT_CANVAS, c.background)
+                    assertEquals(label, ARGB_WHITE, c.surface)
                     assertEquals(label, c.surface, c.surfaceContainerLowest)
                 }
 
@@ -113,22 +121,30 @@ class LayerOneThemeTest {
     }
 
     @Test
-    fun darkCanvasIsTrueBlackAndContainersStepUpInLuminance() {
+    fun darkCanvasIsNeutralCharcoalAndContainersStepUpInLuminance() {
         combos().forEach { (theme, accent) ->
             val c = resolveRenewalColors(theme, accent, true)
             val label = "${theme.key}/${accent.key}/dark"
-            assertEquals("$label background", ARGB_BLACK, c.background)
-            assertEquals("$label surface", ARGB_BLACK, c.surface)
-            assertEquals("$label surfaceDim", ARGB_BLACK, c.surfaceDim)
-            assertEquals("$label surfaceContainerLowest", ARGB_BLACK, c.surfaceContainerLowest)
+            assertEquals("$label background", RENEWAL_DARK_CANVAS, c.background)
+            assertEquals("$label surface", RENEWAL_DARK_SURFACE, c.surface)
+            assertEquals("$label surfaceDim", RENEWAL_DARK_CANVAS, c.surfaceDim)
+            assertEquals("$label surfaceContainerLowest", RENEWAL_DARK_CANVAS, c.surfaceContainerLowest)
             assertEquals("$label onBackground", c.onBackground, c.onSurface)
-            assertEquals("$label inset", c.surfaceContainerLow, c.inset)
+            assertTrue(
+                "$label inset must sit below container low",
+                argbLuminance(c.inset) < argbLuminance(c.surfaceContainerLow)
+            )
 
             val ramp = listOf(
                 c.surfaceContainerLowest, c.surfaceContainerLow, c.surfaceContainer,
                 c.surfaceContainerHigh, c.surfaceContainerHighest, c.surfaceBright
             )
-            assertEquals("$label lowest must be pure black", 0f, argbLuminance(ramp.first()), 0.00001f)
+            assertEquals(
+                "$label lowest must be the charcoal canvas",
+                argbLuminance(RENEWAL_DARK_CANVAS),
+                argbLuminance(ramp.first()),
+                0.00001f
+            )
             ramp.zipWithNext().forEachIndexed { index, (lower, higher) ->
                 assertTrue(
                     "$label dark container step ${index + 1} must rise: " +
@@ -211,8 +227,12 @@ class LayerOneThemeTest {
             }
         }
         assertEquals(
-            0xFF000000.toInt(),
+            RENEWAL_DARK_CANVAS.toInt(),
             RenewalColorResolver.backgroundArgb("sage", "default", dark = true)
+        )
+        assertEquals(
+            RENEWAL_LIGHT_CANVAS.toInt(),
+            RenewalColorResolver.backgroundArgb("sage", "default", dark = false)
         )
     }
 
@@ -311,7 +331,7 @@ class LayerOneThemeTest {
                 assertEquals(label, dynamic.primary, patched.surfaceTint)
                 assertEquals(label, dynamic.primary, patched.glowPrimary)
 
-                // Curated things stay locked: true-black canvas, surfaces, status, hero, charts.
+                // Curated things stay locked: neutral canvas, surfaces, status, hero, charts.
                 val preserved = listOf(
                     "background" to base.background, "onBackground" to base.onBackground,
                     "surface" to base.surface, "onSurface" to base.onSurface,
@@ -400,7 +420,8 @@ class LayerOneThemeTest {
                 assertEquals("$label glassAlpha preserved", base.glassAlpha, patched.glassAlpha, 0f)
                 assertEquals("$label glassBlurDp preserved", base.glassBlurDp, patched.glassBlurDp, 0f)
                 assertEquals("$label auroraIntensity preserved", base.auroraIntensity, patched.auroraIntensity, 0f)
-                if (dark) assertEquals("$label true black preserved", ARGB_BLACK, patched.background)
+                if (dark) assertEquals("$label neutral dark canvas preserved", RENEWAL_DARK_CANVAS, patched.background)
+                if (!dark) assertEquals("$label neutral light canvas preserved", RENEWAL_LIGHT_CANVAS, patched.background)
             }
         }
     }

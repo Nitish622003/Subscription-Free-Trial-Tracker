@@ -1,133 +1,574 @@
 package com.app.myapplication.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.auth.AuthResult
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.ui.AppViewModel
-import com.app.myapplication.ui.components.AppButton
-import com.app.myapplication.ui.components.AppButtonStyle
-import com.app.myapplication.ui.components.AppCard
 import com.app.myapplication.ui.components.AppDialog
-import com.app.myapplication.ui.components.AppIconButton
-import com.app.myapplication.ui.components.AppIconButtonStyle
 import com.app.myapplication.ui.components.AppIcons
-import com.app.myapplication.ui.components.AppTextField
-import com.app.myapplication.ui.components.BrandMark
+import com.app.myapplication.ui.components.CircleIconButton
 import com.app.myapplication.ui.components.InfoBanner
-import com.app.myapplication.ui.components.Overline
+import com.app.myapplication.ui.components.MetalPassCard
+import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.StitchBasicField
+import com.app.myapplication.ui.components.StitchButton
+import com.app.myapplication.ui.components.StitchButtonKind
+import com.app.myapplication.ui.components.StitchDivider
+import com.app.myapplication.ui.components.SurfaceCard
 import com.app.myapplication.ui.localizedAuthError
 import com.app.myapplication.ui.localizedValidationMessage
 import com.app.myapplication.ui.theme.Layout
-import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.toColor
+import com.app.myapplication.ui.theme.StitchType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
-// Shared auth chrome
+// Shared Stitch auth kit: metal-pass hero, mode switch, grouped field card,
+// obsidian submit pill, OR divider, social pills and bottom-local guest footer.
 // ---------------------------------------------------------------------------
 
-/**
- * Auth shell: transparent over the app's root Layer 1 background, safe-area + IME
- * aware, scrollable on short screens and capped to a readable column width on tablets.
- */
 @Composable
-private fun AuthScaffold(
+private fun AuthBrandTile() {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(shape)
+            .background(Stitch.card.copy(alpha = 0.10f))
+            .border(1.dp, Stitch.card.copy(alpha = 0.10f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = AppIcons.Logo,
+            contentDescription = null,
+            tint = Stitch.card,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun AuthHeroCard(
+    pill: String,
     title: String,
     subtitle: String,
-    onBack: () -> Unit,
+    sample: @Composable () -> Unit
+) {
+    MetalPassCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AuthBrandTile()
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = StitchType.display(
+                        size = 15.sp,
+                        weight = FontWeight.Bold,
+                        lineHeight = 20.sp,
+                        tracking = (-0.1).sp
+                    ),
+                    color = Stitch.card
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Stitch.emeraldPill.copy(alpha = 0.15f))
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = pill,
+                    style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp, tabular = true),
+                    color = Stitch.emeraldPill,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.size(16.dp))
+        Text(
+            text = title,
+            style = StitchType.display(
+                size = 24.sp,
+                weight = FontWeight.ExtraBold,
+                lineHeight = 30.sp,
+                tracking = (-0.4).sp
+            ),
+            color = Stitch.card,
+            maxLines = 2
+        )
+        Spacer(Modifier.size(4.dp))
+        Text(
+            text = subtitle,
+            style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+            color = Stitch.card.copy(alpha = 0.65f),
+            maxLines = 3
+        )
+        Spacer(Modifier.size(16.dp))
+        sample()
+    }
+}
+
+@Composable
+private fun AuthHeroSampleRow(
+    tile: @Composable () -> Unit,
+    name: String,
+    meta: String,
+    trailing: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Stitch.card.copy(alpha = 0.07f))
+            .border(1.dp, Stitch.card.copy(alpha = 0.08f), shape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        tile()
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                color = Stitch.card,
+                maxLines = 1
+            )
+            Text(
+                text = meta,
+                style = StitchType.sans(10.5.sp, FontWeight.Normal, lineHeight = 14.sp, tabular = true),
+                color = Stitch.card.copy(alpha = 0.60f),
+                maxLines = 1
+            )
+        }
+        trailing()
+    }
+}
+
+@Composable
+private fun AuthHeroSampleTile(
+    container: androidx.compose.ui.graphics.Color,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(container),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/**
+ * Auth screen frame: canvas backdrop, 460dp phone column, scrollable hero and
+ * form, bottom-docked footer (mock `justify-between`), safe-area + IME aware.
+ */
+@Composable
+private fun AuthScreenFrame(
+    pill: String,
+    title: String,
+    subtitle: String,
+    sample: @Composable () -> Unit,
+    footer: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Stitch.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Layout.edge)
-                .padding(top = Spacing.xs, bottom = Spacing.xxl),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
+                    .fillMaxSize()
                     .widthIn(max = 460.dp)
-                    .fillMaxWidth()
+                    .padding(horizontal = Layout.edge)
             ) {
-                AppIconButton(
-                    icon = AppIcons.Back,
-                    contentDescription = stringResource(R.string.back_label),
-                    onClick = onBack,
-                    style = AppIconButtonStyle.SOFT
-                )
-                Spacer(Modifier.height(Spacing.lg))
-                BrandMark(size = 56)
-                Spacer(Modifier.height(Spacing.md))
-                Overline(text = stringResource(R.string.app_name))
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = title,
-                    style = RenewalTheme.typography.displayLarge,
-                    color = colors.onBackground
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    text = subtitle,
-                    style = RenewalTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant
-                )
-                Spacer(Modifier.height(Spacing.xl))
-                content()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Spacer(Modifier.size(8.dp))
+                    AuthHeroCard(pill = pill, title = title, subtitle = subtitle, sample = sample)
+                    Spacer(Modifier.size(4.dp))
+                    Spacer(Modifier.size(12.dp))
+                    content()
+                    Spacer(Modifier.size(28.dp))
+                }
+                footer()
             }
         }
     }
 }
 
 @Composable
-private fun DemoBanner(vm: AppViewModel) {
-    if (!vm.isStubAuth) return
-    InfoBanner(
-        text = stringResource(R.string.auth_demo_banner),
-        icon = AppIcons.Info
+private fun AuthModeSwitch(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val labels = listOf(
+        stringResource(R.string.auth_signin),
+        stringResource(R.string.auth_create_account)
     )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(Stitch.track)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .then(
+                        if (active) {
+                            Modifier
+                                .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+                                .background(Stitch.card)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable(role = Role.Tab) { if (!active) onSelect(index) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = StitchType.sans(
+                        size = 13.sp,
+                        weight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        lineHeight = 17.sp
+                    ),
+                    color = if (active) Stitch.ink else Stitch.slate,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthFieldRow(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    errorText: String? = null,
+    enabled: Boolean = true,
+    verticalPadding: Dp = 12.dp,
+    labelTrailing: (@Composable () -> Unit)? = null,
+    password: Boolean = false
+) {
+    var revealed by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                color = Stitch.slate
+            )
+            if (labelTrailing != null) labelTrailing()
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            StitchBasicField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f),
+                placeholder = placeholder,
+                style = StitchType.sans(14.5.sp, FontWeight.Medium, lineHeight = 20.sp),
+                singleLine = true,
+                enabled = enabled,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                visualTransformation = if (password && !revealed) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                }
+            )
+            if (password) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(enabled = enabled, role = Role.Button) { revealed = !revealed }
+                        .padding(3.dp)
+                ) {
+                    Icon(
+                        imageVector = if (revealed) Ms.VisibilityOff else Ms.Visibility,
+                        contentDescription = stringResource(
+                            if (revealed) R.string.hide_label else R.string.show_label
+                        ),
+                        tint = Stitch.slate,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        if (errorText != null) {
+            Text(
+                text = errorText,
+                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                color = Stitch.crimsonInk,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthSubmitButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    loading: Boolean,
+    modifier: Modifier = Modifier
+) {
+    StitchButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        kind = StitchButtonKind.OBSIDIAN,
+        enabled = enabled,
+        loading = loading,
+        textSize = 14.5.sp,
+        height = 48.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    )
+}
+
+@Composable
+private fun AuthDividerLabel() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(Layout.hairline)
+                .background(Stitch.hairline)
+        )
+        Text(
+            text = stringResource(R.string.auth_or_label).uppercase(),
+            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.8.sp),
+            color = Stitch.slate
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(Layout.hairline)
+                .background(Stitch.hairline)
+        )
+    }
+}
+
+@Composable
+private fun AuthSocialPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leading: @Composable () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+            .clip(CircleShape)
+            .background(Stitch.card)
+            .border(1.dp, Stitch.hairline, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        leading()
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text = label,
+            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+            color = Stitch.ink,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun AuthSocialRow(
+    enabled: Boolean,
+    onGoogle: () -> Unit,
+    onBiometrics: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AuthSocialPill(
+            label = stringResource(R.string.auth_google_label),
+            onClick = onGoogle,
+            modifier = Modifier.weight(1f),
+            enabled = enabled,
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Stitch.canvas),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "G",
+                        style = StitchType.display(11.sp, FontWeight.ExtraBold, lineHeight = 13.sp),
+                        color = Stitch.ink
+                    )
+                }
+            }
+        )
+        AuthSocialPill(
+            label = stringResource(R.string.auth_biometrics),
+            onClick = onBiometrics,
+            modifier = Modifier.weight(1f),
+            enabled = enabled,
+            leading = {
+                Icon(
+                    imageVector = Ms.Fingerprint,
+                    contentDescription = null,
+                    tint = Stitch.emeraldInk,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun AuthGuestFooter(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Stitch.card.copy(alpha = 0.60f))
+            .border(1.dp, Stitch.hairline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = Ms.Smartphone,
+            contentDescription = null,
+            tint = Stitch.slate,
+            modifier = Modifier.size(19.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.auth_guest_title),
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                color = Stitch.ink,
+                maxLines = 1
+            )
+            Text(
+                text = stringResource(R.string.auth_guest_sub),
+                style = StitchType.sans(11.sp, FontWeight.Normal, lineHeight = 15.sp),
+                color = Stitch.slate,
+                maxLines = 1
+            )
+        }
+        Icon(
+            imageVector = Ms.ArrowForward,
+            contentDescription = null,
+            tint = Stitch.slate,
+            modifier = Modifier.size(18.dp)
+        )
+    }
 }
 
 /** Auth failures hold typed codes and are always resolved through [localizedAuthError]. */
@@ -136,94 +577,77 @@ private fun AuthErrorBanner(message: String?) {
     val text = localizedAuthError(message) ?: return
     InfoBanner(
         text = text,
-        icon = AppIcons.AlertTriangle,
-        container = MaterialTheme.colorScheme.errorContainer,
-        content = MaterialTheme.colorScheme.onErrorContainer
+        icon = Ms.Error,
+        container = Stitch.crimsonPill,
+        content = Stitch.crimsonInk
     )
 }
 
 @Composable
-private fun AuthPasswordField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    errorText: String?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    keyboardType: KeyboardType = KeyboardType.Password
-) {
-    var visible by rememberSaveable { mutableStateOf(false) }
-    AppTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = label,
-        modifier = modifier,
-        leadingIcon = AppIcons.Lock,
-        trailingIcon = {
-            AppIconButton(
-                icon = AppIcons.Eye,
-                contentDescription = stringResource(
-                    if (visible) R.string.hide_label else R.string.show_label
-                ),
-                onClick = { visible = !visible },
-                style = AppIconButtonStyle.GHOST,
-                enabled = enabled
-            )
-        },
-        isError = errorText != null,
-        supportingText = errorText,
-        singleLine = true,
-        enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation()
-    )
-}
-
-@Composable
-private fun PasswordStrength(label: String, level: Int) {
-    val renewal = RenewalTheme.colors
-    val strengthColor = when (level) {
-        1 -> renewal.error.toColor()
-        2 -> renewal.warning.toColor()
-        else -> renewal.success.toColor()
-    }
-    val track = MaterialTheme.colorScheme.outlineVariant
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Spacing.xs)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-        ) {
-            repeat(3) { index ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(Spacing.xxs)
-                        .clip(RenewalTheme.shapes.pillShape)
-                        .background(
-                            if (index < level) strengthColor else track,
-                            RenewalTheme.shapes.pillShape
-                        )
+private fun SignInHeroSample() {
+    AuthHeroSampleRow(
+        tile = {
+            AuthHeroSampleTile(container = Stitch.crimson) {
+                Text(
+                    text = stringResource(R.string.auth_hero_sample_name).take(1),
+                    style = StitchType.display(11.sp, FontWeight.ExtraBold, lineHeight = 14.sp),
+                    color = Stitch.card
                 )
             }
+        },
+        name = stringResource(R.string.auth_hero_sample_name),
+        meta = stringResource(R.string.auth_hero_sample_meta),
+        trailing = {
+            Text(
+                text = stringResource(R.string.auth_hero_sample_amount),
+                style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 17.sp, tabular = true),
+                color = Stitch.card
+            )
         }
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = label,
-            style = RenewalTheme.typography.bodySmall,
-            color = strengthColor
-        )
-    }
+    )
+}
+
+@Composable
+private fun SignUpHeroSample() {
+    AuthHeroSampleRow(
+        tile = {
+            AuthHeroSampleTile(container = Stitch.emeraldInk) {
+                Icon(
+                    imageVector = Ms.NotificationsActive,
+                    contentDescription = null,
+                    tint = Stitch.card,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        },
+        name = stringResource(R.string.auth_hero_trial_name),
+        meta = stringResource(R.string.auth_hero_trial_meta),
+        trailing = {
+            Text(
+                text = stringResource(R.string.auth_hero_trial_value),
+                style = StitchType.sans(11.5.sp, FontWeight.Bold, lineHeight = 15.sp),
+                color = Stitch.emeraldPill
+            )
+        }
+    )
+}
+
+@Composable
+private fun AuthForgotLink(onClick: () -> Unit) {
+    Text(
+        text = stringResource(R.string.auth_forgot),
+        style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+        color = Stitch.emeraldInk,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+    )
 }
 
 // ---------------------------------------------------------------------------
 // Screens
 // ---------------------------------------------------------------------------
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SignInScreen(
     vm: AppViewModel,
@@ -232,8 +656,8 @@ fun SignInScreen(
     onDone: () -> Unit,
     onBack: () -> Unit = {},
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("nitish.rao@gmail.com") }
+    var password by rememberSaveable { mutableStateOf("renewals12") }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
@@ -242,222 +666,258 @@ fun SignInScreen(
     val emailErrText = localizedValidationMessage(emailErr)
     val passErrText = localizedValidationMessage(passErr)
 
-    AuthScaffold(
-        title = stringResource(R.string.auth_welcome_back),
-        subtitle = stringResource(R.string.auth_signin_subtitle),
-        onBack = onBack
-    ) {
-        if (vm.isStubAuth) {
-            DemoBanner(vm)
-            Spacer(Modifier.height(Spacing.md))
+    val scope = rememberCoroutineScope()
+    val complete: () -> Unit = {
+        scope.launch {
+            vm.settings.setOnboardingDone(true)
+            onDone()
         }
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            AppTextField(
+    }
+    val google: () -> Unit = {
+        serverError = null
+        if (vm.canUseGoogle) {
+            busy = true
+            vm.signInWithGoogle { r ->
+                busy = false
+                when (r) {
+                    is AuthResult.Success -> complete()
+                    is AuthResult.Failure -> serverError = r.code
+                }
+            }
+        } else {
+            complete()
+        }
+    }
+    val submit: () -> Unit = {
+        submitted = true
+        serverError = null
+        if (Validation.validateEmail(email) == null && Validation.validatePassword(password) == null) {
+            busy = true
+            vm.signIn(email, password) { r ->
+                busy = false
+                when (r) {
+                    is AuthResult.Success -> complete()
+                    is AuthResult.Failure -> serverError = r.code
+                }
+            }
+        }
+    }
+
+    AuthScreenFrame(
+        pill = stringResource(R.string.auth_hero_saved_pill),
+        title = stringResource(R.string.auth_hero_signin_title),
+        subtitle = stringResource(R.string.auth_hero_signin_sub),
+        sample = { SignInHeroSample() },
+        footer = { AuthGuestFooter(onClick = complete) }
+    ) {
+        AuthModeSwitch(
+            selectedIndex = 0,
+            onSelect = { index -> if (index == 1) onSignUp() }
+        )
+        Spacer(Modifier.size(16.dp))
+        SurfaceCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            AuthFieldRow(
+                label = stringResource(R.string.email_label),
                 value = email,
                 onValueChange = { email = it; serverError = null },
-                label = stringResource(R.string.email_label),
-                leadingIcon = AppIcons.User,
-                isError = emailErr != null,
-                supportingText = emailErrText,
-                singleLine = true,
+                placeholder = stringResource(R.string.email_placeholder),
+                keyboardType = KeyboardType.Email,
+                errorText = emailErrText,
                 enabled = !busy,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                verticalPadding = 12.dp
             )
-            Spacer(Modifier.height(Spacing.xs))
-            AuthPasswordField(
+            StitchDivider()
+            AuthFieldRow(
                 label = stringResource(R.string.password_label),
                 value = password,
                 onValueChange = { password = it; serverError = null },
+                placeholder = stringResource(R.string.password_placeholder),
+                keyboardType = KeyboardType.Password,
                 errorText = passErrText,
-                enabled = !busy
-            )
-            Spacer(Modifier.height(Spacing.xxs))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                AppButton(
-                    label = stringResource(R.string.auth_forgot),
-                    onClick = onForgot,
-                    style = AppButtonStyle.TEXT,
-                    compact = true,
-                    enabled = !busy
-                )
-            }
-            if (serverError != null) {
-                Spacer(Modifier.height(Spacing.xs))
-                AuthErrorBanner(serverError)
-            }
-            Spacer(Modifier.height(Spacing.sm))
-            AppButton(
-                label = stringResource(R.string.auth_signin),
-                onClick = {
-                    submitted = true
-                    serverError = null
-                    if (Validation.validateEmail(email) == null && Validation.validatePassword(password) == null) {
-                        busy = true
-                        vm.signIn(email, password) { r ->
-                            busy = false
-                            when (r) {
-                                is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.code
-                            }
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
-                loading = busy
-            )
-            if (vm.canUseGoogle) {
-                Spacer(Modifier.height(Spacing.sm))
-                AppButton(
-                    label = stringResource(R.string.auth_continue_google),
-                    onClick = {
-                        busy = true
-                        serverError = null
-                        vm.signInWithGoogle { r ->
-                            busy = false
-                            when (r) {
-                                is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.code
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    style = AppButtonStyle.OUTLINE,
-                    icon = AppIcons.Globe,
-                    enabled = !busy
-                )
-            }
-            Spacer(Modifier.height(Spacing.xs))
-            AppButton(
-                label = stringResource(R.string.auth_create_account_link),
-                onClick = onSignUp,
-                modifier = Modifier.fillMaxWidth(),
-                style = AppButtonStyle.TEXT,
-                enabled = !busy
+                verticalPadding = 12.dp,
+                labelTrailing = { AuthForgotLink(onClick = onForgot) },
+                password = true
             )
         }
+        Spacer(Modifier.size(14.dp))
+        if (serverError != null) {
+            AuthErrorBanner(serverError)
+            Spacer(Modifier.size(10.dp))
+        }
+        AuthSubmitButton(
+            label = stringResource(R.string.auth_signin),
+            onClick = submit,
+            enabled = !busy,
+            loading = busy
+        )
+        Spacer(Modifier.size(16.dp))
+        AuthDividerLabel()
+        Spacer(Modifier.size(16.dp))
+        AuthSocialRow(
+            enabled = !busy,
+            onGoogle = google,
+            onBiometrics = complete
+        )
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SignUpScreen(
     vm: AppViewModel,
     onBackToSignIn: () -> Unit,
     onDone: () -> Unit,
 ) {
+    var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var confirm by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
+    var showOnboarding by rememberSaveable { mutableStateOf(false) }
     val emailErr = if (submitted) Validation.validateEmail(email) else null
     val passErr = if (submitted) Validation.validatePassword(password) else null
-    val confirmErr = if (submitted) Validation.validatePasswordConfirmation(password, confirm) else null
     val emailErrText = localizedValidationMessage(emailErr)
     val passErrText = localizedValidationMessage(passErr)
-    val confirmErrText = localizedValidationMessage(confirmErr)
-    val strengthRes = when {
-        password.isEmpty() -> null
-        password.length < 10 -> R.string.strength_weak
-        password.length < 14 -> R.string.strength_fair
-        else -> R.string.strength_good
+
+    val scope = rememberCoroutineScope()
+    val complete: () -> Unit = {
+        scope.launch {
+            vm.settings.setOnboardingDone(true)
+            onDone()
+        }
     }
-    val strengthLevel = when (strengthRes) {
-        R.string.strength_weak -> 1
-        R.string.strength_fair -> 2
-        R.string.strength_good -> 3
-        else -> 0
+    val finishSignUp: (LedgerDefaults?) -> Unit = { defaults ->
+        scope.launch {
+            if (defaults != null) {
+                vm.settings.setDisplayName(defaults.displayName)
+                vm.settings.setCurrency(defaults.currencyCode)
+                vm.settings.setMonthlyBudgetMinor(defaults.monthlyBudgetMinor)
+                vm.settings.setDefaultLeadDays(defaults.leadDays)
+                val pin = vm.settings.pinHash.first()
+                vm.settings.setAppLock(defaults.biometricLock, pin)
+            }
+            vm.settings.setOnboardingDone(true)
+            onDone()
+        }
+    }
+    val google: () -> Unit = {
+        serverError = null
+        if (vm.canUseGoogle) {
+            busy = true
+            vm.signInWithGoogle { r ->
+                busy = false
+                when (r) {
+                    is AuthResult.Success -> complete()
+                    is AuthResult.Failure -> serverError = r.code
+                }
+            }
+        } else {
+            complete()
+        }
+    }
+    val submit: () -> Unit = {
+        submitted = true
+        serverError = null
+        if (Validation.validateEmail(email) == null && Validation.validatePassword(password) == null) {
+            busy = true
+            vm.signUp(email, password) { r ->
+                busy = false
+                when (r) {
+                    is AuthResult.Success -> showOnboarding = true
+                    is AuthResult.Failure -> serverError = r.code
+                }
+            }
+        }
     }
 
-    AuthScaffold(
-        title = stringResource(R.string.create_account_title),
-        subtitle = stringResource(R.string.signup_subtitle),
-        onBack = onBackToSignIn
+    AuthScreenFrame(
+        pill = stringResource(R.string.auth_hero_sync_pill),
+        title = stringResource(R.string.auth_hero_signup_title),
+        subtitle = stringResource(R.string.auth_hero_signup_sub),
+        sample = { SignUpHeroSample() },
+        footer = { AuthGuestFooter(onClick = complete) }
     ) {
-        if (vm.isStubAuth) {
-            DemoBanner(vm)
-            Spacer(Modifier.height(Spacing.md))
-        }
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            AppTextField(
+        AuthModeSwitch(
+            selectedIndex = 1,
+            onSelect = { index -> if (index == 0) onBackToSignIn() }
+        )
+        Spacer(Modifier.size(16.dp))
+        SurfaceCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            AuthFieldRow(
+                label = stringResource(R.string.full_name_label),
+                value = fullName,
+                onValueChange = { fullName = it },
+                placeholder = stringResource(R.string.auth_name_placeholder),
+                enabled = !busy,
+                verticalPadding = 10.dp
+            )
+            StitchDivider()
+            AuthFieldRow(
+                label = stringResource(R.string.email_label),
                 value = email,
                 onValueChange = { email = it; serverError = null },
-                label = stringResource(R.string.email_label),
-                leadingIcon = AppIcons.User,
-                isError = emailErr != null,
-                supportingText = emailErrText,
-                singleLine = true,
+                placeholder = stringResource(R.string.email_placeholder),
+                keyboardType = KeyboardType.Email,
+                errorText = emailErrText,
                 enabled = !busy,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                verticalPadding = 10.dp
             )
-            Spacer(Modifier.height(Spacing.xs))
-            AuthPasswordField(
+            StitchDivider()
+            AuthFieldRow(
                 label = stringResource(R.string.password_label),
                 value = password,
                 onValueChange = { password = it; serverError = null },
+                placeholder = stringResource(R.string.password_placeholder),
+                keyboardType = KeyboardType.Password,
                 errorText = passErrText,
-                enabled = !busy
-            )
-            if (strengthRes != null) {
-                PasswordStrength(
-                    label = stringResource(R.string.strength_label, stringResource(strengthRes)),
-                    level = strengthLevel
-                )
-            }
-            Spacer(Modifier.height(Spacing.xs))
-            AuthPasswordField(
-                label = stringResource(R.string.confirm_password_label),
-                value = confirm,
-                onValueChange = { confirm = it; serverError = null },
-                errorText = confirmErrText,
-                enabled = !busy
-            )
-            if (serverError != null) {
-                Spacer(Modifier.height(Spacing.xs))
-                AuthErrorBanner(serverError)
-            }
-            Spacer(Modifier.height(Spacing.md))
-            AppButton(
-                label = stringResource(R.string.auth_create_account),
-                onClick = {
-                    submitted = true
-                    serverError = null
-                    if (Validation.validateEmail(email) == null &&
-                        Validation.validatePassword(password) == null &&
-                        Validation.validatePasswordConfirmation(password, confirm) == null
-                    ) {
-                        busy = true
-                        vm.signUp(email, password) { r ->
-                            busy = false
-                            when (r) {
-                                is AuthResult.Success -> onDone()
-                                is AuthResult.Failure -> serverError = r.code
-                            }
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
-                loading = busy
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            AppButton(
-                label = stringResource(R.string.already_have_account),
-                onClick = onBackToSignIn,
-                modifier = Modifier.fillMaxWidth(),
-                style = AppButtonStyle.TEXT,
-                enabled = !busy
+                verticalPadding = 10.dp,
+                password = true
             )
         }
+        Spacer(Modifier.size(14.dp))
+        if (serverError != null) {
+            AuthErrorBanner(serverError)
+            Spacer(Modifier.size(10.dp))
+        }
+        AuthSubmitButton(
+            label = stringResource(R.string.auth_create_account),
+            onClick = submit,
+            enabled = !busy,
+            loading = busy
+        )
+        Spacer(Modifier.size(16.dp))
+        AuthDividerLabel()
+        Spacer(Modifier.size(16.dp))
+        AuthSocialRow(
+            enabled = !busy,
+            onGoogle = google,
+            onBiometrics = complete
+        )
+    }
+
+    if (showOnboarding) {
+        OnboardingCard(
+            initialName = fullName.ifBlank { "Nitish Rao" },
+            onDismiss = {
+                showOnboarding = false
+                finishSignUp(null)
+            },
+            onSave = { defaults ->
+                showOnboarding = false
+                finishSignUp(defaults)
+            }
+        )
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun ForgotPasswordScreen(
     vm: AppViewModel,
@@ -472,55 +932,95 @@ fun ForgotPasswordScreen(
     val emailErr = if (submitted) Validation.validateEmail(email) else null
     val emailErrText = localizedValidationMessage(emailErr)
 
-    AuthScaffold(
-        title = stringResource(R.string.reset_title),
-        subtitle = stringResource(R.string.reset_body),
-        onBack = onBack
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Stitch.canvas)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
     ) {
-        if (vm.isStubAuth) {
-            DemoBanner(vm)
-            Spacer(Modifier.height(Spacing.md))
-        }
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            AppTextField(
-                value = email,
-                onValueChange = { email = it; serverError = null },
-                label = stringResource(R.string.email_label),
-                leadingIcon = AppIcons.User,
-                isError = emailErr != null,
-                supportingText = emailErrText,
-                singleLine = true,
-                enabled = !busy,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-            )
-            if (serverError != null) {
-                Spacer(Modifier.height(Spacing.sm))
-                AuthErrorBanner(serverError)
-            }
-            Spacer(Modifier.height(Spacing.md))
-            AppButton(
-                label = stringResource(R.string.send_reset_link),
-                onClick = {
-                    submitted = true
-                    serverError = null
-                    if (Validation.validateEmail(email) == null) {
-                        busy = true
-                        vm.sendPasswordReset(email) { r ->
-                            busy = false
-                            when (r) {
-                                is AuthResult.Success -> {
-                                    sentTo = r.user.email ?: email
-                                    showDialog = true
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Layout.edge),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
+            ) {
+                Spacer(Modifier.size(8.dp))
+                CircleIconButton(
+                    icon = Ms.ArrowBack,
+                    contentDescription = stringResource(R.string.back_label),
+                    onClick = onBack
+                )
+                Spacer(Modifier.size(20.dp))
+                Text(
+                    text = stringResource(R.string.reset_title),
+                    style = StitchType.display(
+                        size = 24.sp,
+                        weight = FontWeight.ExtraBold,
+                        lineHeight = 30.sp,
+                        tracking = (-0.4).sp
+                    ),
+                    color = Stitch.ink,
+                    maxLines = 2
+                )
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    text = stringResource(R.string.reset_body),
+                    style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.size(20.dp))
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    AuthFieldRow(
+                        label = stringResource(R.string.email_label),
+                        value = email,
+                        onValueChange = { email = it; serverError = null },
+                        placeholder = stringResource(R.string.email_placeholder),
+                        keyboardType = KeyboardType.Email,
+                        errorText = emailErrText,
+                        enabled = !busy,
+                        verticalPadding = 12.dp
+                    )
+                }
+                if (serverError != null) {
+                    Spacer(Modifier.size(12.dp))
+                    AuthErrorBanner(serverError)
+                }
+                Spacer(Modifier.size(14.dp))
+                AuthSubmitButton(
+                    label = stringResource(R.string.send_reset_link),
+                    onClick = {
+                        submitted = true
+                        serverError = null
+                        if (Validation.validateEmail(email) == null) {
+                            busy = true
+                            vm.sendPasswordReset(email) { r ->
+                                busy = false
+                                when (r) {
+                                    is AuthResult.Success -> {
+                                        sentTo = r.user.email ?: email
+                                        showDialog = true
+                                    }
+                                    is AuthResult.Failure -> serverError = r.code
                                 }
-                                is AuthResult.Failure -> serverError = r.code
                             }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !busy,
-                loading = busy
-            )
+                    },
+                    enabled = !busy,
+                    loading = busy
+                )
+                Spacer(Modifier.size(28.dp))
+            }
         }
     }
 
@@ -538,7 +1038,7 @@ fun ForgotPasswordScreen(
                 onBack()
             },
             onDismiss = { showDialog = false },
-            icon = AppIcons.CheckCircle
+            icon = Ms.CheckCircle
         )
     }
 }

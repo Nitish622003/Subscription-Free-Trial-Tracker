@@ -11,7 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -28,6 +29,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.material3.DynamicMaterialExpressiveTheme
+import com.materialkolor.material3.DynamicMaterialThemeState
+import com.materialkolor.material3.rememberDynamicColorScheme
+import com.materialkolor.material3.rememberDynamicMaterialThemeState
 
 /** Packed ARGB Long -> Compose Color. */
 fun Long.toColor(): Color = Color(this.toInt())
@@ -60,8 +67,11 @@ object RenewalTheme {
 }
 
 /** Converts Layer 1 semantic tokens into a complete Material 3 ColorScheme. */
-fun RenewalColors.toColorScheme(): ColorScheme {
-    val base = if (isDark) darkColorScheme() else lightColorScheme()
+fun RenewalColors.toColorScheme(): ColorScheme =
+    toColorScheme(if (isDark) darkColorScheme() else lightColorScheme())
+
+/** Overlays curated Layer 1 tokens onto a generated MaterialKolor base scheme. */
+fun RenewalColors.toColorScheme(base: ColorScheme): ColorScheme {
     return base.copy(
         primary = primary.toColor(),
         onPrimary = onPrimary.toColor(),
@@ -188,6 +198,7 @@ private fun configureRenewalSystemBars(view: View, dark: Boolean) {
  * false; when enabled it only replaces accent/outline roles. The dark canvas stays true
  * black, the surface ramp, status colours, hero and charts stay curated.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RenewalsTheme(
     themeKey: String = ThemeKey.SAGE.key,
@@ -219,6 +230,33 @@ fun RenewalsTheme(
     val treatment = remember(effectKey) { surfaceTreatmentFor(effectKey) }
     val haptics = rememberRenewalHaptics()
 
+    // MaterialKolor TonalSpot (SPEC_2025) generates the clean tonal base; curated Layer 1
+    // tokens then overlay it so the neutral canvases, status and charts stay locked.
+    val seedColor = colors.primary.toColor()
+    val tonalBase = rememberDynamicColorScheme(
+        seedColor = seedColor,
+        isDark = colors.isDark,
+        isAmoled = colors.isDark,
+        style = PaletteStyle.TonalSpot,
+        specVersion = ColorSpec.SpecVersion.SPEC_2025
+    )
+    val curatedScheme = remember(colors, tonalBase) {
+        colors.toColorScheme(tonalBase)
+    }
+    val modifyColorScheme = remember(curatedScheme) {
+        val modifier: DynamicMaterialThemeState.(ColorScheme) -> ColorScheme = { _ -> curatedScheme }
+        modifier
+    }
+    val expressiveState = rememberDynamicMaterialThemeState(
+        seedColor = seedColor,
+        isDark = colors.isDark,
+        isAmoled = colors.isDark,
+        style = PaletteStyle.TonalSpot,
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        modifyColorScheme = modifyColorScheme
+    )
+    val motionScheme = remember { MotionScheme.expressive() }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect { configureRenewalSystemBars(view, colors.isDark) }
@@ -232,8 +270,9 @@ fun RenewalsTheme(
         LocalReducedMotion provides reducedMotion,
         LocalRenewalHaptics provides haptics
     ) {
-        MaterialTheme(
-            colorScheme = colors.toColorScheme(),
+        DynamicMaterialExpressiveTheme(
+            state = expressiveState,
+            motionScheme = motionScheme,
             shapes = materialShapes,
             typography = materialTypography,
             content = content

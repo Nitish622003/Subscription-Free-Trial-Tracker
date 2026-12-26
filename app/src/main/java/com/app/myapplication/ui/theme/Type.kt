@@ -10,52 +10,69 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 
 /**
- * Layer 1 typography: one bundled universal family (Plus Jakarta Sans, roman + italic).
- * Every visual theme shares this scale; hierarchy comes only from size, weight and tracking.
- * `money*` extensions pin tabular figures (`tnum`) so live amounts never jitter.
+ * Layer 1 typography for the Flagship design language:
+ *  - Inter (400/500/600/700) for body, labels and numbers.
+ *  - Manrope (600/700/800) for display titles, service names and money.
+ * Money roles pin tabular figures (`tnum`) so live amounts never jitter.
  */
 @OptIn(ExperimentalTextApi::class)
-private fun jakarta(weight: FontWeight, italic: Boolean = false): Font {
+private fun interFont(weight: FontWeight, italic: Boolean = false): Font {
     val settings = buildList {
         add(FontVariation.weight(weight.weight))
         if (italic) add(FontVariation.italic(1f))
     }.toTypedArray()
     return Font(
-        resId = if (italic) R.font.plusjakarta_italic_variable else R.font.plusjakarta_variable,
+        resId = R.font.inter_variable,
         weight = weight,
         style = if (italic) FontStyle.Italic else FontStyle.Normal,
         variationSettings = FontVariation.Settings(*settings)
     )
 }
 
-/** Shared Plus Jakarta Sans stack (roman + italic, all weights used by the scale). */
-val PlusJakartaFamily: FontFamily = FontFamily(
-    jakarta(FontWeight.Light),
-    jakarta(FontWeight.Normal),
-    jakarta(FontWeight.Medium),
-    jakarta(FontWeight.SemiBold),
-    jakarta(FontWeight.Bold),
-    jakarta(FontWeight.ExtraBold),
-    jakarta(FontWeight.Light, italic = true),
-    jakarta(FontWeight.Normal, italic = true),
-    jakarta(FontWeight.Medium, italic = true),
-    jakarta(FontWeight.SemiBold, italic = true),
-    jakarta(FontWeight.Bold, italic = true),
-    jakarta(FontWeight.ExtraBold, italic = true)
+@OptIn(ExperimentalTextApi::class)
+private fun manropeFont(weight: FontWeight): Font = Font(
+    resId = R.font.manrope_variable,
+    weight = weight,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
 )
 
-private fun jakartaStyle(
+/** Inter body/label stack (roman + italic, weights 400–800). */
+val InterFamily: FontFamily = FontFamily(
+    interFont(FontWeight.Normal),
+    interFont(FontWeight.Medium),
+    interFont(FontWeight.SemiBold),
+    interFont(FontWeight.Bold),
+    interFont(FontWeight.ExtraBold),
+    interFont(FontWeight.Normal, italic = true),
+    interFont(FontWeight.Medium, italic = true),
+    interFont(FontWeight.SemiBold, italic = true),
+    interFont(FontWeight.Bold, italic = true)
+)
+
+/** Manrope display stack (weights 400–800). */
+val ManropeFamily: FontFamily = FontFamily(
+    manropeFont(FontWeight.Normal),
+    manropeFont(FontWeight.Medium),
+    manropeFont(FontWeight.SemiBold),
+    manropeFont(FontWeight.Bold),
+    manropeFont(FontWeight.ExtraBold)
+)
+
+private fun displayStyle(
     size: Int,
     line: Int,
-    weight: FontWeight = FontWeight.Normal,
+    weight: FontWeight,
     tracking: Double = 0.0,
-    italic: Boolean = false
+    italic: Boolean = false,
+    family: FontFamily = ManropeFamily
 ): TextStyle = TextStyle(
-    fontFamily = PlusJakartaFamily,
+    fontFamily = family,
     fontWeight = weight,
     fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
     fontSize = size.sp,
@@ -63,9 +80,22 @@ private fun jakartaStyle(
     letterSpacing = tracking.sp
 )
 
+private fun bodyStyle(
+    size: Int,
+    line: Int,
+    weight: FontWeight = FontWeight.Normal,
+    tracking: Double = 0.0
+): TextStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp
+)
+
 /**
  * Extended type scale layered over Material 3 typography. All sizes are fixed tokens;
- * screens must not invent arbitrary sp values. UI.md section 19 semantic role policy applies.
+ * screens use these roles or [StitchType] for one-off Stitch sizes.
  */
 @Immutable
 data class RenewalTypography(
@@ -90,45 +120,89 @@ data class RenewalTypography(
     val money: TextStyle,
     val moneyLarge: TextStyle,
     val moneyHero: TextStyle,
-    val caption: TextStyle
+    val caption: TextStyle,
+    val figure: TextStyle
 )
 
 val LocalRenewalTypography = staticCompositionLocalOf<RenewalTypography> {
     error("RenewalTypography not provided - wrap content in RenewalsTheme")
 }
 
-private fun jakartaTypography(): RenewalTypography = RenewalTypography(
-    displayXl = jakartaStyle(44, 54, FontWeight.ExtraBold, -1.2),
-    displayLarge = jakartaStyle(38, 48, FontWeight.Bold, -1.0),
-    displayMedium = jakartaStyle(32, 42, FontWeight.Bold, -0.8),
-    displaySmall = jakartaStyle(27, 36, FontWeight.Bold, -0.5),
-    displayItalic = jakartaStyle(27, 36, FontWeight.Bold, -0.5, italic = true),
-    headlineLarge = jakartaStyle(23, 32, FontWeight.SemiBold, -0.35),
-    headlineMedium = jakartaStyle(20, 29, FontWeight.SemiBold, -0.25),
-    headlineSmall = jakartaStyle(18, 27, FontWeight.SemiBold, -0.15),
-    titleLarge = jakartaStyle(18, 27, FontWeight.SemiBold, -0.2),
-    titleMedium = jakartaStyle(16, 25, FontWeight.SemiBold, -0.1),
-    titleSmall = jakartaStyle(15, 23, FontWeight.SemiBold, 0.0),
-    bodyLarge = jakartaStyle(16, 25, FontWeight.Medium, 0.0),
-    bodyMedium = jakartaStyle(14, 22, FontWeight.Medium, 0.05),
-    bodySmall = jakartaStyle(13, 21, FontWeight.Medium, 0.08),
-    labelLarge = jakartaStyle(15, 22, FontWeight.Bold, 0.05),
-    labelMedium = jakartaStyle(13, 20, FontWeight.Bold, 0.1),
-    labelSmall = jakartaStyle(12, 18, FontWeight.SemiBold, 0.2),
-    overline = jakartaStyle(11, 17, FontWeight.Bold, 1.1),
-    money = jakartaStyle(16, 23, FontWeight.Bold, -0.1).copy(fontFeatureSettings = "tnum"),
-    moneyLarge = jakartaStyle(24, 32, FontWeight.Bold, -0.4).copy(fontFeatureSettings = "tnum"),
-    moneyHero = jakartaStyle(38, 46, FontWeight.ExtraBold, -1.0).copy(fontFeatureSettings = "tnum"),
-    caption = jakartaStyle(12, 19, FontWeight.SemiBold, 0.1)
+private fun flagshipTypography(): RenewalTypography = RenewalTypography(
+    displayXl = displayStyle(44, 52, FontWeight.ExtraBold, -1.4),
+    displayLarge = displayStyle(38, 46, FontWeight.ExtraBold, -1.1),
+    displayMedium = displayStyle(32, 40, FontWeight.ExtraBold, -0.8),
+    displaySmall = displayStyle(26, 34, FontWeight.ExtraBold, -0.5),
+    displayItalic = displayStyle(26, 34, FontWeight.Bold, -0.5, italic = true),
+    headlineLarge = displayStyle(24, 32, FontWeight.Bold, -0.4),
+    headlineMedium = displayStyle(22, 29, FontWeight.ExtraBold, -0.3),
+    headlineSmall = displayStyle(18, 24, FontWeight.Bold, -0.2),
+    titleLarge = displayStyle(16, 22, FontWeight.Bold, -0.1),
+    titleMedium = displayStyle(15, 20, FontWeight.Bold, -0.05),
+    titleSmall = displayStyle(14, 19, FontWeight.Bold, 0.0),
+    bodyLarge = bodyStyle(15, 22, FontWeight.Normal, 0.0),
+    bodyMedium = bodyStyle(14, 21, FontWeight.Normal, 0.0),
+    bodySmall = bodyStyle(13, 19, FontWeight.Normal, 0.0),
+    labelLarge = bodyStyle(14, 20, FontWeight.SemiBold, 0.0),
+    labelMedium = bodyStyle(13, 18, FontWeight.SemiBold, 0.0),
+    labelSmall = bodyStyle(12, 16, FontWeight.SemiBold, 0.0),
+    overline = bodyStyle(11, 15, FontWeight.Bold, 0.8),
+    money = displayStyle(15, 20, FontWeight.Bold, -0.1, family = ManropeFamily)
+        .copy(fontFeatureSettings = "tnum"),
+    moneyLarge = displayStyle(24, 30, FontWeight.ExtraBold, -0.5, family = ManropeFamily)
+        .copy(fontFeatureSettings = "tnum"),
+    moneyHero = displayStyle(38, 42, FontWeight.ExtraBold, -1.1, family = ManropeFamily)
+        .copy(fontFeatureSettings = "tnum"),
+    caption = bodyStyle(11, 15, FontWeight.Medium, 0.0),
+    figure = bodyStyle(13, 18, FontWeight.Medium, 0.0).copy(fontFeatureSettings = "tnum")
 )
 
-/** Canonical Plus Jakarta Sans scale for the whole app. */
-fun renewalTypography(): RenewalTypography = jakartaTypography()
+/** Canonical Inter/Manrope scale for the whole app. */
+fun renewalTypography(): RenewalTypography = flagshipTypography()
 
 /** Tabular-figure helper for one-off money styles that are not part of the scale. */
 fun TextStyle.withTnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-/** Maps all 15 Material 3 Typography roles onto the Plus Jakarta Sans scale. */
+/**
+ * One-off Stitch type helpers. The reference HTML uses arbitrary px sizes
+ * (11/11.5/12/12.5/13/13.5/14/14.5/15/17/18/20/24/26/28/30/36/38). These factories keep
+ * those sizes consistent with the two-family system so screens never hand-roll fonts.
+ */
+object StitchType {
+    /** Manrope display style. Sizes are sp tokens mirroring Stitch px values. */
+    fun display(
+        size: TextUnit,
+        weight: FontWeight = FontWeight.Bold,
+        lineHeight: TextUnit = (size.value * 1.32f).sp,
+        tracking: TextUnit = (-0.15).sp,
+        tabular: Boolean = false
+    ): TextStyle = TextStyle(
+        fontFamily = ManropeFamily,
+        fontWeight = weight,
+        fontSize = size,
+        lineHeight = lineHeight,
+        letterSpacing = tracking,
+        fontFeatureSettings = if (tabular) "tnum" else null
+    )
+
+    /** Inter body/label style. */
+    fun sans(
+        size: TextUnit,
+        weight: FontWeight = FontWeight.Normal,
+        lineHeight: TextUnit = (size.value * 1.42f).sp,
+        tracking: TextUnit = 0.sp,
+        tabular: Boolean = false
+    ): TextStyle = TextStyle(
+        fontFamily = InterFamily,
+        fontWeight = weight,
+        fontSize = size,
+        lineHeight = lineHeight,
+        letterSpacing = tracking,
+        fontFeatureSettings = if (tabular) "tnum" else null
+    )
+}
+
+/** Maps all 15 Material 3 Typography roles onto the Flagship scale. */
 fun RenewalTypography.toMaterialTypography(): Typography = Typography(
     displayLarge = displayXl,
     displayMedium = displayLarge,

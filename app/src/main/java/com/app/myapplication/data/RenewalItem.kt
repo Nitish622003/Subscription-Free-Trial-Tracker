@@ -30,7 +30,9 @@ data class RenewalItem(
     val cancelReason: String? = null,
     // v1.3 per-item reminder time (minutes from midnight) and extra lead days (CSV, sorted unique).
     val reminderTimeMinutes: Int = 540,
-    val extraReminderLeadDays: String = ""
+    val extraReminderLeadDays: String = "",
+    // v1.4 payment method label shown on Detail/Add (e.g. "Apple Pay ··4821").
+    val paymentMethod: String = ""
 ) {
     val startDate: LocalDate get() = LocalDate.ofEpochDay(startEpochDay)
     val nextRenewalDate: LocalDate get() = LocalDate.ofEpochDay(nextRenewalEpochDay)

@@ -31,6 +31,12 @@ class SettingsRepository(private val context: Context) {
     val currencyCode: Flow<String> = store.data.map { it[KEY_CURRENCY] ?: MoneyUtils.defaultCurrencyCode() }
     val defaultLeadDays: Flow<Int> = store.data.map { it[KEY_LEAD] ?: 2 }
     val onboardingDone: Flow<Boolean> = store.data.map { it[KEY_ONBOARDED] ?: false }
+    /** True once the first-run showcase ledger has been seeded for this install. */
+    val showcaseSeeded: Flow<Boolean> = store.data.map { it[KEY_SHOWCASE_SEEDED] ?: false }
+    /** Epoch day the account was created on this install (_drives "Member since"). */
+    val memberSinceEpochDay: Flow<Long> = store.data.map { it[KEY_MEMBER_SINCE] ?: 0L }
+    /** Optional display name captured during onboarding (empty = fall back to account/email). */
+    val displayName: Flow<String> = store.data.map { it[KEY_DISPLAY_NAME] ?: "" }
     // v1.1: cloud sync is opt-in; default off keeps the app fully offline/offline-first.
     val syncEnabled: Flow<Boolean> = store.data.map { it[KEY_SYNC_ENABLED] ?: false }
     val signedInEmail: Flow<String?> = store.data.map { it[KEY_SIGNED_IN_EMAIL] }
@@ -51,12 +57,38 @@ class SettingsRepository(private val context: Context) {
     val scheduledBackupEnabled: Flow<Boolean> = store.data.map { it[KEY_BACKUP_ENABLED] ?: false }
     val backupIntervalDays: Flow<Int> = store.data.map { it[KEY_BACKUP_INTERVAL_DAYS] ?: 7 }
     val backupLastEpochMs: Flow<Long> = store.data.map { it[KEY_BACKUP_LAST_MS] ?: 0L }
+    val trialCountdownEnabled: Flow<Boolean> = store.data.map { it[KEY_TRIAL_COUNTDOWN] ?: true }
+    val capWarningPercent: Flow<Int> = store.data.map { it[KEY_CAP_WARNING_PERCENT] ?: 80 }
+    val autoSaveDraftsEnabled: Flow<Boolean> = store.data.map { it[KEY_AUTO_SAVE_DRAFTS] ?: true }
+    val unusedCheckPromptEnabled: Flow<Boolean> = store.data.map { it[KEY_UNUSED_CHECK_PROMPT] ?: true }
+    val unusedCheckDays: Flow<Int> = store.data.map { it[KEY_UNUSED_CHECK_DAYS] ?: 30 }
+    val crashDiagnosticsEnabled: Flow<Boolean> = store.data.map { it[KEY_CRASH_DIAGNOSTICS] ?: false }
+    val weekStartMonday: Flow<Boolean> = store.data.map { it[KEY_WEEK_START_MONDAY] ?: true }
     suspend fun setScheduledBackupEnabled(enabled: Boolean) { store.edit { it[KEY_BACKUP_ENABLED] = enabled } }
     suspend fun setBackupIntervalDays(days: Int) { store.edit { it[KEY_BACKUP_INTERVAL_DAYS] = days.coerceIn(1, 30) } }
     suspend fun setBackupLastEpochMs(ms: Long) { store.edit { it[KEY_BACKUP_LAST_MS] = ms.coerceAtLeast(0L) } }
+    suspend fun setTrialCountdownEnabled(enabled: Boolean) { store.edit { it[KEY_TRIAL_COUNTDOWN] = enabled } }
+    suspend fun setCapWarningPercent(percent: Int) { store.edit { it[KEY_CAP_WARNING_PERCENT] = percent.coerceIn(50, 100) } }
+    suspend fun setAutoSaveDraftsEnabled(enabled: Boolean) { store.edit { it[KEY_AUTO_SAVE_DRAFTS] = enabled } }
+    suspend fun setUnusedCheckPromptEnabled(enabled: Boolean) { store.edit { it[KEY_UNUSED_CHECK_PROMPT] = enabled } }
+    suspend fun setUnusedCheckDays(days: Int) { store.edit { it[KEY_UNUSED_CHECK_DAYS] = days.coerceIn(7, 90) } }
+    suspend fun setCrashDiagnosticsEnabled(enabled: Boolean) { store.edit { it[KEY_CRASH_DIAGNOSTICS] = enabled } }
+    suspend fun setWeekStartMonday(monday: Boolean) { store.edit { it[KEY_WEEK_START_MONDAY] = monday } }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
+    suspend fun setShowcaseSeeded(seeded: Boolean) { store.edit { it[KEY_SHOWCASE_SEEDED] = seeded } }
+    suspend fun setMemberSinceEpochDay(epochDay: Long) {
+        store.edit { prefs ->
+            if (epochDay > 0L) prefs[KEY_MEMBER_SINCE] = epochDay else prefs.remove(KEY_MEMBER_SINCE)
+        }
+    }
+    suspend fun setDisplayName(name: String) {
+        store.edit { prefs ->
+            val clean = name.trim()
+            if (clean.isBlank()) prefs.remove(KEY_DISPLAY_NAME) else prefs[KEY_DISPLAY_NAME] = clean
+        }
+    }
     suspend fun setSyncEnabled(enabled: Boolean) { store.edit { it[KEY_SYNC_ENABLED] = enabled } }
     suspend fun setNotificationAccessEnabled(enabled: Boolean) { store.edit { it[KEY_NOTIFICATION_ACCESS] = enabled } }
     suspend fun setAppLock(enabled: Boolean, pinHashValue: String = "") {
@@ -115,6 +147,9 @@ class SettingsRepository(private val context: Context) {
         private val KEY_CURRENCY = stringPreferencesKey("currency_code")
         private val KEY_LEAD = intPreferencesKey("default_lead_days")
         private val KEY_ONBOARDED = booleanPreferencesKey("onboarding_done")
+        private val KEY_SHOWCASE_SEEDED = booleanPreferencesKey("showcase_seeded")
+        private val KEY_MEMBER_SINCE = longPreferencesKey("member_since_epoch_day")
+        private val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         private val KEY_SYNC_ENABLED = booleanPreferencesKey("sync_enabled")
         private val KEY_SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         private val KEY_NOTIFICATION_ACCESS = booleanPreferencesKey("notification_access_enabled")
@@ -131,6 +166,13 @@ class SettingsRepository(private val context: Context) {
         private val KEY_BACKUP_ENABLED = booleanPreferencesKey("scheduled_backup_enabled")
         private val KEY_BACKUP_INTERVAL_DAYS = intPreferencesKey("scheduled_backup_interval_days")
         private val KEY_BACKUP_LAST_MS = longPreferencesKey("scheduled_backup_last_ms")
+        private val KEY_TRIAL_COUNTDOWN = booleanPreferencesKey("trial_countdown_enabled")
+        private val KEY_CAP_WARNING_PERCENT = intPreferencesKey("cap_warning_percent")
+        private val KEY_AUTO_SAVE_DRAFTS = booleanPreferencesKey("auto_save_drafts_enabled")
+        private val KEY_UNUSED_CHECK_PROMPT = booleanPreferencesKey("unused_check_prompt_enabled")
+        private val KEY_UNUSED_CHECK_DAYS = intPreferencesKey("unused_check_days")
+        private val KEY_CRASH_DIAGNOSTICS = booleanPreferencesKey("crash_diagnostics_enabled")
+        private val KEY_WEEK_START_MONDAY = booleanPreferencesKey("week_start_monday")
         const val MAX_MONTHLY_BUDGET_MINOR = 999_999_999L
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"

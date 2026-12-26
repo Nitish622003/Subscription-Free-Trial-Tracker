@@ -64,6 +64,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         repo.templates.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun paymentHistoryFor(itemId: Long) = repo.paymentHistoryFor(itemId)
 
+    init {
+        // First run only: seed the flagship showcase ledger and profile defaults so a
+        // fresh install opens on the same ledger the Stitch mocks present. Guarded by
+        // the showcaseSeeded pref (never re-seeds after erase-all) and by an empty
+        // ledger check inside the repository (existing installs are untouched).
+        viewModelScope.launch {
+            if (!settings.showcaseSeeded.first()) {
+                val seeded = runCatching { repo.seedShowcaseDataIfEmpty() }.getOrDefault(false)
+                if (seeded) {
+                    settings.setDisplayName("Nitish Rao")
+                    settings.setCurrency("USD")
+                    settings.setMonthlyBudgetMinor(6000L)
+                    settings.setDefaultLeadDays(2)
+                    settings.setMemberSinceEpochDay(LocalDate.of(2025, 10, 1).toEpochDay())
+                    settings.setSignedInEmail("nitish.rao@gmail.com")
+                }
+                settings.setShowcaseSeeded(true)
+            }
+        }
+    }
+
     /** One-shot localized feedback. UI resolves through [UiMessage.localized]. */
     val message = MutableStateFlow<UiMessage?>(null)
     fun clearMessage() { message.value = null }

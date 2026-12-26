@@ -1,8 +1,12 @@
 package com.app.myapplication.ui.components
 
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,15 +34,19 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
+import com.app.myapplication.ui.theme.StitchType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -57,57 +65,50 @@ fun AppDialog(
     icon: ImageVector? = null,
     extraContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        icon = icon?.let {
-            {
+    StitchDialog(onDismiss = onDismiss, modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (icon != null) {
                 IconTile(
-                    icon = it,
-                    container = if (destructive) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    },
-                    content = if (destructive) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    }
+                    icon = icon,
+                    container = if (destructive) Stitch.crimsonPill else Stitch.emeraldPill,
+                    content = if (destructive) Stitch.crimsonInk else Stitch.emeraldInk
                 )
             }
-        },
-        title = { Text(text = title) },
-        text = {
-            Column {
-                Text(text = body)
-                if (extraContent != null) {
-                    Spacer(Modifier.height(Spacing.sm))
-                    extraContent()
-                }
+            Text(
+                text = title,
+                style = StitchType.display(17.sp, FontWeight.ExtraBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+                color = Stitch.ink
+            )
+        }
+        Text(
+            text = body,
+            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 19.sp),
+            color = Stitch.slate
+        )
+        if (extraContent != null) {
+            extraContent()
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (dismissLabel != null) {
+                AppButton(
+                    label = dismissLabel,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    style = AppButtonStyle.CANVAS
+                )
             }
-        },
-        confirmButton = {
             AppButton(
                 label = confirmLabel,
                 onClick = onConfirm,
-                style = if (destructive) AppButtonStyle.DANGER else AppButtonStyle.PRIMARY,
-                compact = true
+                modifier = Modifier.weight(1f),
+                style = if (destructive) AppButtonStyle.DANGER else AppButtonStyle.OBSIDIAN
             )
-        },
-        dismissButton = dismissLabel?.let {
-            {
-                AppButton(
-                    label = it,
-                    onClick = onDismiss,
-                    style = AppButtonStyle.TEXT,
-                    compact = true
-                )
-            }
-        },
-        shape = RenewalTheme.shapes.shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    )
+        }
+    }
 }
 
 /**
@@ -121,25 +122,13 @@ fun AppSheet(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        modifier = modifier,
-        shape = RenewalTheme.shapes.sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        scrimColor = MaterialTheme.colorScheme.scrim,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
-    ) {
+    StitchSheet(onDismiss = onDismissRequest, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RenewalTheme.shapes.sheetShape)
                 .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = Spacing.lg)
-                .padding(top = Spacing.xs, bottom = Spacing.xl),
+                .imePadding(),
             content = content
         )
     }
@@ -157,9 +146,9 @@ fun AppMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = RenewalTheme.shapes.shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(Layout.hairline, MaterialTheme.colorScheme.outlineVariant),
+        shape = RenewalTheme.shapes.sheetShape,
+        containerColor = Stitch.card,
+        border = BorderStroke(Layout.hairline, Stitch.hairline),
         content = content
     )
 }
@@ -174,11 +163,19 @@ fun AppMenuItem(
     enabled: Boolean = true
 ) {
     DropdownMenuItem(
-        text = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Text(
+                text = text,
+                style = StitchType.sans(13.sp, FontWeight.Medium),
+                color = if (enabled) Stitch.ink else Stitch.slate,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         onClick = onClick,
         modifier = modifier.heightIn(min = Layout.touchTarget),
-        leadingIcon = leadingIcon?.let { { Icon(imageVector = it, contentDescription = null) } },
-        trailingIcon = trailingIcon?.let { { Icon(imageVector = it, contentDescription = null) } },
+        leadingIcon = leadingIcon?.let { { Icon(imageVector = it, contentDescription = null, tint = Stitch.slate) } },
+        trailingIcon = trailingIcon?.let { { Icon(imageVector = it, contentDescription = null, tint = Stitch.emeraldInk) } },
         enabled = enabled
     )
 }

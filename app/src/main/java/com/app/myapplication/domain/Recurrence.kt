@@ -15,5 +15,15 @@ enum class RenewalCategory(val label: String) {
     TRIAL("Free trial"),
     WARRANTY("Warranty"),
     INSURANCE("Insurance"),
-    OTHER("Other renewal")
+    OTHER("Other renewal"),
+    // Stitch flagship item categories (mock Add dropdown, Detail rows, calendar chips).
+    ENTERTAINMENT("Entertainment"),
+    PRODUCTIVITY("Productivity"),
+    PRODUCTIVITY_AI("Productivity & AI"),
+    AI_ASSISTANT("AI Assistant"),
+    CLOUD_STORAGE("Cloud & Storage"),
+    UTILITIES("Utilities"),
+    SECURITY("Security"),
+    PHOTOGRAPHY("Photography"),
+    HEALTH("Health")
 }
