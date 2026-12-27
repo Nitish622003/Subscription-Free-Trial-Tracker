@@ -63,7 +63,7 @@ class SettingsRepository(private val context: Context) {
     val unusedCheckPromptEnabled: Flow<Boolean> = store.data.map { it[KEY_UNUSED_CHECK_PROMPT] ?: true }
     val unusedCheckDays: Flow<Int> = store.data.map { it[KEY_UNUSED_CHECK_DAYS] ?: 30 }
     val crashDiagnosticsEnabled: Flow<Boolean> = store.data.map { it[KEY_CRASH_DIAGNOSTICS] ?: false }
-    val weekStartMonday: Flow<Boolean> = store.data.map { it[KEY_WEEK_START_MONDAY] ?: true }
+    val weekStartMonday: Flow<Boolean> = store.data.map { it[KEY_WEEK_START_MONDAY] ?: false }
     val compactRowsEnabled: Flow<Boolean> = store.data.map { it[KEY_COMPACT_ROWS] ?: false }
     val weeklyDigestEnabled: Flow<Boolean> = store.data.map { it[KEY_WEEKLY_DIGEST] ?: false }
     val quietHoursEnabled: Flow<Boolean> = store.data.map { it[KEY_QUIET_HOURS] ?: true }

@@ -45,7 +45,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,7 +75,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
@@ -135,11 +133,13 @@ import com.app.myapplication.ui.components.recurrenceLabel
 import com.app.myapplication.ui.components.rememberAppTimePickerState
 import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.localizedValidationMessage
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.toColor
+import com.app.myapplication.ui.theme.withTnum
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Currency
 import java.util.Locale
@@ -181,28 +181,30 @@ fun AddEditScreen(
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
-    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "Claude Pro") }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
     var categoryKey by rememberSaveable(existing?.id) {
-        mutableStateOf((existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name)
+        mutableStateOf((existing?.category ?: RenewalCategory.SUBSCRIPTION).name)
     }
     var recurrenceKey by rememberSaveable(existing?.id) {
         mutableStateOf((existing?.recurrence ?: Recurrence.MONTHLY).name)
     }
     var costText by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00")
+        mutableStateOf(existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "")
     }
-    var currency by rememberSaveable(existing?.id, defaultCurrency) {
+    var currency by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.currencyCode ?: defaultCurrency)
     }
     var pickedEpochDay by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay())
     }
     var paymentMethod by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY)
+        mutableStateOf(existing?.paymentMethod.orEmpty())
     }
-    var lead by rememberSaveable(existing?.id, defaultLead) {
+    var lead by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.reminderLeadDays ?: defaultLead)
     }
+    var currencyTouched by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var leadTouched by rememberSaveable(existing?.id) { mutableStateOf(false) }
     var customDaysText by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.customDays?.toString() ?: "30")
     }
@@ -256,6 +258,7 @@ fun AddEditScreen(
         lead = lead,
         customDaysText = customDaysText,
         notes = notes,
+        paymentMethod = paymentMethod,
         templateKey = templateKey,
         isFree = isFree,
         reminderTimeMinutes = reminderTime,
@@ -264,33 +267,38 @@ fun AddEditScreen(
     )
 
     fun hasUnsavedInput(): Boolean {
-        val baseName = existing?.name ?: "Claude Pro"
-        val baseCost = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00"
+        val baseName = existing?.name ?: ""
+        val baseCost = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: ""
         val baseNotes = existing?.notes ?: ""
         val basePicked = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay()
         val baseLead = existing?.reminderLeadDays ?: defaultLead
-        val baseCategory = (existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name
+        val baseCategory = (existing?.category ?: RenewalCategory.SUBSCRIPTION).name
         val baseRecurrence = (existing?.recurrence ?: Recurrence.MONTHLY).name
         val baseCurrency = existing?.currencyCode ?: defaultCurrency
         val baseReminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
         val baseExtraLeads = existing?.extraReminderLeadDays ?: ""
-        val basePayment = existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY
+        val basePayment = existing?.paymentMethod.orEmpty()
+        val baseIsFree = existing != null && existing.costMinor == 0L
+        val baseCustomDays = existing?.customDays?.toString() ?: "30"
         return name != baseName || costText != baseCost || notes != baseNotes ||
             pickedEpochDay != basePicked || lead != baseLead || categoryKey != baseCategory ||
             recurrenceKey != baseRecurrence || currency != baseCurrency ||
             templateKey != existing?.templateKey || paymentMethod != basePayment ||
-            reminderTime != baseReminderTime || extraLeadCsv != baseExtraLeads
+            reminderTime != baseReminderTime || extraLeadCsv != baseExtraLeads ||
+            isFree != baseIsFree || customDaysText != baseCustomDays
     }
 
     fun resetToDefaults() {
-        name = existing?.name ?: "Claude Pro"
-        categoryKey = (existing?.category ?: RenewalCategory.PRODUCTIVITY_AI).name
+        name = existing?.name ?: ""
+        categoryKey = (existing?.category ?: RenewalCategory.SUBSCRIPTION).name
         recurrenceKey = (existing?.recurrence ?: Recurrence.MONTHLY).name
-        costText = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: "20.00"
+        costText = existing?.let { MoneyUtils.minorToText(it.costMinor) } ?: ""
         currency = existing?.currencyCode ?: defaultCurrency
         pickedEpochDay = existing?.nextRenewalEpochDay ?: LocalDate.now().plusDays(3).toEpochDay()
-        paymentMethod = existing?.paymentMethod?.takeIf { it.isNotBlank() } ?: PAYMENT_APPLE_PAY
+        paymentMethod = existing?.paymentMethod.orEmpty()
         lead = existing?.reminderLeadDays ?: defaultLead
+        currencyTouched = false
+        leadTouched = false
         reminderTime = existing?.reminderTimeMinutes ?: ReminderPlan.DEFAULT_TIME_MINUTES
         extraLeadCsv = existing?.extraReminderLeadDays ?: ""
         customDaysText = existing?.customDays?.toString() ?: "30"
@@ -316,7 +324,8 @@ fun AddEditScreen(
             draft.pickedEpochDay?.let { pickedEpochDay = it }
             draft.lead?.let { lead = it }
             draft.customDaysText.takeIf { it.isNotBlank() }?.let { customDaysText = it }
-            draft.notes.takeIf { it.isNotBlank() }?.let { notes = it }
+            notes = draft.notes
+            paymentMethod = draft.paymentMethod
             draft.templateKey?.let { templateKey = it }
             draft.reminderTimeMinutes?.let { reminderTime = it }
             draft.extraLeadsCsv?.let { extraLeadCsv = it }
@@ -327,9 +336,21 @@ fun AddEditScreen(
         draftReady = true
     }
 
+    LaunchedEffect(existing?.id, draftReady, draftRestored, defaultCurrency) {
+        if (existing == null && draftReady && !draftRestored && !currencyTouched) {
+            currency = defaultCurrency
+        }
+    }
+
+    LaunchedEffect(existing?.id, draftReady, draftRestored, defaultLead) {
+        if (existing == null && draftReady && !draftRestored && !leadTouched) {
+            lead = defaultLead
+        }
+    }
+
     LaunchedEffect(
         draftReady, formFinished, name, categoryKey, recurrenceKey, costText, currency, pickedEpochDay,
-        lead, customDaysText, notes, templateKey, isFree, reminderTime, extraLeadCsv
+        lead, customDaysText, notes, paymentMethod, templateKey, isFree, reminderTime, extraLeadCsv
     ) {
         if (!draftReady || formFinished || !hasUnsavedInput()) return@LaunchedEffect
         delay(500)
@@ -411,7 +432,10 @@ fun AddEditScreen(
                             costError = null
                             isFree = false
                         }
-                        ocr.currencyCode?.takeIf { it.isNotBlank() }?.let { currency = it }
+                        ocr.currencyCode?.takeIf { it.isNotBlank() }?.let {
+                            currency = it
+                            currencyTouched = true
+                        }
                         ocr.dateEpochDay?.let { pickedEpochDay = it }
                         showTemplates = false
                         ocrSucceeded = true
@@ -461,6 +485,8 @@ fun AddEditScreen(
         isFree = template.costMinor == 0L
         currency = template.currencyCode
         lead = template.reminderLeadDays.coerceIn(0, 30)
+        currencyTouched = true
+        leadTouched = true
         extraLeadCsv = ""
         reminderTime = template.reminderTimeMinutes.coerceIn(0, 1439)
         template.customDays?.let { customDaysText = it.toString() }
@@ -479,7 +505,10 @@ fun AddEditScreen(
             costText = MoneyUtils.minorToText(minor)
             isFree = minor == 0L
         }
-        draft.parsedCurrencyCode?.takeIf { it.isNotBlank() }?.let { currency = it }
+        draft.parsedCurrencyCode?.takeIf { it.isNotBlank() }?.let {
+            currency = it
+            currencyTouched = true
+        }
         draft.parsedEpochDay?.let { pickedEpochDay = it }
         val combined = draft.title + " " + draft.text + " " + draftName
         if (combined.contains("trial", ignoreCase = true)) {
@@ -620,11 +649,11 @@ fun AddEditScreen(
                                     categoryKey = RenewalCategory.TRIAL.name
                                     recurrenceKey = Recurrence.ONE_TIME.name
                                 } else {
-                                    categoryKey = RenewalCategory.PRODUCTIVITY_AI.name
+                                    categoryKey = RenewalCategory.SUBSCRIPTION.name
                                 }
                             },
                             height = 36.dp,
-                            textSize = 12.5.sp,
+                            style = RenewalTheme.typography.pillText,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -646,7 +675,7 @@ fun AddEditScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.add_saved_drafts),
-                                        style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                        style = RenewalTheme.typography.sectionHeading,
                                         color = Stitch.ink
                                     )
                                     TrackPill(text = pendingDrafts.size.toString())
@@ -661,13 +690,13 @@ fun AddEditScreen(
                                         } else {
                                             stringResource(R.string.add_auto_saved_offline)
                                         },
-                                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                        style = RenewalTheme.typography.rowMetaBadge,
                                         color = Stitch.emeraldInk,
                                         maxLines = 1
                                     )
                                     Text(
                                         text = stringResource(R.string.add_manage_all),
-                                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                        style = RenewalTheme.typography.pillText,
                                         color = Stitch.ink,
                                         maxLines = 1,
                                         modifier = Modifier
@@ -680,7 +709,7 @@ fun AddEditScreen(
                             if (pendingDrafts.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.add_no_drafts_yet),
-                                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                    style = RenewalTheme.typography.rowMetaBadge,
                                     color = Stitch.slate,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                                 )
@@ -749,12 +778,12 @@ fun AddEditScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.add_quick_fill),
-                                    style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                    style = RenewalTheme.typography.sectionHeading,
                                     color = Stitch.ink
                                 )
                                 Text(
                                     text = stringResource(R.string.add_tap_to_prefill),
-                                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                    style = RenewalTheme.typography.rowMetaBadge,
                                     color = Stitch.slate
                                 )
                             }
@@ -764,12 +793,7 @@ fun AddEditScreen(
                                 items(items = presets, key = { "preset-" + it.key }) { preset ->
                                     QuickFillPresetPill(
                                         name = preset.name,
-                                        tileColor = when (preset.key) {
-                                            "claude" -> Stitch.obsidian
-                                            "notion" -> Stitch.ink
-                                            "youtube_premium" -> Stitch.crimson
-                                            else -> Stitch.cobalt
-                                        },
+                                        category = preset.category,
                                         onClick = { applyTemplate(preset) }
                                     )
                                 }
@@ -798,7 +822,7 @@ fun AddEditScreen(
                                     )
                                     Text(
                                         text = if (scanning) scanningReceiptLabel else scanReceiptLabel,
-                                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                        style = RenewalTheme.typography.pillText,
                                         color = Stitch.emeraldInk,
                                         maxLines = 1
                                     )
@@ -825,7 +849,7 @@ fun AddEditScreen(
                                         text = stringResource(
                                             if (showTemplates) R.string.custom_entry_action else R.string.quick_add_label
                                         ),
-                                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                        style = RenewalTheme.typography.pillText.copy(fontWeight = FontWeight.Medium),
                                         color = Stitch.ink,
                                         maxLines = 1
                                     )
@@ -893,7 +917,7 @@ fun AddEditScreen(
                     AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
                         Text(
                             text = stringResource(R.string.add_service_name),
-                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                            style = RenewalTheme.typography.fieldLabel,
                             color = Stitch.slate
                         )
                         Spacer(Modifier.height(6.dp))
@@ -915,7 +939,7 @@ fun AddEditScreen(
                             if (name.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.name_hint),
-                                    style = StitchType.sans(14.5.sp, FontWeight.Medium, lineHeight = 20.sp),
+                                    style = RenewalTheme.typography.fieldValue,
                                     color = Stitch.slate.copy(alpha = 0.60f)
                                 )
                             }
@@ -926,7 +950,10 @@ fun AddEditScreen(
                                     nameError = null
                                 },
                                 singleLine = true,
-                                textStyle = StitchType.sans(14.5.sp, FontWeight.SemiBold, lineHeight = 20.sp).copy(color = Stitch.ink),
+                                textStyle = RenewalTheme.typography.fieldValue.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Stitch.ink
+                                ),
                                 cursorBrush = SolidColor(Stitch.emerald),
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Text,
@@ -939,7 +966,7 @@ fun AddEditScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = nameErrorText,
-                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                style = RenewalTheme.typography.fieldLabel,
                                 color = Stitch.crimsonInk
                             )
                         }
@@ -958,7 +985,7 @@ fun AddEditScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.add_billing_amount),
-                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                style = RenewalTheme.typography.fieldLabel,
                                 color = Stitch.slate
                             )
                             Row(
@@ -972,7 +999,7 @@ fun AddEditScreen(
                             ) {
                                 Text(
                                     text = "$currency ($currencySymbol)",
-                                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                                    style = RenewalTheme.typography.pillText.withTnum(),
                                     color = Stitch.ink,
                                     maxLines = 1
                                 )
@@ -992,7 +1019,7 @@ fun AddEditScreen(
                         ) {
                             Text(
                                 text = currencySymbol,
-                                style = StitchType.display(24.sp, FontWeight.SemiBold, lineHeight = 28.sp),
+                                style = RenewalTheme.typography.heroFigureDecimal,
                                 color = if (isFree) Stitch.slate.copy(alpha = 0.45f) else Stitch.ink.copy(alpha = 0.70f)
                             )
                             Box(
@@ -1002,7 +1029,7 @@ fun AddEditScreen(
                                 if (costText.isEmpty()) {
                                     Text(
                                         text = MoneyUtils.minorToText(0L),
-                                        style = StitchType.display(30.sp, FontWeight.Bold, lineHeight = 34.sp, tracking = (-0.4).sp, tabular = true),
+                                        style = RenewalTheme.typography.amountInput,
                                         color = Stitch.slate.copy(alpha = if (isFree) 0.30f else 0.45f),
                                         maxLines = 1
                                     )
@@ -1015,7 +1042,7 @@ fun AddEditScreen(
                                     },
                                     enabled = !isFree,
                                     singleLine = true,
-                                    textStyle = StitchType.display(30.sp, FontWeight.Bold, lineHeight = 34.sp, tracking = (-0.4).sp, tabular = true).copy(color = Stitch.ink),
+                                    textStyle = RenewalTheme.typography.amountInput.copy(color = Stitch.ink),
                                     cursorBrush = SolidColor(Stitch.emerald),
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Decimal,
@@ -1029,7 +1056,7 @@ fun AddEditScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = costErrorText,
-                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                style = RenewalTheme.typography.fieldLabel,
                                 color = Stitch.crimsonInk
                             )
                         }
@@ -1050,7 +1077,7 @@ fun AddEditScreen(
                         Spacer(Modifier.height(14.dp))
                         Text(
                             text = stringResource(R.string.add_billing_cycle),
-                            style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp),
+                            style = RenewalTheme.typography.fieldLabel,
                             color = Stitch.slate
                         )
                         Spacer(Modifier.height(8.dp))
@@ -1115,12 +1142,12 @@ fun AddEditScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.add_schedule_details),
-                                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                style = RenewalTheme.typography.sectionHeading,
                                 color = Stitch.ink
                             )
                             Text(
                                 text = stringResource(R.string.add_offline_first),
-                                style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                style = RenewalTheme.typography.rowMetaBadge,
                                 color = Stitch.slate
                             )
                         }
@@ -1154,7 +1181,7 @@ fun AddEditScreen(
                                             R.string.add_next_billing_date
                                         }
                                     ),
-                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    style = RenewalTheme.typography.fieldValue,
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 2
@@ -1170,7 +1197,7 @@ fun AddEditScreen(
                                 ) {
                                     Text(
                                         text = pickedText,
-                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                                        style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.SemiBold).withTnum(),
                                         color = Stitch.ink,
                                         maxLines = 1
                                     )
@@ -1201,7 +1228,7 @@ fun AddEditScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.category_label),
-                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    style = RenewalTheme.typography.fieldValue,
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 2
@@ -1217,7 +1244,7 @@ fun AddEditScreen(
                                 ) {
                                     Text(
                                         text = categoryLabel(category),
-                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                        style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),
                                         color = Stitch.ink,
                                         maxLines = 1
                                     )
@@ -1248,7 +1275,7 @@ fun AddEditScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.add_payment_method),
-                                    style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                    style = RenewalTheme.typography.fieldValue,
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 2
@@ -1263,9 +1290,9 @@ fun AddEditScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = paymentMethod,
-                                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
-                                        color = Stitch.ink,
+                                        text = paymentMethod.ifBlank { stringResource(R.string.detail_payment_not_set) },
+                                        style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.SemiBold).withTnum(),
+                                        color = if (paymentMethod.isBlank()) Stitch.slate else Stitch.ink,
                                         maxLines = 1
                                     )
                                     Icon(
@@ -1296,7 +1323,7 @@ fun AddEditScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.add_renewal_alert),
-                                        style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
+                                        style = RenewalTheme.typography.fieldValue,
                                         color = Stitch.ink,
                                         maxLines = 2
                                     )
@@ -1306,7 +1333,7 @@ fun AddEditScreen(
                                             lead == 1 -> stringResource(R.string.add_notify_1day)
                                             else -> stringResource(R.string.add_notify_before, lead)
                                         },
-                                        style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                        style = RenewalTheme.typography.rowMetaBadge,
                                         color = Stitch.slate,
                                         maxLines = 2
                                     )
@@ -1315,13 +1342,14 @@ fun AddEditScreen(
                                     checked = lead > 0,
                                     onCheckedChange = { enabled ->
                                         lead = if (enabled) defaultLead.coerceAtLeast(1) else 0
+                                        leadTouched = true
                                     }
                                 )
                             }
                         }
                         Text(
                             text = stringResource(R.string.add_reminder_details),
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            style = RenewalTheme.typography.pillText,
                             color = Stitch.emeraldInk,
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -1358,6 +1386,7 @@ fun AddEditScreen(
                                     onSelectionChange = { newLeads ->
                                         val (newPrimary, newExtras) = ReminderPlan.encodeLeads(newLeads, lead)
                                         lead = newPrimary
+                                        leadTouched = true
                                         extraLeadCsv = newExtras
                                     }
                                 )
@@ -1481,7 +1510,7 @@ fun AddEditScreen(
                     if (formError != null) {
                         Text(
                             text = formError.orEmpty(),
-                            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                            style = RenewalTheme.typography.modalBody,
                             color = Stitch.crimsonInk,
                             modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.xxs)
                         )
@@ -1505,12 +1534,12 @@ fun AddEditScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.cancel_label),
-                                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                    style = RenewalTheme.typography.buttonLabel,
                                     color = Stitch.ink,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.5.sp)
+                                    autoSize = AutoSizePresets.button
                                 )
                             }
                             Row(
@@ -1534,13 +1563,13 @@ fun AddEditScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.add_save_draft_action),
-                                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                    style = RenewalTheme.typography.buttonLabel,
                                     color = Stitch.ink,
                                     modifier = Modifier.padding(start = 4.dp),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.5.sp)
+                                    autoSize = AutoSizePresets.button
                                 )
                             }
                             Box(
@@ -1556,12 +1585,12 @@ fun AddEditScreen(
                                     text = stringResource(
                                         if (existing == null) R.string.add_save_subscription else R.string.save_changes
                                     ),
-                                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                    style = RenewalTheme.typography.buttonLabel,
                                     color = Stitch.onEmeraldSolid,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 13.sp)
+                                    autoSize = AutoSizePresets.button
                                 )
                             }
                         }
@@ -1633,7 +1662,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showCategorySheet = false }) {
             Text(
                 text = stringResource(R.string.category_label),
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
@@ -1660,15 +1689,27 @@ fun AddEditScreen(
     }
 
     if (showPaymentSheet) {
+        val defaultPaymentPresets = remember {
+            listOf("Apple Pay", "Credit Card", "Debit Card", "PayPal")
+        }
+        val paymentOptions = remember(items) {
+            val persisted = items.mapNotNull { it.paymentMethod.trim().takeIf(String::isNotBlank) }
+            (persisted + defaultPaymentPresets).distinct()
+        }
+        var customPayment by remember(showPaymentSheet) {
+            mutableStateOf(
+                if (paymentMethod.isNotBlank() && paymentMethod !in paymentOptions) paymentMethod else ""
+            )
+        }
         AppSheet(onDismissRequest = { showPaymentSheet = false }) {
             Text(
                 text = stringResource(R.string.add_payment_method),
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                PAYMENT_OPTIONS.forEach { option ->
+                paymentOptions.forEach { option ->
                     val selected = paymentMethod == option
                     Row(
                         modifier = Modifier
@@ -1685,7 +1726,7 @@ fun AddEditScreen(
                     ) {
                         Text(
                             text = option,
-                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                            style = RenewalTheme.typography.rowTitle.withTnum(),
                             color = Stitch.ink,
                             maxLines = 1
                         )
@@ -1698,6 +1739,61 @@ fun AddEditScreen(
                             )
                         }
                     }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(if (paymentMethod.isBlank()) Stitch.emeraldPill else Stitch.canvas)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            paymentMethod = ""
+                            showPaymentSheet = false
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.detail_payment_not_set),
+                        style = RenewalTheme.typography.rowTitle,
+                        color = Stitch.slate,
+                        maxLines = 1
+                    )
+                    if (paymentMethod.isBlank()) {
+                        Icon(
+                            imageVector = Ms.Check,
+                            contentDescription = null,
+                            tint = Stitch.emeraldInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.xs))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    AppTextField(
+                        value = customPayment,
+                        onValueChange = { customPayment = it.take(40) },
+                        label = stringResource(R.string.custom_entry_action),
+                        placeholder = stringResource(R.string.add_payment_method),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AppButton(
+                        label = stringResource(R.string.dialog_confirm),
+                        onClick = {
+                            val trimmed = customPayment.trim().take(40)
+                            if (trimmed.isNotEmpty()) {
+                                paymentMethod = trimmed
+                                showPaymentSheet = false
+                            }
+                        },
+                        enabled = customPayment.isNotBlank(),
+                        compact = true
+                    )
                 }
             }
         }
@@ -1712,7 +1808,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showTimePicker = false }) {
             Text(
                 text = stringResource(R.string.reminder_time_picker_title),
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.xxs))
@@ -1795,7 +1891,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showCurrencyPicker = false }) {
             Text(
                 text = stringResource(R.string.currency_picker_title),
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
@@ -1825,6 +1921,7 @@ fun AddEditScreen(
                         },
                         onClick = {
                             currency = code
+                            currencyTouched = true
                             showCurrencyPicker = false
                         }
                     )
@@ -1843,7 +1940,7 @@ private fun DraftStripCard(
     onRemove: () -> Unit
 ) {
     val draftName = draft.parsedName?.takeIf { it.isNotBlank() }
-        ?: draft.title.trim().ifBlank { "Untitled draft" }
+        ?: draft.title.trim().ifBlank { stringResource(R.string.drafts_untitled) }
     val amount = MoneyUtils.format(
         draft.parsedCostMinor ?: 0L,
         draft.parsedCurrencyCode?.takeIf { it.isNotBlank() } ?: MoneyUtils.defaultCurrencyCode()
@@ -1881,13 +1978,13 @@ private fun DraftStripCard(
             ) {
                 Text(
                     text = draftName,
-                    style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.compactCardTitle,
                     color = Stitch.ink,
                     maxLines = 1
                 )
                 Text(
                     text = stringResource(R.string.meta_pair, amount, cycle),
-                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -1921,16 +2018,16 @@ private fun DraftStripCard(
         ) {
             Text(
                 text = tag,
-                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp),
+                style = RenewalTheme.typography.compactCardMeta,
                 color = Stitch.slate,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
+                autoSize = AutoSizePresets.navLabel,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = stringResource(R.string.add_reuse),
-                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                 color = Stitch.emeraldInk,
                 maxLines = 1,
                 softWrap = false,
@@ -1947,7 +2044,7 @@ private fun DraftStripCard(
 @Composable
 private fun QuickFillPresetPill(
     name: String,
-    tileColor: androidx.compose.ui.graphics.Color,
+    category: RenewalCategory,
     onClick: () -> Unit
 ) {
     Row(
@@ -1960,10 +2057,10 @@ private fun QuickFillPresetPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ServiceMonogram(name = name, size = 20.dp, textSize = 11.sp, radius = 6.dp)
+        ServiceMonogram(name = name, category = category, size = 20.dp, radius = 6.dp)
         Text(
             text = name,
-            style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp),
+            style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
             color = Stitch.ink,
             maxLines = 1
         )
@@ -1975,7 +2072,7 @@ private fun QuickFillPresetPill(
 private fun FormSectionLabel(text: String) {
     Text(
         text = text,
-        style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+        style = RenewalTheme.typography.sectionHeading,
         color = Stitch.ink
     )
 }
@@ -1984,14 +2081,6 @@ private fun FormSectionLabel(text: String) {
 // Custom Stitch date picker (mock `DatePickerCard`): squircle dialog with
 // billing-date headline, quick chips, month grid and canvas/60 footer.
 // ---------------------------------------------------------------------------
-
-private val DATE_PICKER_WEEKDAYS = listOf("S", "M", "T", "W", "T", "F", "S")
-
-// Mock Add payment-method options (Add mock uses spaced bullets; Detail uses none).
-private const val PAYMENT_APPLE_PAY = "Apple Pay \u00b7 \u2022\u20224821"
-private const val PAYMENT_VISA = "Visa \u00b7 \u2022\u20221094"
-private const val PAYMENT_MANUAL = "Manual / Cash"
-private val PAYMENT_OPTIONS = listOf(PAYMENT_APPLE_PAY, PAYMENT_VISA, PAYMENT_MANUAL)
 
 @Composable
 private fun StitchDatePickerDialog(
@@ -2002,6 +2091,21 @@ private fun StitchDatePickerDialog(
     var pickedEpochDay by rememberSaveable { mutableStateOf(initialEpochDay) }
     var monthStartEpochDay by rememberSaveable {
         mutableStateOf(LocalDate.ofEpochDay(initialEpochDay).withDayOfMonth(1).toEpochDay())
+    }
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) {
+        ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
+    }
+    val weekdayLabels = remember(locale) {
+        listOf(
+            DayOfWeek.SUNDAY,
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY
+        ).map { it.getDisplayName(java.time.format.TextStyle.NARROW, locale) }
     }
     val today = remember { LocalDate.now() }
     val month = YearMonth.from(LocalDate.ofEpochDay(monthStartEpochDay))
@@ -2059,17 +2163,12 @@ private fun StitchDatePickerDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.dp_select_billing_date).uppercase(),
-                            style = StitchType.sans(
-                                size = 11.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 14.sp,
-                                tracking = 1.0.sp
-                            ),
+                            style = RenewalTheme.typography.overline,
                             color = Stitch.slate
                         )
                         Text(
                             text = month.format(yearFormatter),
-                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                            style = RenewalTheme.typography.rowMetaBadge,
                             color = Stitch.slate
                         )
                     }
@@ -2080,17 +2179,11 @@ private fun StitchDatePickerDialog(
                     ) {
                         Text(
                             text = picked.format(headlineFormatter),
-                            style = StitchType.display(
-                                size = 22.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 28.sp,
-                                tracking = (-0.3).sp,
-                                tabular = true
-                            ),
+                            style = RenewalTheme.typography.subScreenTitle.withTnum(),
                             color = Stitch.ink,
                             maxLines = 1,
                             softWrap = false,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 22.sp, stepSize = 0.5.sp),
+                            autoSize = AutoSizePresets.subScreenTitle,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Box(
@@ -2125,7 +2218,7 @@ private fun StitchDatePickerDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp, tabular = true),
+                                    style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                                     color = if (active) Stitch.emeraldInk else Stitch.ink,
                                     maxLines = 1
                                 )
@@ -2153,7 +2246,7 @@ private fun StitchDatePickerDialog(
                     ) {
                         Text(
                             text = month.format(monthFormatter),
-                            style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                            style = RenewalTheme.typography.buttonLabel,
                             color = Stitch.ink
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2198,10 +2291,10 @@ private fun StitchDatePickerDialog(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                     ) {
-                        DATE_PICKER_WEEKDAYS.forEach { letter ->
+                        weekdayLabels.forEach { letter ->
                             Text(
                                 text = letter,
-                                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                                style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                                 color = Stitch.slate,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.weight(1f)
@@ -2243,7 +2336,7 @@ private fun StitchDatePickerDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.cancel_label),
-                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                        style = RenewalTheme.typography.pillText,
                         color = Stitch.slate,
                         modifier = Modifier
                             .clip(CircleShape)
@@ -2260,7 +2353,7 @@ private fun StitchDatePickerDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.dp_confirm),
-                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                            style = RenewalTheme.typography.pillText,
                             color = Stitch.onEmeraldSolid,
                             maxLines = 1
                         )
@@ -2308,15 +2401,12 @@ private fun DatePickerDayCell(
         ) {
             Text(
                 text = date.dayOfMonth.toString(),
-                style = StitchType.sans(
-                    size = 13.sp,
-                    weight = when {
+                style = RenewalTheme.typography.rowSubtitle.withTnum().copy(
+                    fontWeight = when {
                         isSelected -> FontWeight.SemiBold
                         isToday -> FontWeight.SemiBold
                         else -> FontWeight.Medium
-                    },
-                    lineHeight = 17.sp,
-                    tabular = true
+                    }
                 ),
                 color = when {
                     isSelected -> Stitch.onEmeraldSolid

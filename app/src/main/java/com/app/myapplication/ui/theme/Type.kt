@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.theme
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -76,9 +77,40 @@ private fun bodyStyle(
     letterSpacing = tracking.sp
 )
 
+private fun roleDisplay(
+    size: TextUnit,
+    line: TextUnit,
+    weight: FontWeight,
+    tracking: TextUnit = 0.sp,
+    tabular: Boolean = false
+): TextStyle = TextStyle(
+    fontFamily = ManropeFamily,
+    fontWeight = weight,
+    fontSize = size,
+    lineHeight = line,
+    letterSpacing = tracking,
+    fontFeatureSettings = if (tabular) "tnum" else null
+)
+
+private fun roleBody(
+    size: TextUnit,
+    line: TextUnit,
+    weight: FontWeight,
+    tracking: TextUnit = 0.sp,
+    tabular: Boolean = false
+): TextStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = weight,
+    fontSize = size,
+    lineHeight = line,
+    letterSpacing = tracking,
+    fontFeatureSettings = if (tabular) "tnum" else null
+)
+
 /**
  * Extended type scale layered over Material 3 typography. All sizes are fixed tokens;
- * screens use these roles or [StitchType] for one-off Stitch sizes.
+ * screens and components use the semantic roles on [RenewalTypography] and
+ * [AutoSizePresets] for bounded scaling.
  */
 @Immutable
 data class RenewalTypography(
@@ -104,7 +136,29 @@ data class RenewalTypography(
     val moneyLarge: TextStyle,
     val moneyHero: TextStyle,
     val caption: TextStyle,
-    val figure: TextStyle
+    val figure: TextStyle,
+    // Named semantic roles mapped from the Stitch flagship mockups (R1).
+    val screenTitle: TextStyle,
+    val subScreenTitle: TextStyle,
+    val heroFigureWhole: TextStyle,
+    val heroFigureDecimal: TextStyle,
+    val amountInput: TextStyle,
+    val sectionHeading: TextStyle,
+    val rowTitle: TextStyle,
+    val rowSubtitle: TextStyle,
+    val rowAmount: TextStyle,
+    val rowMetaBadge: TextStyle,
+    val pillText: TextStyle,
+    val microBadge: TextStyle,
+    val compactCardTitle: TextStyle,
+    val compactCardAmount: TextStyle,
+    val compactCardMeta: TextStyle,
+    val navLabel: TextStyle,
+    val fieldLabel: TextStyle,
+    val fieldValue: TextStyle,
+    val modalTitle: TextStyle,
+    val modalBody: TextStyle,
+    val buttonLabel: TextStyle
 )
 
 val LocalRenewalTypography = staticCompositionLocalOf<RenewalTypography> {
@@ -137,8 +191,93 @@ private fun flagshipTypography(): RenewalTypography = RenewalTypography(
     moneyHero = displayStyle(38, 42, FontWeight.ExtraBold, -0.6, family = ManropeFamily)
         .copy(fontFeatureSettings = "tnum"),
     caption = bodyStyle(11, 15, FontWeight.Medium, 0.0),
-    figure = bodyStyle(13, 18, FontWeight.Medium, 0.0).copy(fontFeatureSettings = "tnum")
+    figure = bodyStyle(13, 18, FontWeight.Medium, 0.0).copy(fontFeatureSettings = "tnum"),
+    screenTitle = roleDisplay(24.sp, 28.sp, FontWeight.Bold, (-0.6).sp),
+    subScreenTitle = roleDisplay(20.sp, 24.sp, FontWeight.SemiBold, (-0.4).sp),
+    heroFigureWhole = roleDisplay(38.sp, 40.sp, FontWeight.ExtraBold, (-1.4).sp, tabular = true),
+    heroFigureDecimal = roleDisplay(24.sp, 28.sp, FontWeight.Bold, (-0.6).sp, tabular = true),
+    amountInput = roleDisplay(32.sp, 36.sp, FontWeight.Bold, (-0.8).sp, tabular = true),
+    sectionHeading = roleDisplay(13.sp, 18.sp, FontWeight.SemiBold, 0.2.sp),
+    rowTitle = roleBody(15.sp, 20.sp, FontWeight.SemiBold, (-0.1).sp),
+    rowSubtitle = roleBody(13.sp, 17.sp, FontWeight.Normal, 0.sp),
+    rowAmount = roleDisplay(15.sp, 20.sp, FontWeight.SemiBold, (-0.2).sp, tabular = true),
+    rowMetaBadge = roleBody(12.sp, 16.sp, FontWeight.Medium, 0.sp, tabular = true),
+    pillText = roleBody(12.sp, 15.sp, FontWeight.SemiBold, 0.sp),
+    microBadge = roleBody(10.5.sp, 13.sp, FontWeight.SemiBold, 0.1.sp, tabular = true),
+    compactCardTitle = roleDisplay(13.sp, 16.sp, FontWeight.SemiBold, (-0.2).sp),
+    compactCardAmount = roleDisplay(14.sp, 17.sp, FontWeight.Bold, (-0.3).sp, tabular = true),
+    compactCardMeta = roleBody(11.sp, 14.sp, FontWeight.Medium, 0.sp, tabular = true),
+    navLabel = roleBody(11.sp, 14.sp, FontWeight.Medium, 0.1.sp),
+    fieldLabel = roleBody(12.sp, 16.sp, FontWeight.SemiBold, 0.1.sp),
+    fieldValue = roleBody(15.sp, 20.sp, FontWeight.Medium, 0.sp),
+    modalTitle = roleDisplay(18.sp, 23.sp, FontWeight.SemiBold, (-0.3).sp),
+    modalBody = roleBody(14.sp, 20.sp, FontWeight.Normal, 0.sp),
+    buttonLabel = roleBody(14.sp, 18.sp, FontWeight.SemiBold, 0.sp)
 )
+
+/** Centralized bounded TextAutoSize presets so screens never duplicate inline sp bounds. */
+object AutoSizePresets {
+    val compactTitle: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 10.sp,
+        maxFontSize = 13.sp,
+        stepSize = 0.5.sp
+    )
+    val compactAmount: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 10.5.sp,
+        maxFontSize = 14.sp,
+        stepSize = 0.5.sp
+    )
+    val microBadge: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 8.sp,
+        maxFontSize = 10.5.sp,
+        stepSize = 0.5.sp
+    )
+    val screenTitle: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 14.sp,
+        maxFontSize = 24.sp,
+        stepSize = 0.5.sp
+    )
+    val subScreenTitle: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 13.sp,
+        maxFontSize = 20.sp,
+        stepSize = 0.5.sp
+    )
+    val pill: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 9.sp,
+        maxFontSize = 12.sp,
+        stepSize = 0.5.sp
+    )
+    val navLabel: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 9.sp,
+        maxFontSize = 11.sp,
+        stepSize = 0.5.sp
+    )
+    val chartAxis: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 8.5.sp,
+        maxFontSize = 12.sp,
+        stepSize = 0.5.sp
+    )
+    val rowTitle: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 11.sp,
+        maxFontSize = 15.sp,
+        stepSize = 0.5.sp
+    )
+    val rowTrailing: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 10.sp,
+        maxFontSize = 13.sp,
+        stepSize = 0.5.sp
+    )
+    val modalHighlight: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 16.sp,
+        maxFontSize = 22.sp,
+        stepSize = 0.5.sp
+    )
+    val button: TextAutoSize = TextAutoSize.StepBased(
+        minFontSize = 10.5.sp,
+        maxFontSize = 14.sp,
+        stepSize = 0.5.sp
+    )
+}
 
 /** Canonical Inter/Manrope scale for the whole app. */
 fun renewalTypography(): RenewalTypography = flagshipTypography()
@@ -147,12 +286,12 @@ fun renewalTypography(): RenewalTypography = flagshipTypography()
 fun TextStyle.withTnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 /**
- * One-off Stitch type helpers. The reference HTML uses arbitrary px sizes
- * (11/11.5/12/12.5/13/13.5/14/14.5/15/17/18/20/24/26/28/30/36/38). These factories keep
- * those sizes consistent with the two-family system so screens never hand-roll fonts.
+ * Legacy ad-hoc Stitch type helpers. Retained solely for compile compatibility while
+ * screens migrate to [RenewalTheme.typography] semantic roles.
  */
 object StitchType {
     /** Manrope display style. Sizes are sp tokens mirroring Stitch px values. */
+    @Deprecated("Use RenewalTheme.typography semantic roles instead")
     fun display(
         size: TextUnit,
         weight: FontWeight = FontWeight.Bold,
@@ -169,6 +308,7 @@ object StitchType {
     )
 
     /** Inter body/label style. */
+    @Deprecated("Use RenewalTheme.typography semantic roles instead")
     fun sans(
         size: TextUnit,
         weight: FontWeight = FontWeight.Normal,

@@ -50,6 +50,9 @@ object Layout {
     val dockClearance: Dp = 112.dp
     val topBarHeight: Dp = 56.dp
     val hairline: Dp = 1.dp
+    val iconMedium: Dp = 20.dp
+    val iconSmall: Dp = 16.dp
+    val monogramCompact: Dp = 24.dp
 }
 
 /** Uniform card insets: text and icons never sit against a rounded border. */

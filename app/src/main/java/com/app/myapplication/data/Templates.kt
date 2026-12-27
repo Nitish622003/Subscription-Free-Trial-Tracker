@@ -76,7 +76,7 @@ val TEMPLATES: List<Template> = listOf(
     Template("appliance_warranty","Appliance warranty",RenewalCategory.WARRANTY,Recurrence.YEARLY,8000),
     Template("patreon","Patreon",RenewalCategory.SUBSCRIPTION,Recurrence.MONTHLY,500),
     Template("substack","Substack",RenewalCategory.SUBSCRIPTION,Recurrence.MONTHLY,500),
-    Template("github_copilot","Muse",RenewalCategory.SUBSCRIPTION,Recurrence.MONTHLY,1000),
+    Template("github_copilot","GitHub Copilot",RenewalCategory.SUBSCRIPTION,Recurrence.MONTHLY,1000),
     Template("adobe_cc","Adobe Creative Cloud",RenewalCategory.SUBSCRIPTION,Recurrence.MONTHLY,5499),
     Template("canva_pro","Canva Pro",RenewalCategory.SUBSCRIPTION,Recurrence.YEARLY,12000),
     Template("todoist","Todoist",RenewalCategory.SUBSCRIPTION,Recurrence.YEARLY,4800)

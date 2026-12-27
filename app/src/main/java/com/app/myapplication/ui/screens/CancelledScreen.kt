@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,13 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
@@ -51,12 +46,11 @@ import com.app.myapplication.ui.components.StitchBody
 import com.app.myapplication.ui.components.StitchEmptyCard
 import com.app.myapplication.ui.components.StitchHeader
 import com.app.myapplication.ui.components.StitchMoney
-import com.app.myapplication.ui.components.StitchTitle
 import com.app.myapplication.ui.components.TrackPill
 import com.app.myapplication.ui.components.formatDate
 import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.withTnum
 
 /**
  * Stitch "Cancelled" archive: metal-pass savings hero plus the grouped
@@ -129,15 +123,13 @@ fun CancelledScreen(
                         ) {
                             StitchBody(
                                 text = stringResource(R.string.cancelled_total_saved_title),
-                                size = 12.sp,
-                                color = Stitch.white.copy(alpha = 0.70f),
-                                weight = FontWeight.Medium
+                                style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.Medium),
+                                color = Stitch.white.copy(alpha = 0.70f)
                             )
                             StitchBody(
                                 text = stringResource(R.string.cancelled_plans_count, cancelled.size),
-                                size = 12.sp,
+                                style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.SemiBold),
                                 color = Stitch.emerald,
-                                weight = FontWeight.SemiBold,
                                 tabular = true
                             )
                         }
@@ -148,15 +140,13 @@ fun CancelledScreen(
                         ) {
                             StitchMoney(
                                 text = MoneyUtils.format(monthlySavedMinor, currency),
-                                size = 34.sp,
-                                color = Stitch.white,
-                                weight = FontWeight.Bold
+                                style = RenewalTheme.typography.heroFigureWhole,
+                                color = Stitch.white
                             )
                             StitchBody(
                                 text = stringResource(R.string.cancelled_monthly_suffix),
-                                size = 14.sp,
+                                style = RenewalTheme.typography.modalBody.copy(fontWeight = FontWeight.Medium),
                                 color = Stitch.white.copy(alpha = 0.70f),
-                                weight = FontWeight.Medium,
                                 modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
@@ -175,7 +165,7 @@ fun CancelledScreen(
                         ) {
                             StitchBody(
                                 text = stringResource(R.string.cancelled_annualized),
-                                size = 13.sp,
+                                style = RenewalTheme.typography.rowSubtitle,
                                 color = Stitch.white.copy(alpha = 0.75f)
                             )
                             Text(
@@ -183,7 +173,7 @@ fun CancelledScreen(
                                     R.string.cancelled_annualized_value,
                                     MoneyUtils.format(annualSavedMinor, currency)
                                 ),
-                                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                                style = RenewalTheme.typography.rowSubtitle.withTnum().copy(fontWeight = FontWeight.SemiBold),
                                 color = Stitch.emerald
                             )
                         }
@@ -206,12 +196,12 @@ fun CancelledScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.cancelled_history_title),
-                                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                style = RenewalTheme.typography.sectionHeading,
                                 color = Stitch.ink
                             )
                             StitchBody(
                                 text = stringResource(R.string.cancelled_reason_and_saved),
-                                size = 12.sp
+                                style = RenewalTheme.typography.rowMetaBadge
                             )
                         }
                         Column(
@@ -276,17 +266,17 @@ private fun CancelledHistoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ServiceMonogram(name = item.name, size = 40.dp)
+            ServiceMonogram(name = item.name, category = item.category, size = 40.dp)
             Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = item.name,
-                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tracking = (-0.1).sp),
+                    style = RenewalTheme.typography.rowTitle,
                     color = Stitch.ink,
                     maxLines = 3
                 )
                 StitchBody(
                     text = stringResource(R.string.cancelled_on_date, cancelledDate),
-                    size = 12.sp,
+                    style = RenewalTheme.typography.rowMetaBadge,
                     tabular = true,
                     maxLines = 2
                 )
@@ -295,7 +285,7 @@ private fun CancelledHistoryRow(
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "+${MoneyUtils.format(savedMinor, monthlyEquivalent)}${stringResource(R.string.stats_per_month_short)}",
-                        style = StitchType.sans(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                        style = RenewalTheme.typography.rowAmount,
                         color = Stitch.emeraldInk,
                         maxLines = 1
                     )
@@ -304,7 +294,7 @@ private fun CancelledHistoryRow(
                             R.string.cancelled_saved_per_year,
                             MoneyUtils.format(annualMinor, monthlyEquivalent)
                         ),
-                        style = StitchType.sans(11.5.sp, FontWeight.Normal, lineHeight = 15.sp, tabular = true),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.slate,
                         maxLines = 1
                     )
@@ -330,7 +320,7 @@ private fun CancelledHistoryRow(
             ) {
                 Text(
                     text = reasonLabel,
-                    style = StitchType.sans(11.5.sp, FontWeight.Medium, lineHeight = 15.sp),
+                    style = RenewalTheme.typography.microBadge.copy(fontWeight = FontWeight.Medium),
                     color = Stitch.slate,
                     maxLines = 1
                 )
@@ -343,7 +333,7 @@ private fun CancelledHistoryRow(
             ) {
                 Text(
                     text = stringResource(R.string.cancelled_restore_action),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.ink,
                     maxLines = 1
                 )

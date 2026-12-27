@@ -73,12 +73,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!settings.showcaseSeeded.first()) {
                 val seeded = runCatching { repo.seedShowcaseDataIfEmpty() }.getOrDefault(false)
                 if (seeded) {
-                    settings.setDisplayName("Nitish Rao")
                     settings.setCurrency("USD")
                     settings.setMonthlyBudgetMinor(6000L)
                     settings.setDefaultLeadDays(2)
-                    settings.setMemberSinceEpochDay(LocalDate.of(2025, 10, 1).toEpochDay())
-                    settings.setSignedInEmail("nitish.rao@gmail.com")
+                    if (settings.memberSinceEpochDay.first() == 0L) {
+                        settings.setMemberSinceEpochDay(LocalDate.now().toEpochDay())
+                    }
                 }
                 settings.setShowcaseSeeded(true)
             }
@@ -148,9 +148,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    fun cancel(item: RenewalItem, reasonKey: String? = null) {
+    fun cancel(item: RenewalItem, reasonKey: String? = null, note: String? = null) {
         viewModelScope.launch {
-            repo.cancel(item, reasonKey)
+            repo.cancel(item, reasonKey, note)
             undoPrompt.value = UndoPrompt(UndoKind.CANCELLED, item.name, item)
         }
     }

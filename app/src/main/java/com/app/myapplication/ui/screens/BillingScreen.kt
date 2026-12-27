@@ -119,7 +119,7 @@ fun BillingScreen(
                                     if (isPremium) R.string.billing_premium_active
                                     else R.string.billing_premium_inactive
                                 ),
-                                style = RenewalTheme.typography.titleMedium,
+                                style = RenewalTheme.typography.rowTitle,
                                 color = Stitch.ink
                             )
                             Spacer(Modifier.height(Spacing.xxs))
@@ -128,7 +128,7 @@ fun BillingScreen(
                                     if (isPremium) R.string.paywall_active_body
                                     else R.string.billing_status_unknown
                                 ),
-                                style = RenewalTheme.typography.bodySmall,
+                                style = RenewalTheme.typography.rowSubtitle,
                                 color = Stitch.slate
                             )
                         }
@@ -146,7 +146,7 @@ fun BillingScreen(
                             )
                             Text(
                                 text = stringResource(R.string.loading_label),
-                                style = RenewalTheme.typography.bodySmall,
+                                style = RenewalTheme.typography.rowSubtitle,
                                 color = Stitch.slate
                             )
                         }
@@ -155,7 +155,7 @@ fun BillingScreen(
                         Spacer(Modifier.height(Spacing.sm))
                         Text(
                             text = stringResource(R.string.paywall_preparing_title),
-                            style = RenewalTheme.typography.bodySmall,
+                            style = RenewalTheme.typography.rowSubtitle,
                             color = Stitch.slate
                         )
                     }

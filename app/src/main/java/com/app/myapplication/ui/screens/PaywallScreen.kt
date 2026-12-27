@@ -45,9 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.billingclient.api.ProductDetails
 import com.app.myapplication.R
@@ -74,8 +72,8 @@ import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.toColor
+import com.app.myapplication.ui.theme.withTnum
 
 private val BENEFIT_STRINGS = listOf(
     R.string.paywall_benefit_unlimited,
@@ -190,7 +188,7 @@ fun PaywallScreen(
                         R.string.paywall_headline,
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
-                    style = RenewalTheme.typography.headlineMedium,
+                    style = RenewalTheme.typography.subScreenTitle,
                     color = Stitch.ink
                 )
                 Text(
@@ -198,7 +196,7 @@ fun PaywallScreen(
                         R.string.paywall_body,
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
-                    style = RenewalTheme.typography.bodyMedium,
+                    style = RenewalTheme.typography.modalBody,
                     color = Stitch.slate
                 )
 
@@ -226,14 +224,14 @@ fun PaywallScreen(
                                     ) {
                                         Text(
                                             text = stringResource(R.string.paywall_best_value).uppercase(),
-                                            style = StitchType.sans(10.5.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.5.sp),
+                                            style = RenewalTheme.typography.microBadge,
                                             color = Stitch.onEmeraldSolid
                                         )
                                     }
                                 }
                                 Text(
                                     text = stringResource(R.string.paywall_google_play_label),
-                                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                                    style = RenewalTheme.typography.rowMetaBadge,
                                     color = Stitch.white.copy(alpha = 0.70f)
                                 )
                             }
@@ -241,19 +239,13 @@ fun PaywallScreen(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     text = selectedPriceText,
-                                    style = StitchType.display(
-                                        size = 23.sp,
-                                        weight = FontWeight.SemiBold,
-                                        lineHeight = 29.sp,
-                                        tracking = (-0.25).sp,
-                                        tabular = true
-                                    ),
+                                    style = RenewalTheme.typography.heroFigureDecimal,
                                     color = Stitch.white
                                 )
                                 if (selectedProduct.productId == BillingManager.PRODUCT_MONTHLY) {
                                     Text(
                                         text = stringResource(R.string.home_spend_per_month),
-                                        style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                                        style = RenewalTheme.typography.rowSubtitle,
                                         color = Stitch.white.copy(alpha = 0.70f),
                                         modifier = Modifier.padding(bottom = 2.dp, start = 4.dp)
                                     )
@@ -268,7 +260,7 @@ fun PaywallScreen(
                         ListRow(
                             title = stringResource(lineRes),
                             leadingIcon = Ms.CheckCircle,
-                            titleStyle = RenewalTheme.typography.bodyMedium,
+                            titleStyle = RenewalTheme.typography.modalBody,
                             titleMaxLines = 6,
                             minHeight = Layout.touchTarget
                         )
@@ -289,13 +281,13 @@ fun PaywallScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.paywall_active_title),
-                                    style = RenewalTheme.typography.titleMedium,
+                                    style = RenewalTheme.typography.rowTitle,
                                     color = Stitch.ink
                                 )
                                 Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = stringResource(R.string.paywall_active_body),
-                                    style = RenewalTheme.typography.bodyMedium,
+                                    style = RenewalTheme.typography.modalBody,
                                     color = Stitch.slate
                                 )
                             }
@@ -311,7 +303,7 @@ fun PaywallScreen(
                     AppCard {
                         Text(
                             text = stringResource(R.string.paywall_preparing_title),
-                            style = RenewalTheme.typography.titleMedium,
+                            style = RenewalTheme.typography.rowTitle,
                             color = Stitch.ink
                         )
                         Spacer(Modifier.height(Spacing.xs))
@@ -321,7 +313,7 @@ fun PaywallScreen(
                                 activeCount,
                                 FreePremiumManager.FREE_ITEM_LIMIT
                             ),
-                            style = RenewalTheme.typography.bodyMedium,
+                            style = RenewalTheme.typography.modalBody,
                             color = Stitch.slate
                         )
                         if (connecting) {
@@ -337,7 +329,7 @@ fun PaywallScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.loading_label),
-                                    style = RenewalTheme.typography.bodySmall,
+                                    style = RenewalTheme.typography.rowSubtitle,
                                     color = Stitch.slate
                                 )
                             }
@@ -399,7 +391,7 @@ fun PaywallScreen(
 
                 Text(
                     text = stringResource(R.string.paywall_secure_note),
-                    style = RenewalTheme.typography.bodySmall,
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.slate
                 )
                 Text(
@@ -407,12 +399,12 @@ fun PaywallScreen(
                         R.string.paywall_trust_line,
                         FreePremiumManager.FREE_ITEM_LIMIT
                     ),
-                    style = RenewalTheme.typography.bodySmall,
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.ink
                 )
                 Text(
                     text = stringResource(R.string.paywall_terms),
-                    style = RenewalTheme.typography.bodySmall,
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.slate
                 )
             }
@@ -470,7 +462,7 @@ private fun PlanCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = RenewalTheme.typography.titleMedium,
+                    style = RenewalTheme.typography.rowTitle,
                     color = primaryColor
                 )
                 if (isYearly) {
@@ -484,20 +476,20 @@ private fun PlanCard(
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = priceText,
-                    style = RenewalTheme.typography.titleLarge,
+                    style = RenewalTheme.typography.subScreenTitle.withTnum(),
                     color = Stitch.ink
                 )
                 Spacer(Modifier.height(Spacing.xxs))
                 Text(
                     text = cadence,
-                    style = RenewalTheme.typography.bodySmall,
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = secondaryColor
                 )
                 if (yearlyMonthlyEquiv != null) {
                     Spacer(Modifier.height(Spacing.xxs))
                     Text(
                         text = yearlyMonthlyEquiv,
-                        style = RenewalTheme.typography.bodySmall,
+                        style = RenewalTheme.typography.rowSubtitle,
                         color = secondaryColor
                     )
                 }
@@ -505,7 +497,7 @@ private fun PlanCard(
                     Spacer(Modifier.height(Spacing.xxs))
                     Text(
                         text = yearlySavings,
-                        style = RenewalTheme.typography.bodySmall,
+                        style = RenewalTheme.typography.rowSubtitle,
                         color = Stitch.emeraldInk
                     )
                 }

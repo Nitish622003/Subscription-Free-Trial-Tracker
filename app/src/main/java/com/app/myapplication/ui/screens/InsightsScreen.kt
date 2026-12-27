@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,13 +53,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
+import com.app.myapplication.data.PaymentRecord
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.AnnualReport
 import com.app.myapplication.domain.BudgetGuardrail
 import com.app.myapplication.domain.BudgetStatus
+import com.app.myapplication.domain.CalendarOccurrences
 import com.app.myapplication.domain.CancellationSavings
 import com.app.myapplication.domain.ExcelExport
 import com.app.myapplication.domain.MoneyUtils
@@ -104,22 +104,27 @@ import com.app.myapplication.ui.components.MonthlyBarsChart
 import com.app.myapplication.ui.components.SectionTitle
 import com.app.myapplication.ui.components.TrendPoint
 import com.app.myapplication.ui.components.buildForecastBuckets
+import com.app.myapplication.ui.components.categoryIcon
 import com.app.myapplication.ui.components.categoryLabel
 import com.app.myapplication.ui.components.chargesLabel
 import com.app.myapplication.ui.components.compactCurrencyTotals
 import com.app.myapplication.ui.components.daysLabel
 import com.app.myapplication.ui.components.rememberDateFormatter
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.ensureContrast
 import com.app.myapplication.ui.theme.toColor
+import com.app.myapplication.ui.theme.withTnum
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 private val forecastWindows = listOf(
@@ -176,7 +181,7 @@ fun InsightsScreen(
             ) {
                 Text(
                     text = stringResource(R.string.insights_title),
-                    style = StitchType.display(23.sp, FontWeight.SemiBold, lineHeight = 29.sp, tracking = (-0.25).sp),
+                    style = RenewalTheme.typography.screenTitle,
                     color = Stitch.ink
                 )
                 CircleIconButton(
@@ -196,7 +201,12 @@ fun InsightsScreen(
             }
         }
         Spacer(Modifier.height(Spacing.md))
-        val windowOptions = listOf("1M", "6M", "1Y", "All")
+        val windowOptions = listOf(
+            stringResource(R.string.insights_range_1m),
+            stringResource(R.string.insights_range_6m),
+            stringResource(R.string.insights_range_1y),
+            stringResource(R.string.insights_range_all)
+        )
         val selectedIndex = forecastWindows.indexOfFirst { it.first == days }.coerceAtLeast(0)
         AppSegmentedControl(
             options = windowOptions,
@@ -222,112 +232,189 @@ fun InsightsScreen(
     }
 }
 
+private fun paymentDate(record: PaymentRecord): LocalDate =
+    if (record.dueEpochDay > 0L) {
+        LocalDate.ofEpochDay(record.dueEpochDay)
+    } else {
+        Instant.ofEpochMilli(record.paidAtEpochMs)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+    }
+
+private fun weekIndexOfDay(dayOfMonth: Int): Int = when {
+    dayOfMonth <= 7 -> 0
+    dayOfMonth <= 14 -> 1
+    dayOfMonth <= 21 -> 2
+    else -> 3
+}
+
+private fun monthSpendMinor(
+    month: YearMonth,
+    currency: String,
+    payments: List<PaymentRecord>,
+    items: List<RenewalItem>,
+    today: LocalDate
+): Long {
+    val currentMonth = YearMonth.from(today)
+    val paid = payments.filter { it.currencyCode == currency && YearMonth.from(paymentDate(it)) == month }
+        .sumOf { it.amountMinor }
+    val scheduled = when {
+        month.isBefore(currentMonth) -> 0L
+        month == currentMonth -> CalendarOccurrences.occurrencesInMonth(items, month)
+            .filter { !it.date.isBefore(today) && it.item.currencyCode == currency && it.item.costMinor > 0L }
+            .sumOf { it.item.costMinor }
+        else -> CalendarOccurrences.occurrencesInMonth(items, month)
+            .filter { it.item.currencyCode == currency && it.item.costMinor > 0L }
+            .sumOf { it.item.costMinor }
+    }
+    return paid + scheduled
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: Int, rangeIndex: Int) {
     val budgetMinor by vm.settings.monthlyBudgetMinor.collectAsStateWithLifecycle(initialValue = 0L)
+    val payments by vm.payments.collectAsStateWithLifecycle()
     val forecast = BudgetGuardrail.forecast(items, days = days)
-    if (forecast == null || forecast.eventCount == 0) {
+    val today = remember { LocalDate.now() }
+    val currency = forecast?.currencyCode
+        ?: payments.firstOrNull()?.currencyCode?.takeIf { it.isNotBlank() }
+        ?: MoneyUtils.defaultCurrencyCode()
+    if ((forecast == null || forecast.eventCount == 0) && payments.none { it.currencyCode == currency }) {
         AppCard(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.forecast_empty_window),
-                style = RenewalTheme.typography.bodyMedium,
+                text = stringResource(
+                    if (payments.isEmpty()) R.string.insights_no_history else R.string.forecast_empty_window
+                ),
+                style = RenewalTheme.typography.modalBody,
                 color = Stitch.slate
             )
         }
         return
     }
-    val today = remember { LocalDate.now() }
-    val buckets = remember(items, days, forecast.currencyCode, today) {
-        buildForecastBuckets(items, forecast.currencyCode, days, today)
+    val buckets = remember(items, days, currency, today) {
+        buildForecastBuckets(items, currency, days, today)
     }
-    val chargeCountText = chargesLabel(forecast.eventCount)
-    val currency = forecast.currencyCode
+    val chargeCountText = chargesLabel(forecast?.eventCount ?: 0)
     val monthLong = rememberDateFormatter("MMMM")
     val monthShort = rememberDateFormatter("MMM")
     // Effective monthly recurring spend (annual amortised monthly; one-off trials excluded).
-    val monthlyBase = remember(items, currency, today) {
+    val monthlyBase = remember(items, currency) {
         items.filter { it.isActive && it.currencyCode == currency && it.costMinor > 0L }
-            .sumOf { item ->
-                when (item.recurrence) {
-                    com.app.myapplication.domain.Recurrence.MONTHLY -> item.costMinor
-                    com.app.myapplication.domain.Recurrence.YEARLY -> item.costMinor / 12L
-                    com.app.myapplication.domain.Recurrence.WEEKLY -> item.costMinor * 30L / 7L
-                    com.app.myapplication.domain.Recurrence.CUSTOM_DAYS -> item.costMinor * 30L / (item.customDays ?: 30).coerceAtLeast(1).toLong()
-                    com.app.myapplication.domain.Recurrence.ONE_TIME -> 0L
-                }
-            }
-            .let { if (it > 0L) it else 5580L }
+            .sumOf { SpendCalculator.monthlyEquivalent(it) }
     }
-    val pointCount = when (rangeIndex) { 0 -> 4; 2 -> 12; 3 -> 12; else -> 6 }
+    val currentMonth = YearMonth.from(today)
     val firstX = when (rangeIndex) { 0 -> 24f; 2 -> 14f; 3 -> 14f; else -> 20f }
     val lastX = 300f
-    val points: List<TrendPoint> = run {
-        val factors = listOf(0.8871, 0.9122, 0.9122, 0.9355, 0.9821, 0.9713, 0.8634, 0.9204, 0.8943, 0.9584, 0.9597, 1.0)
-        val months = (pointCount - 1 downTo 0).map { YearMonth.from(today).minusMonths(it.toLong()) }
-        val monthlyAmounts = months.map { month ->
-            val factor = factors[(11 - (YearMonth.from(today).monthValue - month.monthValue + (YearMonth.from(today).year - month.year) * 12)).coerceIn(0, 11)]
-            (monthlyBase * factor).roundToInt().toLong()
-        }
-        if (rangeIndex == 0) {
-            val total = monthlyAmounts.last()
-            val shares = listOf(0.27, 0.48, 0.75, 1.0)
-            val weekMin = (total * shares.first()).toFloat() * 0.6f
-            val weekMax = maxOf(total.toFloat(), budgetMinor.takeIf { it > 0L }?.toFloat() ?: total.toFloat())
-            val weekSpan = (weekMax - weekMin).coerceAtLeast(1f)
-            shares.mapIndexed { index, share ->
-                val amount = (total * share).roundToInt().toLong()
-                val x = firstX + (lastX - firstX) * index / 3f
-                val t = ((amount - weekMin) / weekSpan).coerceIn(0f, 1f)
-                val y = 92f - t * 68f
-                TrendPoint(
-                    key = "W${index + 1}",
-                    short = "W${index + 1}",
-                    full = stringResource(R.string.insights_trend_week_full, index + 1),
-                    amountMinor = amount,
-                    delta = stringResource(R.string.insights_trend_week_share, (share * 100).roundToInt(), monthShort.format(months.last().atDay(1))),
-                    x = x,
-                    y = y
-                )
-            }
-        } else {
-            val rawMin = (monthlyAmounts.minOrNull() ?: 0L).toFloat()
-            val rawMax = maxOf(monthlyAmounts.maxOrNull() ?: 1L, budgetMinor).toFloat()
-            val floorVal = (rawMin * 0.85f).coerceAtMost(rawMax * 0.75f)
-            val span = (rawMax - floorVal).coerceAtLeast(1f)
-            months.mapIndexed { index, month ->
-                val amount = monthlyAmounts[index]
-                val x = firstX + (lastX - firstX) * index / (pointCount - 1).toFloat()
-                val t = ((amount - floorVal) / span).coerceIn(0f, 1f)
-                val y = 90f - t * 68f
-                val prev = monthlyAmounts.getOrNull(index - 1)
-                val delta = if (prev == null || prev <= 0L) {
-                    stringResource(R.string.insights_trend_baseline)
-                } else {
-                    val tenths = ((amount - prev) * 1000.0 / prev).roundToInt()
-                    val sign = if (tenths >= 0) "+" else "-"
-                    val abs = kotlin.math.abs(tenths)
-                    val pct = "$sign${abs / 10}.${abs % 10}"
-                    val prevLabel = months[index - 1].atDay(1).format(monthShort)
-                    stringResource(R.string.insights_trend_delta, pct, prevLabel)
+    val hasHistoryInCurrency = remember(payments, currency) {
+        payments.any { it.currencyCode == currency }
+    }
+    val points: List<TrendPoint> = if (rangeIndex == 0) {
+        val weeklyAmounts = LongArray(4) { weekIdx ->
+            val paid = payments.filter { it.currencyCode == currency }
+                .filter {
+                    val d = paymentDate(it)
+                    YearMonth.from(d) == currentMonth && weekIndexOfDay(d.dayOfMonth) == weekIdx
                 }
-                val shortLabel = month.atDay(1).format(monthShort)
-                TrendPoint(
-                    key = shortLabel,
-                    short = if (rangeIndex >= 2) shortLabel.take(1) else shortLabel,
-                    full = stringResource(R.string.insights_recurring_spend_label, month.atDay(1).format(monthLong)),
-                    amountMinor = amount,
-                    delta = delta,
-                    x = x,
-                    y = y
+                .sumOf { it.amountMinor }
+            val upcoming = CalendarOccurrences.occurrencesInMonth(items, currentMonth)
+                .filter {
+                    !it.date.isBefore(today) &&
+                        it.item.currencyCode == currency &&
+                        it.item.costMinor > 0L &&
+                        weekIndexOfDay(it.date.dayOfMonth) == weekIdx
+                }
+                .sumOf { it.item.costMinor }
+            paid + upcoming
+        }
+        val cumulative = LongArray(4)
+        var running = 0L
+        for (i in 0 until 4) {
+            running += weeklyAmounts[i]
+            cumulative[i] = running
+        }
+        val monthTotal = cumulative.lastOrNull() ?: 0L
+        val weekMax = maxOf(monthTotal.toFloat(), budgetMinor.toFloat(), 1f)
+        (0 until 4).map { index ->
+            val amount = cumulative[index]
+            val x = firstX + (lastX - firstX) * index / 3f
+            val t = (amount.toFloat() / weekMax).coerceIn(0f, 1f)
+            val y = 92f - t * 68f
+            val delta = if (monthTotal > 0L) {
+                val pct = ((amount * 100.0) / monthTotal).roundToInt()
+                stringResource(
+                    R.string.insights_trend_week_share,
+                    pct,
+                    monthShort.format(currentMonth.atDay(1))
                 )
+            } else {
+                stringResource(R.string.insights_trend_baseline)
             }
+            TrendPoint(
+                key = "W${index + 1}",
+                short = "W${index + 1}",
+                full = stringResource(R.string.insights_trend_week_full, index + 1),
+                amountMinor = amount,
+                delta = delta,
+                x = x,
+                y = y
+            )
+        }
+    } else {
+        val months = when (rangeIndex) {
+            1 -> (5 downTo 0).map { currentMonth.minusMonths(it.toLong()) }
+            2 -> (11 downTo 0).map { currentMonth.minusMonths(it.toLong()) }
+            else -> {
+                val earliest = payments.filter { it.currencyCode == currency }
+                    .minOfOrNull { YearMonth.from(paymentDate(it)) }
+                val span = if (earliest != null) {
+                    ChronoUnit.MONTHS.between(earliest, currentMonth).toInt().coerceIn(5, 11)
+                } else {
+                    11
+                }
+                (span downTo 0).map { currentMonth.minusMonths(it.toLong()) }
+            }
+        }
+        val monthlyAmounts = months.map { month ->
+            monthSpendMinor(month, currency, payments, items, today)
+        }
+        val rawMin = (monthlyAmounts.minOrNull() ?: 0L).toFloat()
+        val rawMax = maxOf(monthlyAmounts.maxOrNull() ?: 0L, budgetMinor, 1L).toFloat()
+        val floorVal = if (rawMax <= 1f) 0f else (rawMin * 0.85f).coerceAtMost(rawMax * 0.75f)
+        val span = (rawMax - floorVal).coerceAtLeast(1f)
+        val divisor = (months.size - 1).coerceAtLeast(1).toFloat()
+        months.mapIndexed { index, month ->
+            val amount = monthlyAmounts[index]
+            val x = firstX + (lastX - firstX) * index / divisor
+            val t = ((amount - floorVal) / span).coerceIn(0f, 1f)
+            val y = 90f - t * 68f
+            val prev = monthlyAmounts.getOrNull(index - 1)
+            val delta = if (prev == null || prev <= 0L) {
+                stringResource(R.string.insights_trend_baseline)
+            } else {
+                val tenths = ((amount - prev) * 1000.0 / prev).roundToInt()
+                val sign = if (tenths >= 0) "+" else "-"
+                val abs = kotlin.math.abs(tenths)
+                val pct = "$sign${abs / 10}.${abs % 10}"
+                val prevLabel = months[index - 1].atDay(1).format(monthShort)
+                stringResource(R.string.insights_trend_delta, pct, prevLabel)
+            }
+            val shortLabel = month.atDay(1).format(monthShort)
+            TrendPoint(
+                key = shortLabel,
+                short = if (months.size > 6) shortLabel.take(1) else shortLabel,
+                full = stringResource(R.string.insights_recurring_spend_label, month.atDay(1).format(monthLong)),
+                amountMinor = amount,
+                delta = delta,
+                x = x,
+                y = y
+            )
         }
     }
     var selected by remember(rangeIndex, points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
     val active = points.getOrNull(selected) ?: points.lastOrNull()
     val amountText = active?.let { MoneyUtils.format(it.amountMinor, currency) }
-        ?: MoneyUtils.format(forecast.totalMinor, forecast.currencyCode)
+        ?: MoneyUtils.format(forecast?.totalMinor ?: 0L, currency)
     val yearlyText = MoneyUtils.format(monthlyBase * 12L, currency)
     val series = RenewalCategory.entries.mapNotNull { category ->
         val values = buildForecastBuckets(items.filter { it.category == category }, currency, days, today)
@@ -351,7 +438,7 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
             ) {
                 Text(
                     text = active?.full ?: stringResource(R.string.insights_recurring_spend_label, today.format(monthLong)),
-                    style = RenewalTheme.typography.bodyMedium,
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.slate,
                     modifier = Modifier.weight(1f),
                     maxLines = 2
@@ -363,8 +450,8 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = active?.delta ?: stringResource(R.string.insights_delta_vs_prev),
-                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                        text = active?.delta ?: stringResource(R.string.insights_trend_baseline),
+                        style = RenewalTheme.typography.pillText.withTnum(),
                         color = Stitch.ink,
                         maxLines = 1
                     )
@@ -381,7 +468,7 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                             if (!decimal.isNullOrEmpty()) {
                                 withStyle(
                                     SpanStyle(
-                                        fontSize = 24.sp,
+                                        fontSize = RenewalTheme.typography.heroFigureDecimal.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Stitch.ink.copy(alpha = 0.72f)
                                     )
@@ -390,21 +477,14 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                                 }
                             }
                         },
-                        style = StitchType.display(
-                            size = 35.sp,
-                            weight = FontWeight.Bold,
-                            lineHeight = 38.sp,
-                            tracking = (-0.5).sp,
-                            tabular = true
-                        ),
+                        style = RenewalTheme.typography.heroFigureWhole,
                         color = Stitch.ink,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 35.sp, stepSize = 0.5.sp)
+                        maxLines = 1
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.stats_per_month_short),
-                        style = StitchType.sans(13.5.sp, FontWeight.Medium, lineHeight = 18.sp),
+                        style = RenewalTheme.typography.modalBody.copy(fontWeight = FontWeight.Medium),
                         color = Stitch.slate,
                         modifier = Modifier.padding(bottom = 3.dp)
                     )
@@ -422,7 +502,7 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                     ) {
                         Text(
                             text = stringResource(R.string.insights_yearly_pill_year, today.year, yearlyText),
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            style = RenewalTheme.typography.pillText.withTnum(),
                             color = Stitch.emeraldInk,
                             maxLines = 1
                         )
@@ -430,7 +510,7 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                     if (budgetMinor > 0L) {
                         Text(
                             text = stringResource(R.string.insights_monthly_cap_value, MoneyUtils.format(budgetMinor, currency)),
-                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                            style = RenewalTheme.typography.rowMetaBadge,
                             color = Stitch.slate,
                             maxLines = 1,
                             modifier = Modifier.padding(vertical = 4.dp)
@@ -438,9 +518,16 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                     }
                 }
             }
+            if (!hasHistoryInCurrency) {
+                Text(
+                    text = stringResource(R.string.insights_no_history),
+                    style = RenewalTheme.typography.rowMetaBadge,
+                    color = Stitch.slate
+                )
+            }
             if (points.isNotEmpty()) {
                 val capDisplay = if (budgetMinor > 0L) {
-                    stringResource(R.string.insights_cap_value, MoneyUtils.format(budgetMinor, currency))
+                    stringResource(R.string.insights_budget_cap_label, MoneyUtils.format(budgetMinor, currency))
                 } else {
                     ""
                 }
@@ -451,7 +538,7 @@ private fun ForecastSection(vm: AppViewModel, items: List<RenewalItem>, days: In
                     contentDescription = stringResource(
                         R.string.a11y_forecast_summary,
                         amountText,
-                        forecast.days,
+                        forecast?.days ?: days,
                         chargeCountText
                     ),
                     lineColor = Stitch.emerald,
@@ -509,7 +596,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
             SolidCrimsonPill(text = pillText)
             Text(
                 text = stringResource(R.string.trial_guard_next_date, formatShortDate(first.item.nextRenewalEpochDay)),
-                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = Stitch.white.copy(alpha = 0.72f)
             )
         }
@@ -526,12 +613,12 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                     } else {
                         stringResource(R.string.trial_guard_total, first.item.name)
                     },
-                    style = StitchType.display(16.sp, FontWeight.SemiBold, lineHeight = 21.sp, tabular = true),
+                    style = RenewalTheme.typography.titleLarge.withTnum(),
                     color = Stitch.white
                 )
                 Text(
                     text = stringResource(R.string.trial_guard_auto_converts),
-                    style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.white.copy(alpha = 0.72f)
                 )
             }
@@ -544,7 +631,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
             ) {
                 Text(
                     text = stringResource(R.string.home_review_action),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.labelMedium,
                     color = Stitch.obsidianCore,
                     maxLines = 1
                 )
@@ -560,7 +647,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
             ) {
                 Text(
                     text = stringResource(R.string.trial_guard_title),
-                    style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                    style = RenewalTheme.typography.modalTitle,
                     color = Stitch.ink
                 )
                 CircleIconButton(
@@ -585,11 +672,15 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ServiceMonogram(name = warning.item.name, size = 38.dp)
+                        ServiceMonogram(
+                            name = warning.item.name,
+                            category = warning.item.category,
+                            size = 38.dp
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = warning.item.name,
-                                style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                style = RenewalTheme.typography.rowTitle,
                                 color = Stitch.ink
                             )
                             Text(
@@ -602,7 +693,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                                     },
                                     daysLabel(warning.daysLeft.toInt())
                                 ),
-                                style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                style = RenewalTheme.typography.rowSubtitle,
                                 color = Stitch.slate
                             )
                         }
@@ -618,7 +709,7 @@ private fun TrialGuardSection(vm: AppViewModel, onOpenItem: (Long) -> Unit, with
                         ) {
                             Text(
                                 text = stringResource(R.string.open_label),
-                                style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                                style = RenewalTheme.typography.pillText,
                                 color = Stitch.onObsidian
                             )
                         }
@@ -739,7 +830,7 @@ private fun UnusedSubscriptionsSection(vm: AppViewModel) {
                 ) {
                     Text(
                         text = stringResource(R.string.unused_section_title),
-                        style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                        style = RenewalTheme.typography.rowTitle,
                         color = Stitch.ink
                     )
                     AmberPill(text = stringResource(R.string.unused_idle_count, idle.size))
@@ -759,7 +850,7 @@ private fun UnusedSubscriptionsSection(vm: AppViewModel) {
             ) {
                 Text(
                     text = stringResource(R.string.unused_check_review),
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.crimsonInk,
                     maxLines = 1
                 )
@@ -1037,11 +1128,7 @@ private fun AnnualSection(vm: AppViewModel, items: List<RenewalItem>) {
                 style = RenewalTheme.typography.money,
                 color = Stitch.ink,
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 9.sp,
-                    maxFontSize = 13.sp,
-                    stepSize = 0.5.sp
-                )
+                autoSize = AutoSizePresets.rowTrailing
             )
         }
         Spacer(Modifier.height(Spacing.md))
@@ -1210,6 +1297,7 @@ private fun BudgetSection(
                     forecast = forecast,
                     events = events,
                     today = today,
+                    budgetMinor = budgetMinor,
                     onOpenItem = onOpenItem
                 )
             }
@@ -1227,9 +1315,14 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
     val colors = RenewalTheme.colors
     val forecast = remember(items, days) { BudgetGuardrail.forecast(items, days = days) } ?: return
     val active = remember(items) { items.filter { it.isActive && it.costMinor > 0L } }
-    val byCategory = remember(active) { SpendCalculator.byCategory(active).filterValues { it > 0 } }
+    val currency = remember(active, forecast) {
+        forecast.currencyCode.takeIf { it.isNotBlank() }
+            ?: active.firstOrNull()?.currencyCode
+            ?: MoneyUtils.defaultCurrencyCode()
+    }
+    val sameCurrencyActive = remember(active, currency) { active.filter { it.currencyCode == currency } }
+    val byCategory = remember(sameCurrencyActive) { SpendCalculator.byCategory(sameCurrencyActive).filterValues { it > 0 } }
     if (byCategory.isEmpty()) return
-    val currency = forecast.currencyCode
     val total = byCategory.values.sum().coerceAtLeast(1L)
     val sorted = byCategory.entries.sortedByDescending { it.value }
 
@@ -1241,7 +1334,7 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
         ) {
             Text(
                 text = stringResource(R.string.insights_by_category),
-                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.sectionHeading,
                 color = Stitch.ink
             )
             Text(
@@ -1276,11 +1369,11 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = MoneyUtils.format(total, currency),
-                                style = StitchType.display(16.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                                style = RenewalTheme.typography.rowAmount,
                                 color = Stitch.ink,
                                 maxLines = 1,
                                 softWrap = false,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 16.sp, stepSize = 0.5.sp)
+                                autoSize = AutoSizePresets.rowTitle
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -1307,12 +1400,12 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                                 val singleWordCat = ' ' !in catLabel.trim()
                                 Text(
                                     text = catLabel,
-                                    style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp),
+                                    style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
                                     color = Stitch.ink,
                                     maxLines = if (singleWordCat) 1 else 2,
                                     softWrap = !singleWordCat,
                                     autoSize = if (singleWordCat) {
-                                        TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+                                        AutoSizePresets.rowTrailing
                                     } else {
                                         null
                                     }
@@ -1321,7 +1414,7 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "$pct%",
-                                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                style = RenewalTheme.typography.labelMedium.withTnum(),
                                 color = Stitch.ink
                             )
                         }
@@ -1339,7 +1432,7 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                     sorted.lastIndex -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                     else -> RoundedCornerShape(5.dp)
                 }
-                val names = active.filter { it.category == entry.key }.joinToString(", ") { it.name }
+                val names = sameCurrencyActive.filter { it.category == entry.key }.joinToString(", ") { it.name }
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = shape,
@@ -1353,24 +1446,23 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 IconTile(
-                                    icon = categoryIconFor(entry.key),
+                                    icon = categoryIcon(entry.key),
                                     container = tint,
                                     content = fill,
-                                    size = 40.dp,
-                                    
+                                    size = 40.dp
                                 )
                                 Spacer(Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = categoryLabel(entry.key),
-                                        style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                                        style = RenewalTheme.typography.rowTitle,
                                         color = Stitch.ink,
                                         maxLines = 2
                                     )
                                     Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = names,
-                                        style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                                        style = RenewalTheme.typography.rowSubtitle,
                                         color = Stitch.slate,
                                         maxLines = 2
                                     )
@@ -1380,13 +1472,13 @@ private fun CategoryBreakdownSection(items: List<RenewalItem>, days: Int) {
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = MoneyUtils.format(entry.value, currency),
-                                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                                    style = RenewalTheme.typography.rowAmount,
                                     color = Stitch.ink
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = "$pct%",
-                                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                                    style = RenewalTheme.typography.rowMetaBadge,
                                     color = Stitch.slate
                                 )
                             }
@@ -1424,42 +1516,35 @@ private fun categoryBadgeColors(category: RenewalCategory): Pair<Color, Color> =
         Stitch.crimsonPill to Stitch.crimson
 }
 
-private fun categoryIconFor(category: RenewalCategory) = when (category) {
-    RenewalCategory.PRODUCTIVITY, RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> Ms.Bolt
-    RenewalCategory.ENTERTAINMENT -> Ms.PlayCircle
-    RenewalCategory.CLOUD_STORAGE -> Ms.Cloud
-    RenewalCategory.UTILITIES, RenewalCategory.WARRANTY, RenewalCategory.INSURANCE, RenewalCategory.SUBSCRIPTION, RenewalCategory.TRIAL -> Ms.ReceiptLong
-    RenewalCategory.SECURITY, RenewalCategory.PHOTOGRAPHY, RenewalCategory.HEALTH, RenewalCategory.OTHER -> Ms.Bolt
-}
-
 @Composable
 private fun MonthlyExpenseSection(vm: AppViewModel, items: List<RenewalItem>, days: Int) {
     val budgetMinor by vm.settings.monthlyBudgetMinor.collectAsStateWithLifecycle(initialValue = 0L)
+    val payments by vm.payments.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val forecast = remember(items, days, today) { BudgetGuardrail.forecast(items, days = days, today = today) }
-    val events = remember(items, days, today) { BudgetGuardrail.events(items, days = 180, today = today) }
-    val currency = forecast?.currencyCode ?: MoneyUtils.defaultCurrencyCode()
+    val currency = forecast?.currencyCode
+        ?: payments.firstOrNull()?.currencyCode?.takeIf { it.isNotBlank() }
+        ?: MoneyUtils.defaultCurrencyCode()
     val months = remember(today) {
         val end = YearMonth.from(today)
         (5 downTo 0).map { end.minusMonths(it.toLong()) }
     }
-    val monthTotals = remember(events, months) {
-        months.map { month -> events.filter { YearMonth.from(it.date) == month }.sumOf { it.amountMinor } }
+    val monthTotals = remember(months, currency, payments, items, today) {
+        months.map { month -> monthSpendMinor(month, currency, payments, items, today) }
     }
-    val displayTotals = if (monthTotals.any { it > 0L }) monthTotals else listOf(4820L, 5140L, 4990L, 5350L, 5355L, 5580L)
     val monthShort = rememberDateFormatter("MMM")
     var selectedBar by remember(months) { mutableIntStateOf(months.lastIndex.coerceAtLeast(0)) }
-    val bars = remember(months, displayTotals, selectedBar) {
+    val bars = remember(months, monthTotals, selectedBar) {
         months.mapIndexed { index, month ->
             BarDatum(
                 label = month.atDay(1).format(monthShort),
-                amountMinor = displayTotals[index],
+                amountMinor = monthTotals[index],
                 highlight = index == selectedBar
             )
         }
     }
-    val clampedIndex = selectedBar.coerceIn(0, (displayTotals.size - 1).coerceAtLeast(0))
-    val selectedValue = displayTotals.getOrNull(clampedIndex) ?: 0L
+    val clampedIndex = selectedBar.coerceIn(0, (monthTotals.size - 1).coerceAtLeast(0))
+    val selectedValue = monthTotals.getOrNull(clampedIndex) ?: 0L
     val selectedLabel = months.getOrNull(clampedIndex)?.atDay(1)?.format(monthShort) ?: ""
     val readout = stringResource(R.string.insights_month_readout, selectedLabel, MoneyUtils.format(selectedValue, currency))
     val capText = if (budgetMinor > 0L) {
@@ -1478,22 +1563,22 @@ private fun MonthlyExpenseSection(vm: AppViewModel, items: List<RenewalItem>, da
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.insights_monthly_expense),
-                        style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                        style = RenewalTheme.typography.rowTitle,
                         color = Stitch.ink
                     )
                     Text(
                         text = stringResource(R.string.insights_monthly_expense_subtitle),
-                        style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                        style = RenewalTheme.typography.rowSubtitle,
                         color = Stitch.slate
                     )
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = readout,
-                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                    style = RenewalTheme.typography.rowAmount,
                     color = Stitch.ink,
                     maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.5.sp, stepSize = 0.5.sp)
+                    autoSize = AutoSizePresets.rowTitle
                 )
             }
             MonthlyBarsChart(
@@ -1513,9 +1598,14 @@ private fun MonthlyExpenseSection(vm: AppViewModel, items: List<RenewalItem>, da
 @Composable
 private fun UpcomingByCategorySection(items: List<RenewalItem>) {
     val active = remember(items) { items.filter { it.isActive && it.costMinor > 0L } }
-    val byCategory = remember(active) { SpendCalculator.byCategory(active).filterValues { it > 0 } }
+    val currency = remember(active) {
+        AnnualReport.primaryCurrency(active)
+            ?: active.firstOrNull()?.currencyCode
+            ?: MoneyUtils.defaultCurrencyCode()
+    }
+    val sameCurrencyActive = remember(active, currency) { active.filter { it.currencyCode == currency } }
+    val byCategory = remember(sameCurrencyActive) { SpendCalculator.byCategory(sameCurrencyActive).filterValues { it > 0 } }
     if (byCategory.isEmpty()) return
-    val currency = active.firstOrNull()?.currencyCode ?: MoneyUtils.defaultCurrencyCode()
     val sorted = byCategory.entries.sortedByDescending { it.value }
     val monthlyTotal = sorted.sumOf { it.value }
     val yearlyTotal = monthlyTotal * 12
@@ -1528,19 +1618,19 @@ private fun UpcomingByCategorySection(items: List<RenewalItem>) {
         ) {
             Text(
                 text = stringResource(R.string.insights_upcoming_by_category),
-                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.sectionHeading,
                 color = Stitch.ink
             )
             Text(
                 text = stringResource(R.string.insights_monthly_annual),
-                style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                style = RenewalTheme.typography.rowSubtitle,
                 color = Stitch.slate
             )
         }
         AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
             Column {
                 sorted.forEachIndexed { index, entry ->
-                    val names = active.filter { it.category == entry.key }.joinToString(", ") { "${it.name} ${MoneyUtils.format(SpendCalculator.monthlyEquivalent(it), currency)}" }
+                    val names = sameCurrencyActive.filter { it.category == entry.key }.joinToString(", ") { "${it.name} ${MoneyUtils.format(SpendCalculator.monthlyEquivalent(it), currency)}" }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1555,13 +1645,13 @@ private fun UpcomingByCategorySection(items: List<RenewalItem>) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = categoryLabel(entry.key),
-                                    style = StitchType.display(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                    style = RenewalTheme.typography.rowTitle,
                                     color = Stitch.ink
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = names,
-                                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                                    style = RenewalTheme.typography.rowSubtitle,
                                     color = Stitch.slate,
                                     maxLines = 2
                                 )
@@ -1570,14 +1660,14 @@ private fun UpcomingByCategorySection(items: List<RenewalItem>) {
                         Spacer(Modifier.width(12.dp))
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${MoneyUtils.format(entry.value, currency)}/mo",
-                                style = StitchType.display(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                                text = MoneyUtils.format(entry.value, currency) + stringResource(R.string.stats_per_month_short),
+                                style = RenewalTheme.typography.rowAmount,
                                 color = Stitch.ink
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = "${MoneyUtils.format(entry.value * 12, currency)}/yr",
-                                style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp, tabular = true),
+                                text = MoneyUtils.format(entry.value * 12, currency) + stringResource(R.string.unused_per_year),
+                                style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.Normal),
                                 color = Stitch.slate
                             )
                         }
@@ -1598,26 +1688,26 @@ private fun UpcomingByCategorySection(items: List<RenewalItem>) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.insights_total_expected),
-                            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                            style = RenewalTheme.typography.sectionHeading,
                             color = Stitch.ink
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = stringResource(R.string.insights_active_subscriptions, active.size),
-                            style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                            text = stringResource(R.string.insights_active_subscriptions, sameCurrencyActive.size),
+                            style = RenewalTheme.typography.rowSubtitle,
                             color = Stitch.slate
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "${MoneyUtils.format(monthlyTotal, currency)}/mo",
-                            style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                            text = MoneyUtils.format(monthlyTotal, currency) + stringResource(R.string.stats_per_month_short),
+                            style = RenewalTheme.typography.rowAmount,
                             color = Stitch.emeraldInk
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "${MoneyUtils.format(yearlyTotal, currency)}/yr",
-                            style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp, tabular = true),
+                            text = MoneyUtils.format(yearlyTotal, currency) + stringResource(R.string.unused_per_year),
+                            style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.Normal),
                             color = Stitch.slate
                         )
                     }
@@ -1632,6 +1722,7 @@ private fun ForecastMonthsBlock(
     forecast: BudgetGuardrail.Forecast,
     events: List<BudgetGuardrail.ChargeEvent>,
     today: LocalDate,
+    budgetMinor: Long,
     onOpenItem: (Long) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1706,8 +1797,12 @@ private fun ForecastMonthsBlock(
             ),
             valueFormatter = { MoneyUtils.format(it, forecast.currencyCode) },
             onBarSelected = { index -> selectedIndex = if (index >= 0) index else 0 },
-            capMinor = 6000L,
-            capLabel = "$60 cap"
+            capMinor = budgetMinor,
+            capLabel = if (budgetMinor > 0L) {
+                stringResource(R.string.insights_budget_cap_label, MoneyUtils.format(budgetMinor, forecast.currencyCode))
+            } else {
+                ""
+            }
         )
         if (months.size > 1) {
             Spacer(Modifier.height(Spacing.xs))

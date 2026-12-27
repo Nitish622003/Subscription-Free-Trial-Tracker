@@ -23,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.withTnum
 
 /** Stitch track-pill segmented control with emerald/slate labels and Manrope active text. */
 @Composable
@@ -61,10 +61,8 @@ fun StitchSegmentedControl(
             ) {
                 Text(
                     text = label,
-                    style = StitchType.sans(
-                        size = 12.sp,
-                        weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        lineHeight = 16.sp
+                    style = RenewalTheme.typography.pillText.copy(
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                     ),
                     color = if (active) Stitch.ink else Stitch.slate,
                     maxLines = 1
@@ -108,7 +106,9 @@ fun StitchPillChip(
         }
         Text(
             text = label,
-            style = StitchType.sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 16.sp),
+            style = RenewalTheme.typography.pillText.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            ),
             color = if (selected) Stitch.card else Stitch.ink,
             maxLines = 1
         )
@@ -137,7 +137,7 @@ fun StitchTextField(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = label,
-            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+            style = RenewalTheme.typography.fieldLabel,
             color = if (isError) Stitch.crimsonInk else Stitch.slate
         )
         Row(
@@ -160,7 +160,7 @@ fun StitchTextField(
             if (prefix != null) {
                 Text(
                     text = prefix,
-                    style = StitchType.sans(14.sp, FontWeight.SemiBold),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.slate
                 )
             }
@@ -169,7 +169,7 @@ fun StitchTextField(
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f),
                 placeholder = placeholder,
-                style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 20.sp),
+                style = RenewalTheme.typography.fieldValue,
                 singleLine = singleLine,
                 enabled = enabled,
                 keyboardOptions = keyboardOptions,
@@ -180,7 +180,7 @@ fun StitchTextField(
         if (supportingText != null) {
             Text(
                 text = supportingText,
-                style = StitchType.sans(11.5.sp, FontWeight.Medium),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = if (isError) Stitch.crimsonInk else Stitch.slate,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
@@ -216,13 +216,16 @@ fun StitchSelectTile(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label.uppercase(),
-                style = StitchType.sans(10.sp, FontWeight.SemiBold, lineHeight = 13.sp, tracking = 0.4.sp),
+                style = RenewalTheme.typography.overline,
                 color = Stitch.slate,
                 maxLines = 2
             )
             Text(
                 text = value,
-                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowSubtitle.withTnum().copy(
+                    fontWeight = FontWeight.Medium,
+                    color = Stitch.ink
+                ),
                 color = Stitch.ink,
                 maxLines = 3
             )

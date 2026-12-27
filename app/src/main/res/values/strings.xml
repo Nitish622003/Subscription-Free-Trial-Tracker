@@ -688,7 +688,7 @@
         <string name="home_due_today">Due today</string>
         <string name="home_due_in_days">Due in %1$dd</string>
         <string name="home_payment_method">Payment method</string>
-        <string name="home_payment_method_value">Visa •••• 4821</string>
+        <string name="home_payment_method_value">Not set</string>
         <string name="home_renewal_amount">Renewal amount</string>
         <string name="home_pass_amount">%1$s / %2$s</string>
         <string name="home_billing_auto_renews">Auto-renews %1$s</string>
@@ -817,7 +817,7 @@
     <string name="hub_backup_never">Never</string>
 
     <string name="full_name_label">Full name</string>
-    <string name="auth_name_placeholder">Nitish Rao</string>
+    <string name="auth_name_placeholder">Alex Morgan</string>
     <string name="email_placeholder">you@domain.com</string>
     <string name="password_placeholder">At least 8 characters</string>
     <string name="auth_biometrics">Biometrics</string>
@@ -988,4 +988,65 @@
     <string name="settings_backup_local_badge">Local</string>
     <string name="settings_backup_wifi_only">Wi-Fi only · Local</string>
     <string name="settings_backup_export_header">Export &amp; templates</string>
+
+    <!-- Detail, Drafts, Calendar & Insights localized labels -->
+    <string name="detail_payment_not_set">Not set</string>
+    <string name="detail_edit_details">Edit details</string>
+    <string name="detail_mark_used">Mark used</string>
+    <string name="detail_cancel_subscription">Cancel subscription</string>
+    <string name="detail_billing_amount">Billing amount</string>
+    <string name="detail_annualized">Annualized</string>
+    <string name="detail_next_billing_date">Next billing date</string>
+    <string name="detail_payment_method">Payment method</string>
+    <string name="detail_started_on">Started on</string>
+    <string name="detail_total_spent">Total spent to date</string>
+    <string name="detail_renewal_alert">Renewal alert</string>
+    <string name="detail_reason_to_cancel">Reason to cancel</string>
+    <string name="detail_optional">Optional</string>
+    <string name="detail_cancel_note_hint">Add a quick note (optional)...</string>
+    <string name="detail_keep_plan">Keep plan</string>
+    <string name="detail_confirm_cancel">Confirm cancel</string>
+    <string name="detail_reason_too_expensive">Too expensive</string>
+    <string name="detail_reason_not_used">Not using enough</string>
+    <string name="detail_reason_switched">Switched app</string>
+    <string name="detail_reason_temporary_pause">Temporary pause</string>
+    <string name="detail_alert_on_day">On renewal day</string>
+    <string name="detail_alert_one_day">1 day before</string>
+    <string name="detail_alert_days_before">%1$d days before</string>
+
+    <string name="drafts_trial_tag">Free trial · %1$s</string>
+    <string name="drafts_saved_template_tag">Saved template</string>
+    <string name="drafts_auto_saved_mins">Auto-saved %1$dm ago</string>
+    <string name="drafts_auto_saved_hours">Auto-saved %1$dh ago</string>
+    <string name="drafts_auto_saved_days">Auto-saved %1$dd ago</string>
+    <string name="drafts_untitled">Untitled draft</string>
+    <string name="drafts_use_action">Use draft</string>
+    <string name="drafts_copy_action">Copy</string>
+    <string name="drafts_copy_name_format">%1$s (Copy)</string>
+    <string name="drafts_delete_single_title">Delete &quot;%1$s&quot;?</string>
+    <string name="drafts_delete_single_subtitle">You can\'t undo this once it\'s gone.</string>
+    <string name="drafts_delete_multiple_subtitle">You can\'t undo this once they\'re gone.</string>
+
+    <string name="calendar_legend_urgent">Trial / Overdue</string>
+    <string name="calendar_scheduled_count">%1$d scheduled</string>
+    <string name="calendar_rest_of_month">Rest of %1$s</string>
+    <string name="calendar_no_renewals">No renewals</string>
+    <string name="calendar_clear_day">Clear day</string>
+    <string name="calendar_add_pill">+ Add</string>
+    <string name="calendar_free_trial_converts">Free trial converts</string>
+    <plurals name="calendar_renewals_trailing">
+        <item quantity="one">%1$d renewal · %2$s</item>
+        <item quantity="other">%1$d renewals · %2$s</item>
+    </plurals>
+    <plurals name="calendar_renewals_only">
+        <item quantity="one">%1$d renewal</item>
+        <item quantity="other">%1$d renewals</item>
+    </plurals>
+
+    <string name="insights_budget_cap_label">%1$s cap</string>
+    <string name="insights_no_history">No payment history recorded yet.</string>
+    <string name="insights_range_1m">1M</string>
+    <string name="insights_range_6m">6M</string>
+    <string name="insights_range_1y">1Y</string>
+    <string name="insights_range_all">All</string>
 </resources>

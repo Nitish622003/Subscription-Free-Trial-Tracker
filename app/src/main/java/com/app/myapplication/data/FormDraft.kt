@@ -27,6 +27,7 @@ data class FormDraft(
     val lead: Int? = null,
     val customDaysText: String = "",
     val notes: String = "",
+    val paymentMethod: String = "",
     val templateKey: String? = null,
     val isFree: Boolean = false,
     val reminderTimeMinutes: Int? = null,
@@ -65,6 +66,7 @@ object FormDraftCodec {
             lead = lead?.coerceIn(Validation.MIN_REMINDER_LEAD_DAYS, Validation.MAX_REMINDER_LEAD_DAYS),
             customDaysText = customDaysText.filter { it.isDigit() }.take(4),
             notes = notes.take(Validation.MAX_NOTES_LEN),
+            paymentMethod = paymentMethod.trim().take(60),
             templateKey = templateKey?.take(40),
             reminderTimeMinutes = reminderTimeMinutes?.coerceIn(0, 1439),
             extraLeadsCsv = extraLeadsCsv?.let {

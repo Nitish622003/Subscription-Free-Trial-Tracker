@@ -1,9 +1,6 @@
 package com.app.myapplication.ui.components
 
-import androidx.compose.ui.unit.sp
-
 import androidx.compose.ui.text.font.FontWeight
-
 import androidx.compose.ui.draw.clip
 
 import androidx.compose.foundation.shape.CircleShape
@@ -61,7 +58,6 @@ import com.app.myapplication.R
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.Spacing
 
 /** Token-styled text field: Material 3 colors, 10dp shape, no fixed height. */
@@ -286,10 +282,8 @@ fun AppSegmentedControl(
                     ) {
                         Text(
                             text = label,
-                            style = StitchType.sans(
-                                size = 12.5.sp,
-                                weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                lineHeight = 16.sp
+                            style = RenewalTheme.typography.pillText.copy(
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                             ),
                             color = if (active) Stitch.ink else Stitch.slate,
                             textAlign = TextAlign.Center,

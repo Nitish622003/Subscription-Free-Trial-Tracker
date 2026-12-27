@@ -76,6 +76,18 @@ data class WidgetData(
     val palette: WidgetPalette
 )
 
+private object WidgetTypeScale {
+    val appLabel = 11.sp
+    val heroAmount = 20.sp
+    val subtitle = 12.sp
+    val rowTitle = 13.sp
+    val rowMeta = 11.sp
+    val rowAmount = 13.sp
+    val actionPill = 11.sp
+    val emptyBody = 13.sp
+    val moreText = 11.sp
+}
+
 class RenewalWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data: WidgetData = withContext(Dispatchers.IO) { loadWidgetData(context) }
@@ -103,14 +115,14 @@ private fun WidgetContent(data: WidgetData) {
     ) {
         Text(
             appName,
-            style = TextStyle(color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            style = TextStyle(color = accent, fontSize = WidgetTypeScale.appLabel, fontWeight = FontWeight.Bold)
         )
         Spacer(GlanceModifier.size(4.dp))
-        Text(data.monthlyText, style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
-        Text(data.subtitle, style = TextStyle(color = muted, fontSize = 12.sp))
+        Text(data.monthlyText, style = TextStyle(color = ink, fontSize = WidgetTypeScale.heroAmount, fontWeight = FontWeight.Bold))
+        Text(data.subtitle, style = TextStyle(color = muted, fontSize = WidgetTypeScale.subtitle))
         Spacer(GlanceModifier.size(10.dp))
         if (data.rows.isEmpty()) {
-            Text(data.emptyText, style = TextStyle(color = muted, fontSize = 13.sp))
+            Text(data.emptyText, style = TextStyle(color = muted, fontSize = WidgetTypeScale.emptyBody))
         } else {
             data.rows.forEachIndexed { idx, row ->
                 if (idx > 0) {
@@ -133,11 +145,11 @@ private fun WidgetContent(data: WidgetData) {
                                 )
                             )
                     ) {
-                        Text(row.name, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                        Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = 11.sp))
+                        Text(row.name, style = TextStyle(color = ink, fontSize = WidgetTypeScale.rowTitle, fontWeight = FontWeight.Medium))
+                        Text(row.whenText, style = TextStyle(color = if (row.urgent) red else muted, fontSize = WidgetTypeScale.rowMeta))
                     }
                     Spacer(GlanceModifier.size(8.dp))
-                    Text(row.amountText, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                    Text(row.amountText, style = TextStyle(color = ink, fontSize = WidgetTypeScale.rowAmount, fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.size(8.dp))
                     val markPaidIntent = Intent(context, MarkPaidReceiver::class.java)
                         .setAction("com.app.myapplication.ACTION_MARK_PAID")
@@ -146,7 +158,7 @@ private fun WidgetContent(data: WidgetData) {
                         row.markPaidLabel,
                         style = TextStyle(
                             color = cp(data.palette.onPrimary),
-                            fontSize = 11.sp,
+                            fontSize = WidgetTypeScale.actionPill,
                             fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier
@@ -159,7 +171,7 @@ private fun WidgetContent(data: WidgetData) {
             }
             if (data.moreText != null) {
                 Spacer(GlanceModifier.size(4.dp))
-                Text(data.moreText, style = TextStyle(color = muted, fontSize = 11.sp))
+                Text(data.moreText, style = TextStyle(color = muted, fontSize = WidgetTypeScale.moreText))
             }
         }
     }

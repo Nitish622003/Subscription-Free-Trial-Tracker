@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -58,14 +57,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.data.DetectedDraft
 import com.app.myapplication.domain.MoneyUtils
+import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.components.CircleIconButton
-import com.app.myapplication.ui.components.Monogram
 import com.app.myapplication.ui.components.Ms
 import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.SkeletonList
@@ -73,25 +71,12 @@ import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.components.StitchPill
 import com.app.myapplication.ui.components.SurfaceCard
 import com.app.myapplication.ui.components.rowShape
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.withTnum
 import kotlinx.coroutines.launch
 
 private enum class DraftFilter { ALL, AUTO_SAVED, TEMPLATES }
-
-// Mock copy from screens/home-expressive/RenewalsFlagshipDrafts.html that has no string resource.
-private const val TrialTagPrefix = "Free trial \u00B7 "
-private const val SavedTemplateTag = "Saved template"
-private const val AutoSavedPrefix = "Auto-saved "
-private const val UntitledDraftName = "Untitled draft"
-private const val ZeroAmount = "\$0.00"
-private const val CycleMonthly = "Monthly"
-private const val UseDraftLabel = "Use draft"
-private const val CopyLabel = "Copy"
-private const val DraftCopySuffix = " (Copy)"
-private const val PerMonthSuffix = "/mo"
-private const val DeleteSingleSubtitle = "You can't undo this once it's gone."
-private const val DeleteMultipleSubtitle = "You can't undo this once they're gone."
 
 /**
  * Stitch Drafts: back + count pill + emerald Create draft header, filter pills
@@ -229,6 +214,8 @@ fun DraftsScreen(
                                 contentType = { _, _ -> "draft" }
                             ) { index, draft ->
                                 val selected = draft.id in selectedIds
+                                val draftName = draftDisplayName(draft)
+                                val copyName = stringResource(R.string.drafts_copy_name_format, draftName)
                                 DraftCard(
                                     draft = draft,
                                     selectionMode = selectionMode,
@@ -247,7 +234,7 @@ fun DraftsScreen(
                                     },
                                     onUse = { vm.confirmDraft(draft) },
                                     onCopy = {
-                                        val copy = duplicateDraft(draft)
+                                        val copy = duplicateDraft(draft, copyName)
                                         scope.launch { vm.repo.insertDraft(copy) }
                                     },
                                     onDelete = { pendingDelete = listOf(draft) },
@@ -307,16 +294,11 @@ private fun DraftsHeader(
         ) {
             Text(
                 text = stringResource(R.string.drafts_screen_title),
-                style = StitchType.display(
-                    size = 21.sp,
-                    weight = FontWeight.SemiBold,
-                    lineHeight = 27.sp,
-                    tracking = (-0.25).sp
-                ),
+                style = RenewalTheme.typography.subScreenTitle,
                 color = Stitch.ink,
                 maxLines = 1,
                 softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 21.sp, stepSize = 0.5.sp),
+                autoSize = AutoSizePresets.subScreenTitle,
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (totalCount != null) {
@@ -347,11 +329,11 @@ private fun DraftsHeader(
             )
             Text(
                 text = stringResource(R.string.drafts_create_action),
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.buttonLabel,
                 color = Stitch.onEmeraldSolid,
                 maxLines = 1,
                 softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.5.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+                autoSize = AutoSizePresets.button
             )
         }
     }
@@ -415,10 +397,8 @@ private fun DraftFilterChip(
     }
     Text(
         text = label,
-        style = StitchType.sans(
-            size = 12.sp,
-            weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            lineHeight = 16.sp
+        style = RenewalTheme.typography.pillText.copy(
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
         ),
         color = if (selected) Stitch.card else Stitch.ink,
         maxLines = 1,
@@ -465,7 +445,7 @@ private fun DraftSelectToggle(
         )
         Text(
             text = stringResource(R.string.drafts_select_action),
-            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+            style = RenewalTheme.typography.pillText,
             color = content,
             maxLines = 1
         )
@@ -503,13 +483,13 @@ private fun DraftBulkBar(
         ) {
             Text(
                 text = pluralStringResource(R.plurals.bulk_selected_count, selectedCount, selectedCount),
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowSubtitle.withTnum().copy(fontWeight = FontWeight.SemiBold),
                 color = Stitch.card,
                 maxLines = 1
             )
             Text(
                 text = stringResource(R.string.bulk_select_all),
-                style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                style = RenewalTheme.typography.pillText,
                 color = Stitch.card.copy(alpha = 0.80f),
                 textDecoration = TextDecoration.Underline,
                 maxLines = 1,
@@ -533,7 +513,7 @@ private fun DraftBulkBar(
             ) {
                 Text(
                     text = stringResource(R.string.drafts_done_action),
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.card,
                     maxLines = 1
                 )
@@ -556,7 +536,7 @@ private fun DraftBulkBar(
                 )
                 Text(
                     text = stringResource(R.string.drafts_delete_action),
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.onCrimsonSolid,
                     maxLines = 1
                 )
@@ -601,13 +581,13 @@ private fun DraftEmptyCard(
             ) {
                 Text(
                     text = stringResource(R.string.drafts_empty_saved_title),
-                    style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp),
+                    style = RenewalTheme.typography.modalTitle,
                     color = Stitch.ink,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = stringResource(R.string.drafts_empty_saved_body),
-                    style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                    style = RenewalTheme.typography.modalBody,
                     color = Stitch.slate,
                     textAlign = TextAlign.Center
                 )
@@ -630,7 +610,7 @@ private fun DraftEmptyCard(
                 )
                 Text(
                     text = stringResource(R.string.drafts_create_action),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.onEmeraldSolid,
                     maxLines = 1
                 )
@@ -656,7 +636,9 @@ private fun DraftCard(
     val name = draftDisplayName(draft)
     val amount = draftAmount(draft)
     val tag = draftTag(draft, System.currentTimeMillis())
-    val tagLine = if (isTrialDraft(draft)) TrialTagPrefix + tag else tag
+    val isTrial = isTrialDraft(draft)
+    val tagLine = if (isTrial) stringResource(R.string.drafts_trial_tag, tag) else tag
+    val category = if (isTrial) RenewalCategory.TRIAL else null
     val container = if (selected) Stitch.emeraldPill.copy(alpha = 0.30f) else Stitch.card
     val ringWidth = if (selected) 2.dp else 1.dp
     val ringColor = if (selected) Stitch.emerald else Stitch.hairline
@@ -688,24 +670,20 @@ private fun DraftCard(
                 }
                 ServiceMonogram(
                     name = name,
+                    category = category,
                     size = 40.dp
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = name,
-                        style = StitchType.display(
-                            size = 14.5.sp,
-                            weight = FontWeight.SemiBold,
-                            lineHeight = 19.sp,
-                            tracking = (-0.1).sp
-                        ),
+                        style = RenewalTheme.typography.rowTitle,
                         color = Stitch.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = tagLine,
-                        style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                        style = RenewalTheme.typography.rowMetaBadge,
                         color = Stitch.slate,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -715,13 +693,13 @@ private fun DraftCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = amount,
-                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                    style = RenewalTheme.typography.rowAmount,
                     color = Stitch.ink,
                     maxLines = 1
                 )
                 Text(
-                    text = CycleMonthly,
-                    style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                    text = stringResource(R.string.rec_monthly),
+                    style = RenewalTheme.typography.compactCardMeta,
                     color = Stitch.slate,
                     maxLines = 1
                 )
@@ -743,7 +721,7 @@ private fun DraftCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 DraftActionPill(
-                    label = UseDraftLabel,
+                    label = stringResource(R.string.drafts_use_action),
                     icon = Ms.EditNote,
                     container = Stitch.emeraldPill,
                     content = Stitch.emeraldInk,
@@ -759,7 +737,7 @@ private fun DraftCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     DraftActionPill(
-                        label = CopyLabel,
+                        label = stringResource(R.string.drafts_copy_action),
                         icon = Ms.ContentCopy,
                         container = Stitch.canvas,
                         content = Stitch.ink,
@@ -850,11 +828,11 @@ private fun DraftActionPill(
         )
         Text(
             text = label,
-            style = StitchType.sans(12.sp, textWeight, lineHeight = 16.sp),
+            style = RenewalTheme.typography.pillText.copy(fontWeight = textWeight),
             color = content,
             maxLines = 1,
             softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
+            autoSize = AutoSizePresets.pill
         )
     }
 }
@@ -867,9 +845,19 @@ private fun DeleteDraftsOverlay(
 ) {
     val cardShape = RenewalTheme.shapes.shape
     val multiple = targets.size > 1
-    val firstName = targets.firstOrNull()?.let(::draftDisplayName) ?: UntitledDraftName
-    val title = if (multiple) "Delete ${targets.size} drafts?" else "Delete \"$firstName\"?"
-    val subtitle = if (multiple) DeleteMultipleSubtitle else DeleteSingleSubtitle
+    val firstName = targets.firstOrNull()?.let { draftDisplayName(it) }
+        ?: stringResource(R.string.drafts_untitled)
+    val title = if (multiple) {
+        pluralStringResource(R.plurals.drafts_delete_title, targets.size, targets.size)
+    } else {
+        stringResource(R.string.drafts_delete_single_title, firstName)
+    }
+    val subtitle = if (multiple) {
+        stringResource(R.string.drafts_delete_multiple_subtitle)
+    } else {
+        stringResource(R.string.drafts_delete_single_subtitle)
+    }
+    val perMonthSuffix = stringResource(R.string.stats_per_month_short)
 
     Box(
         modifier = Modifier
@@ -928,17 +916,12 @@ private fun DeleteDraftsOverlay(
                 ) {
                     Text(
                         text = title,
-                        style = StitchType.display(
-                            size = 17.sp,
-                            weight = FontWeight.SemiBold,
-                            lineHeight = 22.sp,
-                            tracking = (-0.2).sp
-                        ),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink
                     )
                     Text(
                         text = subtitle,
-                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        style = RenewalTheme.typography.rowSubtitle,
                         color = Stitch.slate
                     )
                 }
@@ -957,6 +940,7 @@ private fun DeleteDraftsOverlay(
                 targets.forEach { draft ->
                     val name = draftDisplayName(draft)
                     val amount = draftAmount(draft)
+                    val category = if (isTrialDraft(draft)) RenewalCategory.TRIAL else null
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -967,25 +951,22 @@ private fun DeleteDraftsOverlay(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Monogram(
-                                text = draftInitial(name),
-                                size = 28.dp,
-                                container = Stitch.obsidian,
-                                content = Stitch.card,
-                                radius = 8.dp,
-                                textSize = 12.sp
+                            ServiceMonogram(
+                                name = name,
+                                category = category,
+                                size = 28.dp
                             )
                             Text(
                                 text = name,
-                                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),
                                 color = Stitch.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
-                            text = amount + PerMonthSuffix,
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                            text = amount + perMonthSuffix,
+                            style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.SemiBold),
                             color = Stitch.slate,
                             maxLines = 1
                         )
@@ -1011,7 +992,7 @@ private fun DeleteDraftsOverlay(
                 ) {
                     Text(
                         text = stringResource(R.string.drafts_keep_action),
-                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                        style = RenewalTheme.typography.buttonLabel,
                         color = Stitch.ink,
                         maxLines = 1
                     )
@@ -1027,7 +1008,7 @@ private fun DeleteDraftsOverlay(
                 ) {
                     Text(
                         text = stringResource(R.string.drafts_delete_action),
-                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                        style = RenewalTheme.typography.buttonLabel,
                         color = Stitch.onCrimsonSolid,
                         maxLines = 1
                     )
@@ -1041,18 +1022,14 @@ private fun DeleteDraftsOverlay(
 // Draft model -> mock presentation mapping
 // ---------------------------------------------------------------------------
 
+@Composable
 private fun draftDisplayName(draft: DetectedDraft): String =
     draft.parsedName?.takeIf { it.isNotBlank() }
-        ?: draft.title.trim().ifBlank { UntitledDraftName }
+        ?: draft.title.trim().ifBlank { stringResource(R.string.drafts_untitled) }
 
-private fun draftAmount(draft: DetectedDraft): String =
-    draft.parsedCostMinor?.let { minor ->
-        MoneyUtils.format(minor, draft.parsedCurrencyCode ?: MoneyUtils.defaultCurrencyCode())
-    } ?: ZeroAmount
-
-private fun draftInitial(name: String): String {
-    val first = name.trim().firstOrNull() ?: return "D"
-    return first.uppercaseChar().toString()
+private fun draftAmount(draft: DetectedDraft): String {
+    val currency = draft.parsedCurrencyCode ?: MoneyUtils.defaultCurrencyCode()
+    return MoneyUtils.format(draft.parsedCostMinor ?: 0L, currency)
 }
 
 /** Templates have no notification source package (mirrors the mock's `kind: 'template'`). */
@@ -1063,28 +1040,30 @@ private fun isTrialDraft(draft: DetectedDraft): Boolean {
     return combined.contains("trial", ignoreCase = true)
 }
 
+@Composable
 private fun draftTag(draft: DetectedDraft, nowMs: Long): String =
     if (isTemplateDraft(draft)) {
-        SavedTemplateTag
+        stringResource(R.string.drafts_saved_template_tag)
     } else {
         autoSavedTag(draft.createdAtEpochMs, nowMs)
     }
 
+@Composable
 private fun autoSavedTag(createdAtMs: Long, nowMs: Long): String {
     val elapsedMs = (nowMs - createdAtMs).coerceAtLeast(0L)
     val minutes = (elapsedMs / 60_000L).coerceAtLeast(1L)
     return when {
-        minutes < 60L -> AutoSavedPrefix + minutes + "m ago"
-        minutes < 60L * 24L -> AutoSavedPrefix + (minutes / 60L) + "h ago"
-        else -> AutoSavedPrefix + (minutes / (60L * 24L)) + "d ago"
+        minutes < 60L -> stringResource(R.string.drafts_auto_saved_mins, minutes.toInt())
+        minutes < 60L * 24L -> stringResource(R.string.drafts_auto_saved_hours, (minutes / 60L).toInt())
+        else -> stringResource(R.string.drafts_auto_saved_days, (minutes / (60L * 24L)).toInt())
     }
 }
 
 /** Duplicate follows the mock's Copy: "<name> (Copy)", template kind, newest first. */
-private fun duplicateDraft(draft: DetectedDraft): DetectedDraft = draft.copy(
+private fun duplicateDraft(draft: DetectedDraft, copyName: String): DetectedDraft = draft.copy(
     id = 0L,
     sourcePackage = "",
-    parsedName = draftDisplayName(draft) + DraftCopySuffix,
+    parsedName = copyName,
     createdAtEpochMs = System.currentTimeMillis(),
     status = "pending"
 )

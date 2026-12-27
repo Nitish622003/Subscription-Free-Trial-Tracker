@@ -11,16 +11,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.ui.theme.Layout
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.RenewalTheme
 
 /**
  * Stitch header for stacked routes: transparent over the canvas, 36dp round
- * surface-card back target, Manrope extrabold 22sp title and screen-supplied actions.
+ * surface-card back target, Manrope subScreenTitle/screenTitle and screen-supplied actions.
  */
 @Composable
 fun AppTopBar(
@@ -56,12 +54,7 @@ fun AppTopBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = StitchType.display(
-                        size = if (onBack != null) 21.sp else 23.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = if (onBack != null) 26.sp else 29.sp,
-                        tracking = (-0.25).sp
-                    ),
+                    style = if (onBack != null) RenewalTheme.typography.subScreenTitle else RenewalTheme.typography.screenTitle,
                     color = Stitch.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -69,7 +62,7 @@ fun AppTopBar(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                        style = RenewalTheme.typography.rowMetaBadge,
                         color = Stitch.slate,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

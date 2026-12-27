@@ -35,14 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.domain.RenewalCategory
-import com.app.myapplication.ui.theme.DenseCardPadding
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
-import com.app.myapplication.ui.theme.toColor
 
 /** Stitch snackbar: obsidian pill surface, white text, emerald action label. */
 @Composable
@@ -61,7 +57,7 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                     onClick = { data.performAction() },
                     colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldPill)
                 ) {
-                    Text(text = label, style = StitchType.sans(13.sp, FontWeight.SemiBold))
+                    Text(text = label, style = RenewalTheme.typography.pillText)
                 }
             }
         },
@@ -81,7 +77,7 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = data.visuals.message,
-            style = StitchType.sans(13.sp, FontWeight.Medium),
+            style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
@@ -120,7 +116,7 @@ fun InfoBanner(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = text,
-                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = content
             )
             if (stackActionBelow && actionLabel != null && onAction != null) {
@@ -131,7 +127,7 @@ fun InfoBanner(
                 ) {
                     Text(
                         text = actionLabel,
-                        style = StitchType.sans(12.sp, FontWeight.SemiBold),
+                        style = RenewalTheme.typography.pillText,
                         maxLines = 1
                     )
                 }
@@ -146,7 +142,7 @@ fun InfoBanner(
             ) {
                 Text(
                     text = actionLabel,
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold),
+                    style = RenewalTheme.typography.pillText,
                     maxLines = 1
                 )
             }
@@ -181,7 +177,7 @@ fun StatusPill(
         }
         Text(
             text = text,
-            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+            style = RenewalTheme.typography.microBadge,
             color = content,
             maxLines = 1
         )
@@ -231,7 +227,7 @@ fun SectionTitle(
             }
             Text(
                 text = title,
-                style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp, tracking = (-0.15).sp),
+                style = RenewalTheme.typography.sectionHeading,
                 color = Stitch.ink
             )
         }
@@ -239,7 +235,7 @@ fun SectionTitle(
             TextButton(onClick = onAction) {
                 Text(
                     text = actionLabel,
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.emeraldInk
                 )
             }
@@ -256,7 +252,7 @@ fun Overline(
 ) {
     Text(
         text = text.uppercase(),
-        style = StitchType.sans(10.sp, FontWeight.SemiBold, lineHeight = 13.sp, tracking = 0.8.sp),
+        style = RenewalTheme.typography.overline,
         color = color,
         modifier = modifier
     )
@@ -315,14 +311,14 @@ fun EmptyState(
         Spacer(Modifier.height(Spacing.md))
         Text(
             text = title,
-            style = StitchType.display(17.5.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+            style = RenewalTheme.typography.modalTitle,
             color = Stitch.ink,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = body,
-            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+            style = RenewalTheme.typography.modalBody,
             color = Stitch.slate,
             textAlign = TextAlign.Center
         )

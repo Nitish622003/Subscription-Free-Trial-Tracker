@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,17 +40,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.auth.AuthResult
+import com.app.myapplication.domain.RenewalCategory
 import com.app.myapplication.domain.Validation
 import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.components.AppDialog
@@ -58,6 +59,7 @@ import com.app.myapplication.ui.components.CircleIconButton
 import com.app.myapplication.ui.components.InfoBanner
 import com.app.myapplication.ui.components.MetalPassCard
 import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.components.StitchBasicField
 import com.app.myapplication.ui.components.StitchButton
@@ -66,8 +68,10 @@ import com.app.myapplication.ui.components.StitchDivider
 import com.app.myapplication.ui.components.SurfaceCard
 import com.app.myapplication.ui.localizedAuthError
 import com.app.myapplication.ui.localizedValidationMessage
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.Layout
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.withTnum
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -119,12 +123,7 @@ private fun AuthHeroCard(
                 AuthBrandTile()
                 Text(
                     text = stringResource(R.string.app_name),
-                    style = StitchType.display(
-                        size = 14.5.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = 19.sp,
-                        tracking = (-0.1).sp
-                    ),
+                    style = RenewalTheme.typography.titleMedium,
                     color = Stitch.white
                 )
             }
@@ -136,7 +135,7 @@ private fun AuthHeroCard(
             ) {
                 Text(
                     text = pill,
-                    style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp, tabular = true),
+                    style = RenewalTheme.typography.microBadge,
                     color = Stitch.white,
                     maxLines = 1
                 )
@@ -145,19 +144,14 @@ private fun AuthHeroCard(
         Spacer(Modifier.size(16.dp))
         Text(
             text = title,
-            style = StitchType.display(
-                size = 23.sp,
-                weight = FontWeight.SemiBold,
-                lineHeight = 29.sp,
-                tracking = (-0.3).sp
-            ),
+            style = RenewalTheme.typography.screenTitle,
             color = Stitch.white,
             maxLines = 2
         )
         Spacer(Modifier.size(4.dp))
         Text(
             text = subtitle,
-            style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+            style = RenewalTheme.typography.rowSubtitle,
             color = Stitch.white.copy(alpha = 0.65f),
             maxLines = 3
         )
@@ -188,13 +182,13 @@ private fun AuthHeroSampleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.compactCardTitle,
                 color = Stitch.white,
                 maxLines = 1
             )
             Text(
                 text = meta,
-                style = StitchType.sans(10.5.sp, FontWeight.Normal, lineHeight = 14.sp, tabular = true),
+                style = RenewalTheme.typography.compactCardMeta,
                 color = Stitch.white.copy(alpha = 0.60f),
                 maxLines = 1
             )
@@ -302,13 +296,11 @@ private fun AuthModeSwitch(
             ) {
                 Text(
                     text = label,
-                    style = StitchType.sans(
-                        size = 13.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = 17.sp
-                    ),
+                    style = RenewalTheme.typography.pillText,
                     color = if (active) Stitch.ink else Stitch.slate,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = AutoSizePresets.pill
                 )
             }
         }
@@ -343,7 +335,7 @@ private fun AuthFieldRow(
         ) {
             Text(
                 text = label,
-                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                style = RenewalTheme.typography.fieldLabel,
                 color = Stitch.slate
             )
             if (labelTrailing != null) labelTrailing()
@@ -358,7 +350,7 @@ private fun AuthFieldRow(
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f),
                 placeholder = placeholder,
-                style = StitchType.sans(14.5.sp, FontWeight.Medium, lineHeight = 20.sp),
+                style = RenewalTheme.typography.fieldValue,
                 singleLine = true,
                 enabled = enabled,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
@@ -389,7 +381,7 @@ private fun AuthFieldRow(
         if (errorText != null) {
             Text(
                 text = errorText,
-                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = Stitch.crimsonInk,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -412,7 +404,7 @@ private fun AuthSubmitButton(
         kind = StitchButtonKind.OBSIDIAN,
         enabled = enabled,
         loading = loading,
-        textSize = 14.5.sp,
+        style = RenewalTheme.typography.buttonLabel,
         height = 48.dp,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
     )
@@ -435,7 +427,7 @@ private fun AuthDividerLabel() {
         )
         Text(
             text = stringResource(R.string.auth_or_label).uppercase(),
-            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.8.sp),
+            style = RenewalTheme.typography.overline,
             color = Stitch.slate
         )
         Box(
@@ -470,9 +462,11 @@ private fun AuthSocialPill(
         Spacer(Modifier.size(8.dp))
         Text(
             text = label,
-            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+            style = RenewalTheme.typography.pillText,
             color = Stitch.ink,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            autoSize = AutoSizePresets.pill
         )
     }
 }
@@ -493,19 +487,11 @@ private fun AuthSocialRow(
             modifier = Modifier.weight(1f),
             enabled = enabled,
             leading = {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Stitch.canvas),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "G",
-                        style = StitchType.display(11.sp, FontWeight.Bold, lineHeight = 13.sp),
-                        color = Stitch.ink
-                    )
-                }
+                Image(
+                    painter = painterResource(R.drawable.ic_brand_google),
+                    contentDescription = null,
+                    modifier = Modifier.size(Layout.iconMedium)
+                )
             }
         )
         AuthSocialPill(
@@ -548,13 +534,13 @@ private fun AuthGuestFooter(onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.auth_guest_title),
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.rowTitle,
                 color = Stitch.ink,
                 maxLines = 2
             )
             Text(
                 text = stringResource(R.string.auth_guest_sub),
-                style = StitchType.sans(11.sp, FontWeight.Normal, lineHeight = 15.sp),
+                style = RenewalTheme.typography.compactCardMeta,
                 color = Stitch.slate,
                 maxLines = 2
             )
@@ -584,20 +570,18 @@ private fun AuthErrorBanner(message: String?) {
 private fun SignInHeroSample() {
     AuthHeroSampleRow(
         tile = {
-            AuthHeroSampleTile(container = Stitch.crimsonSolid) {
-                Text(
-                    text = stringResource(R.string.auth_hero_sample_name).take(1),
-                    style = StitchType.display(11.sp, FontWeight.Bold, lineHeight = 14.sp),
-                    color = Stitch.onCrimsonSolid
-                )
-            }
+            ServiceMonogram(
+                name = "Netflix",
+                category = RenewalCategory.ENTERTAINMENT,
+                size = 36.dp
+            )
         },
         name = stringResource(R.string.auth_hero_sample_name),
         meta = stringResource(R.string.auth_hero_sample_meta),
         trailing = {
             Text(
                 text = stringResource(R.string.auth_hero_sample_amount),
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowAmount,
                 color = Stitch.white
             )
         }
@@ -622,7 +606,7 @@ private fun SignUpHeroSample() {
         trailing = {
             Text(
                 text = stringResource(R.string.auth_hero_trial_value),
-                style = StitchType.sans(11.5.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                style = RenewalTheme.typography.pillText,
                 color = Stitch.emeraldPill
             )
         }
@@ -633,7 +617,7 @@ private fun SignUpHeroSample() {
 private fun AuthForgotLink(onClick: () -> Unit) {
     Text(
         text = stringResource(R.string.auth_forgot),
-        style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+        style = RenewalTheme.typography.fieldLabel,
         color = Stitch.emeraldInk,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
@@ -653,8 +637,8 @@ fun SignInScreen(
     onDone: () -> Unit,
     onBack: () -> Unit = {},
 ) {
-    var email by rememberSaveable { mutableStateOf("nitish.rao@gmail.com") }
-    var password by rememberSaveable { mutableStateOf("renewals12") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
@@ -796,6 +780,8 @@ fun SignUpScreen(
                 vm.settings.setDefaultLeadDays(defaults.leadDays)
                 val pin = vm.settings.pinHash.first()
                 vm.settings.setAppLock(defaults.biometricLock, pin)
+            } else if (fullName.isNotBlank()) {
+                vm.settings.setDisplayName(fullName.trim())
             }
             vm.settings.setOnboardingDone(true)
             onDone()
@@ -902,7 +888,7 @@ fun SignUpScreen(
 
     if (showOnboarding) {
         OnboardingCard(
-            initialName = fullName.ifBlank { "Nitish Rao" },
+            initialName = fullName.trim(),
             onDismiss = {
                 showOnboarding = false
                 finishSignUp(null)
@@ -958,19 +944,14 @@ fun ForgotPasswordScreen(
                 Spacer(Modifier.size(20.dp))
                 Text(
                     text = stringResource(R.string.reset_title),
-                    style = StitchType.display(
-                        size = 23.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = 29.sp,
-                        tracking = (-0.3).sp
-                    ),
+                    style = RenewalTheme.typography.screenTitle,
                     color = Stitch.ink,
                     maxLines = 2
                 )
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = stringResource(R.string.reset_body),
-                    style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.modalBody,
                     color = Stitch.slate
                 )
                 Spacer(Modifier.size(20.dp))

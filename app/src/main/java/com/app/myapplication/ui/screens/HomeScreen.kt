@@ -50,7 +50,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +66,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,12 +73,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -100,6 +96,7 @@ import com.app.myapplication.domain.SpendCalculator
 import com.app.myapplication.domain.TrialGuard
 import com.app.myapplication.premium.FreePremiumManager
 import com.app.myapplication.ui.AppViewModel
+import com.app.myapplication.ui.components.AmberPill
 import com.app.myapplication.ui.components.AppFab
 import com.app.myapplication.ui.components.CircleIconButton
 import com.app.myapplication.ui.components.EmeraldPill
@@ -125,8 +122,10 @@ import com.app.myapplication.ui.components.formatShortDate
 import com.app.myapplication.ui.components.recurrenceLabel
 import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.components.relativeLabel
+import com.app.myapplication.ui.theme.AutoSizePresets
+import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.withTnum
 import java.time.LocalDate
 
 // ---------------------------------------------------------------------------
@@ -142,8 +141,29 @@ enum class UrgentKind { OVERDUE, TRIAL, DUE_SOON, DRAFTS }
 data class UrgentEntry(
     val kind: UrgentKind,
     val item: RenewalItem?,
-    val days: Long
+    val days: Long,
+    val isUrgent: Boolean = true
 )
+
+data class StripLayoutSpec(
+    val visibleCount: Int,
+    val cardWidth: Dp,
+    val cardSpacing: Dp
+)
+
+fun calculateStripLayout(
+    maxWidth: Dp,
+    cardSpacing: Dp = 8.dp
+): StripLayoutSpec {
+    val visibleCount = if (maxWidth >= 560.dp) 4 else 3
+    val cardWidth = ((maxWidth - cardSpacing * (visibleCount - 1)) / visibleCount)
+        .coerceAtLeast(80.dp)
+    return StripLayoutSpec(
+        visibleCount = visibleCount,
+        cardWidth = cardWidth,
+        cardSpacing = cardSpacing
+    )
+}
 
 data class HomeSectionUi(
     val titleRes: Int,
@@ -175,7 +195,8 @@ data class HomeUiState(
     val horizonUrgent: List<Int>,
     val cancelledCount: Int = 0,
     val cancelledMonthlyMinor: Long = 0L,
-    val today: LocalDate = LocalDate.now()
+    val today: LocalDate = LocalDate.now(),
+    val stripEntries: List<UrgentEntry> = urgentQueue
 ) {
     val isLoading: Boolean get() = !itemsLoaded
     val hasUrgent: Boolean get() = urgentQueue.isNotEmpty() || draftCount > 0
@@ -250,6 +271,20 @@ fun buildHomeUiState(
     }
     dueSoon.forEach { queue += UrgentEntry(UrgentKind.DUE_SOON, it, daysOf(it)) }
 
+    val urgentIds = queue.mapNotNull { it.item?.id }.toSet()
+    val remainingActive = items
+        .filter { it.isActive && it.id !in urgentIds }
+        .sortedWith(compareBy<RenewalItem> { it.nextRenewalEpochDay }.thenBy { it.name.lowercase() })
+        .map { item ->
+            UrgentEntry(
+                kind = UrgentKind.DUE_SOON,
+                item = item,
+                days = daysOf(item),
+                isUrgent = false
+            )
+        }
+    val stripEntries = queue + remainingActive
+
     val baseQuery = HomeQuery(
         text = query,
         status = status,
@@ -316,7 +351,8 @@ fun buildHomeUiState(
         horizonUrgent = horizonItems.filter { daysOf(it) <= 2 }.map { daysOf(it).toInt() },
         cancelledCount = cancelledItems.size,
         cancelledMonthlyMinor = cancelledMonthly,
-        today = today
+        today = today,
+        stripEntries = stripEntries
     )
 }
 
@@ -535,10 +571,10 @@ fun HomeContent(
                         }
                     }
                     if (state.itemsLoaded && !state.isEmpty) {
-                        if (state.urgentQueue.isNotEmpty()) {
+                        if (state.stripEntries.isNotEmpty()) {
                             item(key = "pass-deck", contentType = "pass_deck") {
                                 UrgentDeck(
-                                    entries = state.urgentQueue.take(4),
+                                    entries = state.stripEntries,
                                     onAction = { reviewEntry = it }
                                 )
                             }
@@ -633,7 +669,7 @@ fun HomeContent(
                                     R.string.free_limit_home,
                                     FreePremiumManager.FREE_ITEM_LIMIT
                                 ),
-                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 17.sp),
+                                style = RenewalTheme.typography.rowMetaBadge,
                                 color = Stitch.slate,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -689,7 +725,10 @@ private fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            StitchTitle(text = stringResource(R.string.home_title), size = 23.sp, weight = FontWeight.SemiBold)
+            StitchTitle(
+                text = stringResource(R.string.home_title),
+                style = RenewalTheme.typography.screenTitle
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircleIconButton(
                     icon = if (searchExpanded) Ms.Close else Ms.Search,
@@ -711,37 +750,45 @@ private fun HomeHeader(
 @Composable
 private fun UrgentDeck(
     entries: List<UrgentEntry>,
-    onAction: (UrgentEntry) -> Unit
+    onAction: (UrgentEntry) -> Unit = {}
 ) {
+    val visibleItems = remember(entries) { entries.filter { it.item != null } }
+    if (visibleItems.isEmpty()) return
     Column(modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val cardWidth = (maxWidth - 20.dp).coerceAtMost(344.dp)
+            val layout = calculateStripLayout(maxWidth = maxWidth, cardSpacing = 8.dp)
             val listState = rememberLazyListState()
-            val activeDot = listState.firstVisibleItemIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
+            val pageCount = (visibleItems.size + layout.visibleCount - 1) / layout.visibleCount
+            val activePage = if (!listState.canScrollForward && listState.firstVisibleItemIndex > 0) {
+                pageCount - 1
+            } else {
+                (listState.firstVisibleItemIndex / layout.visibleCount)
+                    .coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LazyRow(
                     state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(layout.cardSpacing)
                 ) {
                     items(
-                        items = entries,
-                        key = { it.item?.id ?: it.hashCode() }
+                        items = visibleItems,
+                        key = { it.item!!.id }
                     ) { entry ->
                         UrgentPassCard(
                             entry = entry,
-                            modifier = Modifier.width(cardWidth),
+                            modifier = Modifier.width(layout.cardWidth),
                             onAction = { onAction(entry) }
                         )
                     }
                 }
-                if (entries.size > 1) {
+                if (visibleItems.size > layout.visibleCount && pageCount > 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        entries.indices.forEach { index ->
-                            val active = index == activeDot
+                        repeat(pageCount) { index ->
+                            val active = index == activePage
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 3.dp)
@@ -765,131 +812,97 @@ private fun UrgentPassCard(
 ) {
     val item = entry.item ?: return
     val isTrial = entry.kind == UrgentKind.TRIAL
-    val isOverdue = entry.kind == UrgentKind.OVERDUE
-    val pill = when {
-        isOverdue -> stringResource(R.string.agenda_overdue)
-        isTrial -> stringResource(R.string.home_ends_in_days, entry.days.coerceAtLeast(0).toInt())
-        entry.days == 0L -> stringResource(R.string.home_due_today)
-        else -> stringResource(R.string.home_due_in_days, entry.days.toInt())
+    val badgeText = when {
+        entry.days < 0L -> "${entry.days}d"
+        isTrial -> stringResource(R.string.cat_trial)
+        else -> "${entry.days}d"
     }
-    val metaRight = if (isTrial) {
-        stringResource(
-            R.string.meta_pair,
-            stringResource(R.string.cat_trial),
-            formatShortDate(item.nextRenewalEpochDay)
+    val badgeContainer = when {
+        entry.isUrgent -> Stitch.crimsonSolid
+        entry.days <= 7L -> Stitch.amberPill
+        else -> Stitch.track
+    }
+    val badgeContent = when {
+        entry.isUrgent -> Stitch.onCrimsonSolid
+        entry.days <= 7L -> Stitch.amberInk
+        else -> Stitch.slate
+    }
+    val primaryTextColor = if (entry.isUrgent) Stitch.white else Stitch.ink
+    val metaTextColor = if (entry.isUrgent) Stitch.white.copy(alpha = 0.72f) else Stitch.slate
+
+    val cardContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            ServiceMonogram(
+                name = item.name,
+                category = item.category,
+                size = Layout.monogramCompact,
+                onDarkSurface = entry.isUrgent
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(badgeContainer)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = badgeText,
+                    style = RenewalTheme.typography.microBadge,
+                    color = badgeContent,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = AutoSizePresets.microBadge
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = item.name,
+            style = RenewalTheme.typography.compactCardTitle,
+            color = primaryTextColor,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = AutoSizePresets.compactTitle,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = formatShortDate(item.nextRenewalEpochDay),
+            style = RenewalTheme.typography.compactCardMeta,
+            color = metaTextColor,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = MoneyUtils.format(item.costMinor, item.currencyCode),
+            style = RenewalTheme.typography.compactCardAmount,
+            color = primaryTextColor,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = AutoSizePresets.compactAmount
+        )
+    }
+
+    if (entry.isUrgent) {
+        MetalPassCard(
+            modifier = modifier
+                .clip(RenewalTheme.shapes.shape)
+                .clickable(role = Role.Button, onClick = onAction),
+            contentPadding = PaddingValues(10.dp),
+            content = cardContent
         )
     } else {
-        stringResource(R.string.payment_due_on, formatShortDate(item.nextRenewalEpochDay))
-    }
-    val subLeft = stringResource(
-        R.string.meta_pair,
-        MoneyUtils.format(item.costMinor, item.currencyCode),
-        if (isTrial) stringResource(R.string.home_auto_renew) else categoryLabel(item.category)
-    )
-    val actionLabel = if (isTrial) stringResource(R.string.home_review_action) else stringResource(R.string.mark_paid)
-    val textMeasurer = rememberTextMeasurer()
-    val subLeftStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp, tabular = true)
-    val actionStyle = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp)
-    BoxWithConstraints(modifier = modifier) {
-        val density = LocalDensity.current
-        val innerWidthPx = constraints.maxWidth - with(density) { 36.dp.roundToPx() }
-        val fixedRowPx = with(density) { (40.dp + 12.dp + 12.dp + 28.dp).roundToPx() }
-        val actionTextPx = remember(actionLabel, actionStyle, density, textMeasurer) {
-            textMeasurer.measure(actionLabel, actionStyle).size.width
-        }
-        val subLeftPx = remember(subLeft, subLeftStyle, density, textMeasurer) {
-            textMeasurer.measure(subLeft, subLeftStyle).size.width
-        }
-        val stackActionBelow = subLeftPx > (innerWidthPx - fixedRowPx - actionTextPx - with(density) { 2.dp.roundToPx() }).coerceAtLeast(0)
-        MetalPassCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SolidCrimsonPill(text = pill)
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Text(
-                        text = metaRight,
-                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
-                        color = Stitch.white.copy(alpha = 0.72f),
-                        textAlign = TextAlign.End,
-                        maxLines = 2
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ServiceMonogram(name = item.name, size = 40.dp, onDarkSurface = true)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.name,
-                        style = StitchType.display(
-                            size = 14.5.sp,
-                            weight = FontWeight.SemiBold,
-                            lineHeight = 19.sp,
-                            tracking = (-0.1).sp
-                        ),
-                        color = Stitch.white,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = subLeft,
-                        style = subLeftStyle,
-                        color = Stitch.white.copy(alpha = 0.72f),
-                        maxLines = 2
-                    )
-                }
-                if (!stackActionBelow) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Stitch.white)
-                            .clickable(role = Role.Button, onClick = onAction)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = actionLabel,
-                            style = actionStyle,
-                            color = Stitch.obsidianCore,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-            if (stackActionBelow) {
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .clip(CircleShape)
-                        .background(Stitch.white)
-                        .clickable(role = Role.Button, onClick = onAction)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = actionLabel,
-                        style = actionStyle,
-                        color = Stitch.obsidianCore,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
+        SurfaceCard(
+            modifier = modifier,
+            contentPadding = PaddingValues(10.dp),
+            onClick = onAction,
+            content = cardContent
+        )
     }
 }
 
@@ -924,7 +937,7 @@ private fun SpendSummary(
         ) {
             Text(
                 text = stringResource(R.string.monthly_spend_label),
-                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
                 color = Stitch.slate
             )
             if (currencyOptions.size > 1) {
@@ -946,10 +959,8 @@ private fun SpendSummary(
                         ) {
                             Text(
                                 text = option,
-                                style = StitchType.sans(
-                                    size = 12.sp,
-                                    weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    lineHeight = 16.sp
+                                style = RenewalTheme.typography.pillText.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                 ),
                                 color = if (selected) Stitch.ink else Stitch.slate,
                                 maxLines = 1
@@ -963,26 +974,14 @@ private fun SpendSummary(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = whole,
-                style = StitchType.display(
-                    size = 35.sp,
-                    weight = FontWeight.Bold,
-                    lineHeight = 38.sp,
-                    tracking = (-0.5).sp,
-                    tabular = true
-                ),
+                style = RenewalTheme.typography.heroFigureWhole,
                 color = Stitch.ink,
                 maxLines = 1
             )
             if (decimal.isNotEmpty()) {
                 Text(
                     text = decimal,
-                    style = StitchType.display(
-                        size = 24.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = 30.sp,
-                        tracking = (-0.3).sp,
-                        tabular = true
-                    ),
+                    style = RenewalTheme.typography.heroFigureDecimal,
                     color = Stitch.ink.copy(alpha = 0.72f),
                     maxLines = 1
                 )
@@ -990,7 +989,7 @@ private fun SpendSummary(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.home_spend_per_month),
-                style = StitchType.sans(13.5.sp, FontWeight.Medium, lineHeight = 18.sp),
+                style = RenewalTheme.typography.modalBody.copy(fontWeight = FontWeight.Medium),
                 color = Stitch.slate,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
@@ -998,7 +997,7 @@ private fun SpendSummary(
         Spacer(Modifier.height(8.dp))
         StitchBody(
             text = meta,
-            size = 12.5.sp,
+            style = RenewalTheme.typography.rowSubtitle,
             color = Stitch.slate,
             tabular = true,
             maxLines = 2
@@ -1032,13 +1031,13 @@ private fun SpendSummary(
                         MoneyUtils.format((budget - totals.monthlyMinor).coerceAtLeast(0L), code),
                         MoneyUtils.format(budget, code)
                     ),
-                    style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                    style = RenewalTheme.typography.rowSubtitle.withTnum(),
                     color = Stitch.slate,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = stringResource(R.string.home_budget_percent, percent),
-                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                    style = RenewalTheme.typography.rowSubtitle.withTnum().copy(fontWeight = FontWeight.SemiBold),
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -1132,7 +1131,7 @@ private fun ActiveFilterSummary(
         }
         Text(
             text = stringResource(R.string.filter_clear_action),
-            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+            style = RenewalTheme.typography.pillText,
             color = Stitch.emeraldInk,
             modifier = Modifier
                 .clip(CircleShape)
@@ -1157,7 +1156,7 @@ private fun AgendaSectionHeader(
     ) {
         Text(
             text = stringResource(section.titleRes),
-            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+            style = RenewalTheme.typography.sectionHeading,
             color = Stitch.ink
         )
         if (section.items.isNotEmpty()) {
@@ -1168,7 +1167,7 @@ private fun AgendaSectionHeader(
                     section.items.size,
                     MoneyUtils.format(total, section.items.first().currencyCode.ifBlank { currencyCode })
                 ),
-                style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowSubtitle.withTnum(),
                 color = Stitch.slate
             )
         }
@@ -1238,16 +1237,11 @@ private fun AgendaRow(
                 }
             }
         }
-        ServiceMonogram(name = item.name, size = 40.dp)
+        ServiceMonogram(name = item.name, category = item.category, size = 40.dp)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.name,
-                style = StitchType.display(
-                    size = 14.5.sp,
-                    weight = FontWeight.SemiBold,
-                    lineHeight = 19.sp,
-                    tracking = (-0.1).sp
-                ),
+                style = RenewalTheme.typography.rowTitle,
                 color = Stitch.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1255,7 +1249,7 @@ private fun AgendaRow(
             Spacer(Modifier.height(3.dp))
             StitchBody(
                 text = subtitle,
-                size = 12.5.sp,
+                style = RenewalTheme.typography.rowSubtitle,
                 color = Stitch.slate,
                 tabular = true,
                 maxLines = 1
@@ -1264,12 +1258,12 @@ private fun AgendaRow(
         Column(horizontalAlignment = Alignment.End) {
             StitchMoney(
                 text = MoneyUtils.format(item.costMinor, item.currencyCode),
-                size = 14.5.sp
+                style = RenewalTheme.typography.rowAmount
             )
             Spacer(Modifier.height(3.dp))
             Text(
                 text = statusText,
-                style = StitchType.sans(11.5.sp, FontWeight.Medium, lineHeight = 15.sp, tabular = true),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = statusColor,
                 textAlign = TextAlign.End,
                 maxLines = 1
@@ -1310,11 +1304,16 @@ private fun CancelledSavedRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.home_cancelled_saved_title),
-                style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                style = RenewalTheme.typography.rowTitle,
                 color = Stitch.ink
             )
             Spacer(Modifier.height(3.dp))
-            StitchBody(text = summary, size = 12.sp, tabular = true, maxLines = 2)
+            StitchBody(
+                text = summary,
+                style = RenewalTheme.typography.rowSubtitle,
+                tabular = true,
+                maxLines = 2
+            )
         }
         Icon(Ms.ChevronRight, contentDescription = null, tint = Stitch.slate, modifier = Modifier.size(20.dp))
     }
@@ -1397,7 +1396,7 @@ private fun SearchOverlay(
         if (state.searchResults.isEmpty()) {
             Text(
                 text = stringResource(R.string.no_matching_items),
-                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
                 color = Stitch.slate,
                 modifier = Modifier.padding(16.dp)
             )
@@ -1438,7 +1437,10 @@ private fun FilterSheet(
     val statuses = HomeStatusFilter.entries
     val categories = RenewalCategory.entries
     StitchSheet(onDismiss = onDismiss) {
-        StitchTitle(text = stringResource(R.string.filters_title), size = 18.sp)
+        StitchTitle(
+            text = stringResource(R.string.filters_title),
+            style = RenewalTheme.typography.modalTitle
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1520,7 +1522,7 @@ private fun FilterSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title.uppercase(),
-            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.6.sp),
+            style = RenewalTheme.typography.overline,
             color = Stitch.slate
         )
         content()
@@ -1586,7 +1588,7 @@ private fun PassReviewSheet(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ServiceMonogram(name = item.name, size = 44.dp)
+            ServiceMonogram(name = item.name, category = item.category, size = 44.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1594,16 +1596,25 @@ private fun PassReviewSheet(
                 ) {
                     Text(
                         text = item.name,
-                        style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    SolidCrimsonPill(text = pill)
+                    when {
+                        entry.isUrgent -> SolidCrimsonPill(text = pill)
+                        entry.days <= 7L -> AmberPill(text = pill)
+                        else -> EmeraldPill(text = pill)
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
-                StitchBody(text = subtitle, size = 13.sp, tabular = true, maxLines = 2)
+                StitchBody(
+                    text = subtitle,
+                    style = RenewalTheme.typography.rowSubtitle,
+                    tabular = true,
+                    maxLines = 2
+                )
             }
             CircleIconButton(
                 icon = Ms.Close,
@@ -1628,7 +1639,7 @@ private fun PassReviewSheet(
             )
             SheetInfoRow(
                 label = stringResource(R.string.home_payment_method),
-                value = stringResource(R.string.home_payment_method_value),
+                value = item.paymentMethod.ifBlank { stringResource(R.string.detail_payment_not_set) },
                 shape = RenewalTheme.shapes.rowShape(2, 3)
             )
         }
@@ -1676,13 +1687,13 @@ private fun SheetInfoRow(
     ) {
         Text(
             text = label,
-            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+            style = RenewalTheme.typography.rowSubtitle,
             color = Stitch.slate,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+            style = RenewalTheme.typography.rowSubtitle.withTnum().copy(fontWeight = FontWeight.SemiBold),
             color = Stitch.ink,
             textAlign = TextAlign.End,
             maxLines = 2

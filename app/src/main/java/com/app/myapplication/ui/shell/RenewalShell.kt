@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -55,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -75,7 +73,7 @@ import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppSnackbar
 import com.app.myapplication.ui.components.Ms
 import com.app.myapplication.ui.components.Stitch
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.localized
 import com.app.myapplication.ui.screens.AddEditScreen
 import com.app.myapplication.ui.screens.BillingScreen
@@ -404,18 +402,12 @@ internal fun AppNavigationBar(current: TopTab?, onSelect: (TopTab) -> Unit) {
                     label = {
                         Text(
                             text = stringResource(tab.labelRes),
-                            style = StitchType.sans(
-                                size = 11.5.sp,
-                                weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                lineHeight = 14.sp
+                            style = RenewalTheme.typography.navLabel.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                             ),
                             maxLines = 1,
                             softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 9.sp,
-                                maxFontSize = 11.5.sp,
-                                stepSize = 0.5.sp
-                            ),
+                            autoSize = AutoSizePresets.navLabel,
                             textAlign = TextAlign.Center
                         )
                     },
@@ -462,18 +454,12 @@ private fun AppNavigationRail(
                 label = {
                     Text(
                         text = stringResource(tab.labelRes),
-                        style = StitchType.sans(
-                            size = 11.5.sp,
-                            weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            lineHeight = 14.sp
+                        style = RenewalTheme.typography.navLabel.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         ),
                         maxLines = 1,
                         softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 9.sp,
-                            maxFontSize = 11.5.sp,
-                            stepSize = 0.5.sp
-                        ),
+                        autoSize = AutoSizePresets.navLabel,
                         textAlign = TextAlign.Center
                     )
                 },

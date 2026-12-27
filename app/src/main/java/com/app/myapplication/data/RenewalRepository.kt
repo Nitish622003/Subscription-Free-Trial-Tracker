@@ -176,13 +176,24 @@ class RenewalRepository(
         updateAllWidgets(appContext)
     }
 
-    suspend fun cancel(item: RenewalItem, reasonKey: String?) {
+    suspend fun cancel(item: RenewalItem, reasonKey: String?, note: String? = null) {
         val safeReason = reasonKey?.takeIf { it in CancellationSavings.ALL_REASONS }
+        val cleanNote = note?.trim()
+            ?.filter { !it.isISOControl() || it == '\n' || it == '\t' }
+            ?.takeIf { it.isNotEmpty() }
+        val updatedNotes = if (cleanNote == null) {
+            item.notes
+        } else {
+            val existing = item.notes?.trim().orEmpty()
+            val combined = if (existing.isEmpty()) cleanNote else "$existing\nCancel note: $cleanNote"
+            Validation.cleanNotes(combined.take(Validation.MAX_NOTES_LEN))
+        }
         val updated = stamped(
             item.copy(
                 isActive = false,
                 cancelledAtEpochDay = LocalDate.now().toEpochDay(),
-                cancelReason = safeReason
+                cancelReason = safeReason,
+                notes = updatedNotes
             )
         )
         dao.update(updated)
@@ -403,7 +414,7 @@ class RenewalRepository(
             recurrence: Recurrence,
             start: LocalDate,
             next: LocalDate,
-            payment: String = "Apple Pay \u00b7\u00b74821",
+            payment: String = "Apple Pay",
             active: Boolean = true,
             cancelledAt: LocalDate? = null,
             reason: String? = null,
@@ -462,7 +473,7 @@ class RenewalRepository(
                 recurrence = Recurrence.ONE_TIME,
                 start = today.minusDays(12),
                 next = today.plusDays(2),
-                payment = "Visa \u2022\u2022\u2022\u2022 4821"
+                payment = "Visa Card"
             )
         )
         // One-time so the overdue pass shows on Home without inflating monthly spend totals.

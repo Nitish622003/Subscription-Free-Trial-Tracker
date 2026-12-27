@@ -33,18 +33,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
 
 /**
  * Layer 2 button styles re-skinned to the Stitch pills: full-radius, 48dp minimum
  * touch height, emerald primary, emerald-pill tonal, hairline outline and crimson pill
- * danger. Typography is Manrope bold at 14sp.
+ * danger. Typography uses [RenewalTheme.typography.buttonLabel] / [RenewalTheme.typography.pillText].
  */
 enum class AppButtonStyle { PRIMARY, TONAL, OUTLINE, TEXT, DANGER, OBSIDIAN, CANVAS }
 
@@ -81,11 +78,7 @@ fun AppButton(
         Text(
             text = label,
             textAlign = TextAlign.Center,
-            style = StitchType.sans(
-                size = if (compact) 13.sp else 13.5.sp,
-                weight = FontWeight.SemiBold,
-                lineHeight = 18.sp
-            ),
+            style = if (compact) RenewalTheme.typography.pillText else RenewalTheme.typography.buttonLabel,
             maxLines = 1
         )
     }
@@ -154,9 +147,9 @@ fun AppButton(
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Stitch.obsidian,
-                contentColor = Stitch.onObsidian,
+                contentColor = Stitch.white,
                 disabledContainerColor = Stitch.obsidian.copy(alpha = 0.4f),
-                disabledContentColor = Stitch.onObsidian.copy(alpha = 0.6f)
+                disabledContentColor = Stitch.white
             ),
             contentPadding = contentPadding,
             content = content
@@ -233,8 +226,8 @@ fun AppFab(
     modifier: Modifier = Modifier,
     label: String? = null,
     compact: Boolean = false,
-    containerColor: Color = Stitch.emeraldSolid,
-    contentColor: Color = Stitch.onEmeraldSolid
+    containerColor: Color = Stitch.emerald,
+    contentColor: Color = Stitch.white
 ) {
     if (label != null) {
         ExtendedFloatingActionButton(

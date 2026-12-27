@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.ui.components.Ms
 import com.app.myapplication.ui.components.Stitch
@@ -37,7 +36,10 @@ import com.app.myapplication.ui.components.StitchButton
 import com.app.myapplication.ui.components.StitchButtonKind
 import com.app.myapplication.ui.components.StitchDialog
 import com.app.myapplication.ui.components.StitchPill
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.AutoSizePresets
+import com.app.myapplication.ui.theme.Layout
+import com.app.myapplication.ui.theme.RenewalTheme
+import com.app.myapplication.ui.theme.withTnum
 
 /** Ledger defaults chosen in the mock "Set up your ledger" onboarding card. */
 data class LedgerDefaults(
@@ -55,11 +57,11 @@ data class LedgerDefaults(
  */
 @Composable
 fun OnboardingCard(
-    initialName: String = "Nitish Rao",
+    initialName: String = "",
     onDismiss: () -> Unit,
     onSave: (LedgerDefaults) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName.ifBlank { "Nitish Rao" }) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var currency by rememberSaveable { mutableStateOf("USD") }
     var budget by rememberSaveable { mutableStateOf("60") }
     var alert by rememberSaveable { mutableStateOf("2d") }
@@ -78,12 +80,7 @@ fun OnboardingCard(
                 ) {
                     Text(
                         text = stringResource(R.string.onb_title),
-                        style = StitchType.display(
-                            size = 17.sp,
-                            weight = FontWeight.SemiBold,
-                            lineHeight = 22.sp,
-                            tracking = (-0.2).sp
-                        ),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink,
                         maxLines = 2
                     )
@@ -91,8 +88,7 @@ fun OnboardingCard(
                         text = stringResource(R.string.onb_quick_setup),
                         container = Stitch.emeraldPill,
                         content = Stitch.emeraldInk,
-                        textSize = 10.5.sp,
-                        weight = FontWeight.SemiBold,
+                        style = RenewalTheme.typography.microBadge,
                         horizontalPadding = 8.dp,
                         verticalPadding = 2.dp
                     )
@@ -100,7 +96,7 @@ fun OnboardingCard(
                 Spacer(Modifier.size(2.dp))
                 Text(
                     text = stringResource(R.string.onb_subtitle),
-                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.slate
                 )
             }
@@ -132,7 +128,7 @@ fun OnboardingCard(
         ) {
             Text(
                 text = stringResource(R.string.onb_display_name),
-                style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.fieldLabel,
                 color = Stitch.ink,
                 maxLines = 1
             )
@@ -140,8 +136,8 @@ fun OnboardingCard(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.weight(1f),
-                placeholder = "Nitish Rao",
-                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp).copy(textAlign = TextAlign.End)
+                placeholder = stringResource(R.string.auth_name_placeholder),
+                style = RenewalTheme.typography.fieldValue.copy(textAlign = TextAlign.End)
             )
         }
 
@@ -206,7 +202,7 @@ fun OnboardingCard(
                 )
                 Text(
                     text = stringResource(R.string.onb_biometric_lock),
-                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),
                     color = Stitch.ink,
                     maxLines = 2
                 )
@@ -248,7 +244,7 @@ fun OnboardingCard(
             ) {
                 Text(
                     text = stringResource(R.string.onb_skip),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -269,7 +265,7 @@ fun OnboardingCard(
                     }
                     onSave(
                         LedgerDefaults(
-                            displayName = name.trim().ifBlank { "Nitish Rao" },
+                            displayName = name.trim(),
                             currencyCode = currency,
                             monthlyBudgetMinor = budgetMinor,
                             leadDays = leadDays,
@@ -279,8 +275,8 @@ fun OnboardingCard(
                 },
                 modifier = Modifier.weight(1f),
                 kind = StitchButtonKind.EMERALD_INK,
-                textSize = 13.sp,
-                height = 40.dp,
+                style = RenewalTheme.typography.buttonLabel,
+                height = Layout.touchTarget,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp)
             )
         }
@@ -301,12 +297,7 @@ private fun OnboardingChoiceGroup(
     ) {
         Text(
             text = label.uppercase(),
-            style = StitchType.sans(
-                size = 11.sp,
-                weight = FontWeight.SemiBold,
-                lineHeight = 14.sp,
-                tracking = 1.0.sp
-            ),
+            style = RenewalTheme.typography.overline,
             color = Stitch.slate,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
@@ -329,14 +320,13 @@ private fun OnboardingChoiceGroup(
                         ) {
                             Text(
                                 text = text,
-                                style = StitchType.sans(
-                                    size = 12.sp,
-                                    weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    lineHeight = 16.sp,
-                                    tabular = true
+                                style = RenewalTheme.typography.pillText.withTnum().copy(
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                                 ),
                                 color = if (active) Stitch.card else Stitch.ink,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = AutoSizePresets.pill
                             )
                         }
                     }

@@ -27,12 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.app.myapplication.R
 import com.app.myapplication.auth.AuthErrorCodes
@@ -54,7 +52,6 @@ import com.app.myapplication.ui.localizedAuthError
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 
 /**
  * Shown on cold start when app lock is enabled, in the Stitch language: canvas
@@ -141,12 +138,7 @@ fun LockScreen(
                 Spacer(Modifier.height(Spacing.md))
                 Text(
                     text = stringResource(R.string.app_lock_title),
-                    style = StitchType.display(
-                        size = 23.sp,
-                        weight = FontWeight.SemiBold,
-                        lineHeight = 29.sp,
-                        tracking = (-0.3).sp
-                    ),
+                    style = RenewalTheme.typography.screenTitle,
                     color = Stitch.ink,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -154,7 +146,7 @@ fun LockScreen(
                 Spacer(Modifier.height(Spacing.xs))
                 StitchBody(
                     text = stringResource(R.string.app_lock_subtitle),
-                    size = 14.sp,
+                    style = RenewalTheme.typography.modalBody,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )

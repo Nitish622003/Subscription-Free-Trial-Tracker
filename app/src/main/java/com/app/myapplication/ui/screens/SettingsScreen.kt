@@ -38,7 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,7 +65,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
@@ -111,7 +109,8 @@ import com.app.myapplication.ui.components.StitchSettingRow
 import com.app.myapplication.ui.components.SurfaceCard
 import com.app.myapplication.ui.components.TrackPill
 import com.app.myapplication.ui.components.rememberDateFormatter
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.AutoSizePresets
+import com.app.myapplication.ui.theme.withTnum
 import com.app.myapplication.ui.components.WhitePill
 import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.components.InfoBanner
@@ -359,13 +358,11 @@ fun SettingsScreen(
         ) {
             Text(
                 text = stringResource(R.string.settings_title),
-                style = StitchType.display(
-                    size = 23.sp,
-                    weight = FontWeight.SemiBold,
-                    lineHeight = 29.sp,
-                    tracking = (-0.25).sp
-                ),
-                color = Stitch.ink
+                style = RenewalTheme.typography.screenTitle,
+                color = Stitch.ink,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = AutoSizePresets.screenTitle
             )
             WhitePill(text = "v" + BuildConfig.VERSION_NAME, content = Stitch.slate)
         }
@@ -434,12 +431,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.renewals_pro_title),
-                                style = StitchType.display(
-                                    size = 14.5.sp,
-                                    weight = FontWeight.SemiBold,
-                                    lineHeight = 19.sp,
-                                    tracking = (-0.1).sp
-                                ),
+                                style = RenewalTheme.typography.titleMedium,
                                 color = Stitch.white
                             )
                             Box(
@@ -452,12 +444,7 @@ fun SettingsScreen(
                                     text = proBadge.uppercase(),
                                     maxLines = 1,
                                     softWrap = false,
-                                    style = StitchType.sans(
-                                        size = 10.sp,
-                                        weight = FontWeight.SemiBold,
-                                        lineHeight = 13.sp,
-                                        tracking = 0.5.sp
-                                    ),
+                                    style = RenewalTheme.typography.microBadge,
                                     color = Stitch.onEmeraldSolid
                                 )
                             }
@@ -466,7 +453,7 @@ fun SettingsScreen(
                         StitchBody(
                             modifier = Modifier.padding(top = 2.dp),
                             text = proBody,
-                            size = 12.sp,
+                            style = RenewalTheme.typography.rowMetaBadge,
                             color = Stitch.white.copy(alpha = 0.70f),
                             tabular = true,
                             maxLines = 2
@@ -631,12 +618,7 @@ fun SettingsScreen(
                     trailingContent = {
                         Text(
                             text = cancelledValue,
-                            style = StitchType.sans(
-                                size = 12.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 16.sp,
-                                tabular = true
-                            ),
+                            style = RenewalTheme.typography.pillText.withTnum(),
                             color = Stitch.emeraldInk,
                             maxLines = 1
                         )
@@ -721,7 +703,7 @@ fun SettingsAccountScreen(
                         icon = AppIcons.User,
                         size = 48.dp,
                         container = Stitch.obsidian,
-                        content = Stitch.slate,
+                        content = Stitch.onObsidian,
                         iconSize = 22.dp
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
@@ -760,7 +742,7 @@ fun SettingsAccountScreen(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                         Text(
                             text = resolvedName,
-                            style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp),
+                            style = RenewalTheme.typography.titleLarge,
                             color = Stitch.ink,
                             maxLines = 2
                         )
@@ -933,13 +915,13 @@ fun SettingsPremiumScreen(
                         text = stringResource(
                             if (isPremium) R.string.pro_badge_active else R.string.pro_badge_free
                         ).uppercase(),
-                        style = StitchType.sans(10.5.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.5.sp),
+                        style = RenewalTheme.typography.microBadge,
                         color = Stitch.onEmeraldSolid
                     )
                 }
                 Text(
                     text = stringResource(R.string.paywall_google_play_label),
-                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.white.copy(alpha = 0.70f)
                 )
             }
@@ -950,7 +932,7 @@ fun SettingsPremiumScreen(
                 } else {
                     stringResource(R.string.premium_settings_free)
                 },
-                style = StitchType.display(21.sp, FontWeight.SemiBold, lineHeight = 27.sp, tracking = (-0.25).sp),
+                style = RenewalTheme.typography.subScreenTitle,
                 color = Stitch.white
             )
             Spacer(Modifier.height(Spacing.xxs))
@@ -960,7 +942,7 @@ fun SettingsPremiumScreen(
                 } else {
                     stringResource(R.string.premium_settings_free_body, FreePremiumManager.FREE_ITEM_LIMIT)
                 },
-                size = 12.5.sp,
+                style = RenewalTheme.typography.rowSubtitle,
                 color = Stitch.white.copy(alpha = 0.70f)
             )
         }
@@ -1282,7 +1264,7 @@ fun SettingsAppearanceScreen(
                 stringResource(R.string.theme_dark),
                 stringResource(R.string.theme_system)
             ),
-            selectedIndex = modes.indexOf(themeMode).coerceAtLeast(2),
+            selectedIndex = modes.indexOf(themeMode).let { if (it < 0) 2 else it },
             onSelect = { index -> scope.launch { vm.settings.setThemeMode(modes[index]) } },
             modifier = Modifier.fillMaxWidth()
         )
@@ -1534,7 +1516,7 @@ fun SettingsDefaultsScreen(
     val monthlyBudgetMinor by vm.settings.monthlyBudgetMinor.collectAsStateWithLifecycle(initialValue = 0L)
     val lead by vm.settings.defaultLeadDays.collectAsStateWithLifecycle(initialValue = 2)
     val unusedDays by vm.settings.unusedCheckDays.collectAsStateWithLifecycle(initialValue = 30)
-    val weekStartMonday by vm.settings.weekStartMonday.collectAsStateWithLifecycle(initialValue = true)
+    val weekStartMonday by vm.settings.weekStartMonday.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
 
     var leadStatus by remember { mutableStateOf<String?>(null) }
@@ -1577,7 +1559,7 @@ fun SettingsDefaultsScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.budget_section),
-                        style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                        style = RenewalTheme.typography.rowTitle,
                         color = Stitch.ink,
                         modifier = Modifier.weight(1f),
                         maxLines = 2
@@ -1600,10 +1582,11 @@ fun SettingsDefaultsScreen(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "−",
-                                style = StitchType.sans(15.sp, FontWeight.SemiBold, lineHeight = 18.sp),
-                                color = Stitch.ink
+                            Icon(
+                                imageVector = Ms.Remove,
+                                contentDescription = stringResource(R.string.settings_decrease_cap_desc),
+                                tint = Stitch.ink,
+                                modifier = Modifier.size(Layout.iconMedium)
                             )
                         }
                         Text(
@@ -1612,7 +1595,7 @@ fun SettingsDefaultsScreen(
                             } else {
                                 stringResource(R.string.settings_pref_no_cap)
                             },
-                            style = StitchType.sans(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                            style = RenewalTheme.typography.rowAmount,
                             color = Stitch.ink,
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -1636,7 +1619,7 @@ fun SettingsDefaultsScreen(
                         ) {
                             Icon(
                                 imageVector = Ms.Add,
-                                contentDescription = stringResource(R.string.budget_amount_label),
+                                contentDescription = stringResource(R.string.settings_increase_cap_desc),
                                 tint = Stitch.ink,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2622,7 +2605,7 @@ private fun SegmentedRowBox(
 private fun SettingsSectionHeader(text: String) {
     Text(
         text = text.uppercase(),
-        style = StitchType.sans(11.5.sp, FontWeight.SemiBold, lineHeight = 15.sp, tracking = 0.7.sp),
+        style = RenewalTheme.typography.overline,
         color = Stitch.slate,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
     )
@@ -2645,7 +2628,7 @@ private fun SettingsSelectRow(
     ) {
         Text(
             text = title,
-            style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+            style = RenewalTheme.typography.rowTitle,
             color = Stitch.ink,
             modifier = Modifier.weight(1f),
             maxLines = 2
@@ -2658,7 +2641,7 @@ private fun SettingsSelectRow(
         ) {
             Text(
                 text = value,
-                style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowMetaBadge,
                 color = Stitch.ink,
                 maxLines = 1
             )
@@ -2682,14 +2665,14 @@ private fun SettingsValueRow(
     ) {
         Text(
             text = title,
-            style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+            style = RenewalTheme.typography.rowTitle,
             color = Stitch.ink,
             modifier = Modifier.weight(1f),
             maxLines = 2
         )
         Text(
             text = value,
-            style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
+            style = RenewalTheme.typography.rowMetaBadge,
             color = valueColor,
             maxLines = 1
         )
@@ -3081,12 +3064,12 @@ private fun LogoutConfirmCard(
                 ) {
                     Text(
                         text = stringResource(R.string.logout_confirm_title),
-                        style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink
                     )
                     Text(
                         text = stringResource(R.string.logout_confirm_body),
-                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 19.sp),
+                        style = RenewalTheme.typography.modalBody,
                         color = Stitch.slate
                     )
                 }
@@ -3125,20 +3108,20 @@ private fun LogoutConfirmCard(
             ) {
                 Text(
                     text = initials,
-                    style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 13.sp),
+                    style = RenewalTheme.typography.microBadge.copy(fontWeight = FontWeight.Bold),
                     color = Stitch.card
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = displayName,
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                    style = RenewalTheme.typography.rowTitle,
                     color = Stitch.ink,
                     maxLines = 1
                 )
                 Text(
                     text = email,
-                    style = StitchType.sans(11.5.sp, FontWeight.Normal, lineHeight = 15.sp),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.slate,
                     maxLines = 1
                 )
@@ -3160,7 +3143,7 @@ private fun LogoutConfirmCard(
             ) {
                 Text(
                     text = stringResource(R.string.cancel_label),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.ink
                 )
             }
@@ -3175,7 +3158,7 @@ private fun LogoutConfirmCard(
             ) {
                 Text(
                     text = stringResource(R.string.sign_out),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.onCrimsonSolid
                 )
             }

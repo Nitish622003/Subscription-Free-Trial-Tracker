@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,17 +64,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.RenewalAnchor
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.LocalReducedMotion
 import com.app.myapplication.ui.theme.Motion
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -205,7 +203,7 @@ data class TrendPoint(
 
 /**
  * Mock-matched interactive line/area chart: emerald curve with faded area fill,
- * dashed $60 cap reference line, crosshair, halo, floating tooltip pill and an
+ * optional dashed cap reference line, crosshair, halo, floating tooltip pill and an
  * x-axis selector row. Tap or drag horizontally to scrub between points.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -221,7 +219,7 @@ fun ForecastChart(
     valueFormatter: (Long) -> String = { it.toString() },
     series: List<ForecastSeries> = emptyList(),
     markerBackground: Color = Stitch.card,
-    capMinor: Long = 6000L,
+    capMinor: Long = 0L,
     points: List<TrendPoint> = emptyList(),
     selectedIndex: Int = 0,
     onSelect: (Int) -> Unit = {},
@@ -272,7 +270,7 @@ fun ForecastChart(
                             active.key,
                             valueFormatter(active.amountMinor)
                         ),
-                        style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                        style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                         color = card,
                         maxLines = 1
                     )
@@ -286,14 +284,16 @@ fun ForecastChart(
         ) {
             Text(
                 text = hintText.ifBlank { stringResource(R.string.insights_trend_drag_hint) },
-                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                style = RenewalTheme.typography.compactCardMeta,
                 color = slate
             )
-            Text(
-                text = capLabel.ifBlank { stringResource(R.string.insights_cap_short) },
-                style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
-                color = slate
-            )
+            if (capMinor > 0L && capLabel.isNotBlank()) {
+                Text(
+                    text = capLabel,
+                    style = RenewalTheme.typography.compactCardMeta,
+                    color = slate
+                )
+            }
         }
         Canvas(
             modifier = Modifier
@@ -316,14 +316,16 @@ fun ForecastChart(
             val sy = h / 116f
             fun px(x: Float) = x * sx
             fun py(y: Float) = y * sy
-            // Dashed $60 cap line & subtle baseline
-            drawLine(
-                color = ink.copy(alpha = 0.14f),
-                start = Offset(px(8f), py(16f)),
-                end = Offset(px(312f), py(16f)),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
-            )
+            // Dashed cap line (only when capMinor > 0) & subtle baseline
+            if (capMinor > 0L) {
+                drawLine(
+                    color = ink.copy(alpha = 0.14f),
+                    start = Offset(px(8f), py(16f)),
+                    end = Offset(px(312f), py(16f)),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
+                )
+            }
             drawLine(
                 color = ink.copy(alpha = 0.06f),
                 start = Offset(px(8f), py(104f)),
@@ -423,20 +425,14 @@ fun ForecastChart(
                     ) {
                         Text(
                             text = point.short,
-                            style = StitchType.sans(
-                                12.sp,
-                                if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                                lineHeight = 16.sp
+                            style = RenewalTheme.typography.rowMetaBadge.copy(
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
                             ),
                             color = if (isActive) ink else slate,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 8.5.sp,
-                                maxFontSize = 12.sp,
-                                stepSize = 0.5.sp
-                            )
+                            autoSize = AutoSizePresets.chartAxis
                         )
                     }
                 }

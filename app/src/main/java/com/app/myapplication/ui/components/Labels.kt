@@ -11,12 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
@@ -24,12 +21,7 @@ import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.Recurrence
 import com.app.myapplication.domain.RenewalCategory
-import com.app.myapplication.ui.theme.ARGB_BLACK
-import com.app.myapplication.ui.theme.ARGB_WHITE
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
-import com.app.myapplication.ui.theme.blendArgb
 import com.app.myapplication.ui.theme.toColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -212,7 +204,7 @@ fun CountPill(count: Int, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = count.toString(),
-            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tabular = true),
+            style = RenewalTheme.typography.microBadge,
             color = Stitch.slate
         )
     }

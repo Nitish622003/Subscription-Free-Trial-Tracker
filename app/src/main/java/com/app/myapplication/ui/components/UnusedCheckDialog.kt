@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,15 +36,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.data.RenewalItem
 import com.app.myapplication.domain.DateUtils
 import com.app.myapplication.domain.MoneyUtils
 import com.app.myapplication.domain.SpendCalculator
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.HapticSemantic
+import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.withTnum
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -101,7 +102,7 @@ fun UnusedCheckDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.unused_section_title),
-                        style = StitchType.display(16.5.sp, FontWeight.SemiBold, lineHeight = 21.sp, tracking = (-0.2).sp),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -109,7 +110,7 @@ fun UnusedCheckDialog(
                 }
                 Text(
                     text = stringResource(R.string.unused_subtitle, idleDaysThreshold),
-                    style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                    style = RenewalTheme.typography.rowSubtitle,
                     color = Stitch.slate
                 )
             }
@@ -141,7 +142,7 @@ fun UnusedCheckDialog(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.unused_monthly_bill),
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.white.copy(alpha = 0.68f)
                     )
                     Row(
@@ -150,26 +151,27 @@ fun UnusedCheckDialog(
                     ) {
                         Text(
                             text = MoneyUtils.format(baselineMonthly, currencyCode),
-                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true).copy(
+                            style = RenewalTheme.typography.rowMetaBadge.copy(
                                 textDecoration = TextDecoration.LineThrough
                             ),
                             color = Stitch.white.copy(alpha = 0.45f)
                         )
-                        Text(
-                            text = "→",
-                            style = StitchType.sans(12.sp, FontWeight.Normal),
-                            color = Stitch.white.copy(alpha = 0.55f)
+                        Icon(
+                            imageVector = Ms.ArrowForward,
+                            contentDescription = null,
+                            tint = Stitch.white.copy(alpha = 0.55f),
+                            modifier = Modifier.size(Layout.iconSmall)
                         )
                         Text(
                             text = MoneyUtils.format(afterMonthlyMinor, currencyCode),
-                            style = StitchType.display(22.sp, FontWeight.Bold, lineHeight = 26.sp, tabular = true),
+                            style = RenewalTheme.typography.moneyLarge,
                             color = Stitch.white,
                             maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = 22.sp, stepSize = 0.5.sp)
+                            autoSize = AutoSizePresets.modalHighlight
                         )
                         Text(
                             text = stringResource(R.string.stats_per_month_short),
-                            style = StitchType.sans(11.5.sp, FontWeight.Normal, lineHeight = 15.sp),
+                            style = RenewalTheme.typography.compactCardMeta,
                             color = Stitch.white.copy(alpha = 0.68f),
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
@@ -178,19 +180,19 @@ fun UnusedCheckDialog(
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.unused_you_save),
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.white.copy(alpha = 0.68f)
                     )
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "+${MoneyUtils.format(yearlySavedMinor, currencyCode)}",
-                            style = StitchType.display(16.5.sp, FontWeight.SemiBold, lineHeight = 20.sp, tabular = true),
+                            style = RenewalTheme.typography.rowAmount,
                             color = Stitch.white,
                             maxLines = 1
                         )
                         Text(
                             text = stringResource(R.string.unused_per_year),
-                            style = StitchType.sans(11.sp, FontWeight.Medium),
+                            style = RenewalTheme.typography.compactCardMeta,
                             color = Stitch.white.copy(alpha = 0.68f)
                         )
                     }
@@ -225,7 +227,7 @@ fun UnusedCheckDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ServiceMonogram(name = item.name, size = 36.dp)
+                    ServiceMonogram(name = item.name, size = 36.dp, category = item.category)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -233,20 +235,20 @@ fun UnusedCheckDialog(
                         ) {
                             Text(
                                 text = item.name,
-                                style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                style = RenewalTheme.typography.rowTitle,
                                 color = Stitch.ink,
                                 modifier = Modifier.weight(1f, fill = false),
                                 maxLines = 1
                             )
                             Text(
                                 text = "${MoneyUtils.format(monthly, currencyCode)}${stringResource(R.string.stats_per_month_short)}",
-                                style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                                style = RenewalTheme.typography.rowMetaBadge.copy(fontWeight = FontWeight.SemiBold),
                                 color = Stitch.slate
                             )
                         }
                         Text(
                             text = metaText,
-                            style = StitchType.sans(11.5.sp, FontWeight.Normal, lineHeight = 15.sp, tabular = true),
+                            style = RenewalTheme.typography.rowSubtitle.withTnum(),
                             color = Stitch.slate,
                             maxLines = 2
                         )
@@ -262,7 +264,7 @@ fun UnusedCheckDialog(
                     ) {
                         Text(
                             text = stringResource(if (isCancel) R.string.unused_cancel_action else R.string.unused_keep_action),
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                            style = RenewalTheme.typography.pillText,
                             color = if (isCancel) Stitch.crimsonInk else Stitch.slate,
                             maxLines = 1
                         )
@@ -307,7 +309,7 @@ fun UnusedCheckDialog(
                         ) {
                             Text(
                                 text = label,
-                                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                                style = RenewalTheme.typography.microBadge,
                                 color = if (active) Stitch.onObsidian else Stitch.slate
                             )
                         }
@@ -327,7 +329,7 @@ fun UnusedCheckDialog(
                         )
                         Text(
                             text = stringResource(R.string.unused_keep_action),
-                            style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp),
+                            style = RenewalTheme.typography.compactCardMeta,
                             color = Stitch.slate
                         )
                     }
@@ -340,7 +342,7 @@ fun UnusedCheckDialog(
                         )
                         Text(
                             text = stringResource(R.string.unused_cancel_action),
-                            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp),
+                            style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                             color = Stitch.emeraldInk
                         )
                     }
@@ -369,19 +371,19 @@ fun UnusedCheckDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.unused_month_label, m),
-                        style = StitchType.display(12.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                        style = RenewalTheme.typography.pillText,
                         color = Stitch.ink,
                         maxLines = 1
                     )
                     Text(
                         text = stringResource(R.string.unused_keep_amount, MoneyUtils.format(keepCum, currencyCode)),
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 14.sp, tabular = true),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.slate,
                         maxLines = 1
                     )
                     Text(
                         text = stringResource(R.string.unused_cancel_amount, MoneyUtils.format(cancelCum, currencyCode)),
-                        style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tabular = true),
+                        style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                         color = Stitch.emeraldInk,
                         maxLines = 1
                     )
@@ -449,7 +451,9 @@ fun UnusedCheckDialog(
                         Spacer(Modifier.height(3.dp))
                         Text(
                             text = "M$col",
-                            style = StitchType.sans(9.sp, if (active) FontWeight.Bold else FontWeight.Medium, lineHeight = 11.sp, tabular = true),
+                            style = RenewalTheme.typography.microBadge.copy(
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            ),
                             color = if (active) Stitch.ink else Stitch.slate,
                             maxLines = 1
                         )
@@ -488,10 +492,10 @@ fun UnusedCheckDialog(
             ) {
                 Text(
                     text = stringResource(R.string.unused_cancel_selected, selectedItems.size),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = if (selectedItems.isNotEmpty()) Stitch.onCrimsonSolid else Stitch.slate,
                     maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.5.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+                    autoSize = AutoSizePresets.button
                 )
             }
         }

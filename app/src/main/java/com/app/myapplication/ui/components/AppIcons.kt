@@ -1,5 +1,6 @@
 package com.app.myapplication.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
@@ -9,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import com.app.myapplication.R
 import com.app.myapplication.domain.RenewalCategory
 
 private fun strokeIcon(
@@ -615,4 +617,21 @@ fun categoryIcon(categoryKey: String): ImageVector = when (categoryKey) {
     "WARRANTY" -> AppIcons.Shield
     "INSURANCE" -> AppIcons.Umbrella
     else -> AppIcons.Tag
+}
+
+/** Vector drawable resource covering all 14 [RenewalCategory] entries for [ServiceMonogram] fallbacks. */
+@DrawableRes
+fun categoryDrawableRes(category: RenewalCategory?): Int = when (category) {
+    RenewalCategory.SUBSCRIPTION, RenewalCategory.OTHER, null -> R.drawable.ic_cat_subscription
+    RenewalCategory.TRIAL -> R.drawable.ic_cat_trial
+    RenewalCategory.WARRANTY -> R.drawable.ic_cat_warranty
+    RenewalCategory.INSURANCE -> R.drawable.ic_cat_insurance
+    RenewalCategory.ENTERTAINMENT -> R.drawable.ic_cat_entertainment
+    RenewalCategory.PRODUCTIVITY -> R.drawable.ic_cat_productivity
+    RenewalCategory.PRODUCTIVITY_AI, RenewalCategory.AI_ASSISTANT -> R.drawable.ic_cat_ai
+    RenewalCategory.CLOUD_STORAGE -> R.drawable.ic_cat_cloud
+    RenewalCategory.UTILITIES -> R.drawable.ic_cat_utilities
+    RenewalCategory.SECURITY -> R.drawable.ic_cat_security
+    RenewalCategory.PHOTOGRAPHY -> R.drawable.ic_cat_photography
+    RenewalCategory.HEALTH -> R.drawable.ic_cat_health
 }

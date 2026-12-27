@@ -38,15 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.app.myapplication.R
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -76,13 +72,13 @@ fun AppDialog(
             }
             Text(
                 text = title,
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
         }
         Text(
             text = body,
-            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 19.sp),
+            style = RenewalTheme.typography.modalBody,
             color = Stitch.slate
         )
         if (extraContent != null) {
@@ -166,7 +162,9 @@ fun AppMenuItem(
         text = {
             Text(
                 text = text,
-                style = StitchType.sans(13.sp, FontWeight.Medium),
+                style = RenewalTheme.typography.rowSubtitle.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                ),
                 color = if (enabled) Stitch.ink else Stitch.slate,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

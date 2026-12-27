@@ -695,7 +695,7 @@
         <string name="home_due_today">Vence hoje</string>
         <string name="home_due_in_days">Vence em %1$dd</string>
         <string name="home_payment_method">Método de pagamento</string>
-        <string name="home_payment_method_value">Visa •••• 4821</string>
+        <string name="home_payment_method_value">Não definido</string>
         <string name="home_renewal_amount">Valor da renovação</string>
         <string name="home_pass_amount">%1$s / %2$s</string>
         <string name="home_billing_auto_renews">Renova automaticamente em %1$s</string>
@@ -824,7 +824,7 @@
     <string name="hub_backup_never">Nunca</string>
 
     <string name="full_name_label">Nome completo</string>
-    <string name="auth_name_placeholder">Nitish Rao</string>
+    <string name="auth_name_placeholder">Lucas Almeida</string>
     <string name="email_placeholder">voce@dominio.com</string>
     <string name="password_placeholder">Pelo menos 8 caracteres</string>
     <string name="auth_biometrics">Biometria</string>
@@ -995,4 +995,65 @@
     <string name="settings_backup_local_badge">Local</string>
     <string name="settings_backup_wifi_only">Somente Wi-Fi · Local</string>
     <string name="settings_backup_export_header">Exportar e modelos</string>
+
+    <!-- Detail, Drafts, Calendar & Insights localized labels -->
+    <string name="detail_payment_not_set">Não definido</string>
+    <string name="detail_edit_details">Editar detalhes</string>
+    <string name="detail_mark_used">Marcar como usado</string>
+    <string name="detail_cancel_subscription">Cancelar assinatura</string>
+    <string name="detail_billing_amount">Valor da cobrança</string>
+    <string name="detail_annualized">Anualizado</string>
+    <string name="detail_next_billing_date">Próxima data de cobrança</string>
+    <string name="detail_payment_method">Forma de pagamento</string>
+    <string name="detail_started_on">Iniciado em</string>
+    <string name="detail_total_spent">Total gasto até hoje</string>
+    <string name="detail_renewal_alert">Alerta de renovação</string>
+    <string name="detail_reason_to_cancel">Motivo do cancelamento</string>
+    <string name="detail_optional">Opcional</string>
+    <string name="detail_cancel_note_hint">Adicione uma nota rápida (opcional)...</string>
+    <string name="detail_keep_plan">Manter plano</string>
+    <string name="detail_confirm_cancel">Confirmar cancelamento</string>
+    <string name="detail_reason_too_expensive">Muito caro</string>
+    <string name="detail_reason_not_used">Não uso o suficiente</string>
+    <string name="detail_reason_switched">Troquei de app</string>
+    <string name="detail_reason_temporary_pause">Pausa temporária</string>
+    <string name="detail_alert_on_day">No dia da renovação</string>
+    <string name="detail_alert_one_day">1 dia antes</string>
+    <string name="detail_alert_days_before">%1$d dias antes</string>
+
+    <string name="drafts_trial_tag">Teste grátis · %1$s</string>
+    <string name="drafts_saved_template_tag">Modelo salvo</string>
+    <string name="drafts_auto_saved_mins">Salvo automaticamente há %1$dm</string>
+    <string name="drafts_auto_saved_hours">Salvo automaticamente há %1$dh</string>
+    <string name="drafts_auto_saved_days">Salvo automaticamente há %1$dd</string>
+    <string name="drafts_untitled">Rascunho sem título</string>
+    <string name="drafts_use_action">Usar rascunho</string>
+    <string name="drafts_copy_action">Copiar</string>
+    <string name="drafts_copy_name_format">%1$s (Cópia)</string>
+    <string name="drafts_delete_single_title">Excluir &quot;%1$s&quot;?</string>
+    <string name="drafts_delete_single_subtitle">Não é possível desfazer após excluir.</string>
+    <string name="drafts_delete_multiple_subtitle">Não é possível desfazer após excluir.</string>
+
+    <string name="calendar_legend_urgent">Teste / Atrasado</string>
+    <string name="calendar_scheduled_count">%1$d agendados</string>
+    <string name="calendar_rest_of_month">Restante de %1$s</string>
+    <string name="calendar_no_renewals">Sem renovações</string>
+    <string name="calendar_clear_day">Dia livre</string>
+    <string name="calendar_add_pill">+ Adicionar</string>
+    <string name="calendar_free_trial_converts">Teste grátis converte</string>
+    <plurals name="calendar_renewals_trailing">
+        <item quantity="one">%1$d renovação · %2$s</item>
+        <item quantity="other">%1$d renovações · %2$s</item>
+    </plurals>
+    <plurals name="calendar_renewals_only">
+        <item quantity="one">%1$d renovação</item>
+        <item quantity="other">%1$d renovações</item>
+    </plurals>
+
+    <string name="insights_budget_cap_label">Limite %1$s</string>
+    <string name="insights_no_history">Nenhum histórico de pagamentos registrado ainda.</string>
+    <string name="insights_range_1m">1M</string>
+    <string name="insights_range_6m">6M</string>
+    <string name="insights_range_1y">1A</string>
+    <string name="insights_range_all">Tudo</string>
 </resources>

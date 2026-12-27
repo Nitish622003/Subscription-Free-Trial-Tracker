@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -27,21 +26,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
-import com.app.myapplication.ui.theme.StitchType
 
 /**
- * Stitch list row: 40dp monogram/icon tile, Manrope 14sp bold title, Inter 12sp
- * slate subtitle, optional tabular trailing value and chevron. Enforces a 48dp
- * minimum target, supports long-press multi-select with haptics and exposes the
- * selected state to accessibility services.
+ * Stitch list row: 40dp monogram/icon tile, [RenewalTheme.typography.rowTitle],
+ * [RenewalTheme.typography.rowSubtitle], optional tabular trailing value and chevron.
+ * Enforces a 48dp minimum target, supports long-press multi-select with haptics
+ * and exposes the selected state to accessibility services.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,14 +54,14 @@ fun ListRow(
     enabled: Boolean = true,
     selected: Boolean = false,
     minHeight: Dp = Layout.touchTarget,
-    titleStyle: TextStyle = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
-    subtitleStyle: TextStyle = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+    titleStyle: TextStyle = RenewalTheme.typography.rowTitle,
+    subtitleStyle: TextStyle = RenewalTheme.typography.rowSubtitle,
     titleMaxLines: Int = 2,
     subtitleMaxLines: Int = 2,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     titleColor: Color? = null,
-    trailingStyle: TextStyle = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
+    trailingStyle: TextStyle = RenewalTheme.typography.rowMetaBadge,
     trailingColor: Color? = null,
     horizontalPadding: Dp = 16.dp
 ) {
@@ -120,18 +117,13 @@ fun ListRow(
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val singleWordOrSingleLine = titleMaxLines <= 1 || ' ' !in title.trim()
-            val maxTitleFont = if (titleStyle.fontSize.value > 0f) titleStyle.fontSize else 14.sp
             Text(
                 text = title,
                 style = titleStyle,
                 color = resolvedTitleColor,
                 maxLines = if (singleWordOrSingleLine) 1 else titleMaxLines,
                 softWrap = !singleWordOrSingleLine,
-                autoSize = if (singleWordOrSingleLine) {
-                    TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = maxTitleFont, stepSize = 0.5.sp)
-                } else {
-                    null
-                },
+                autoSize = if (singleWordOrSingleLine) AutoSizePresets.rowTitle else null,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrEmpty()) {
@@ -151,7 +143,7 @@ fun ListRow(
                 color = resolvedTrailingColor,
                 maxLines = 1,
                 softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+                autoSize = AutoSizePresets.rowTrailing
             )
         }
         trailingContent?.invoke()

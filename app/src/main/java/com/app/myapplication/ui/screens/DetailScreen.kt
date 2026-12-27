@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -57,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.os.ConfigurationCompat
@@ -88,37 +86,14 @@ import com.app.myapplication.ui.components.categoryLabel
 import com.app.myapplication.ui.components.recurrenceLabel
 import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.components.rowShape
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
-import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.theme.withTnum
 import java.time.LocalDate
 import java.util.Locale
-
-// Mock-only copy that does not yet have a localized resource entry.
-private const val LABEL_EDIT_DETAILS = "Edit details"
-private const val LABEL_MARK_USED = "Mark used"
-private const val LABEL_CANCEL_SUBSCRIPTION = "Cancel subscription"
-private const val LABEL_BILLING_AMOUNT = "Billing amount"
-private const val LABEL_ANNUALIZED = "Annualized"
-private const val LABEL_NEXT_BILLING_DATE = "Next billing date"
-private const val LABEL_PAYMENT_METHOD = "Payment method"
-private const val LABEL_STARTED_ON = "Started on"
-private const val LABEL_TOTAL_SPENT = "Total spent to date"
-private const val LABEL_RENEWAL_ALERT = "Renewal alert"
-private const val LABEL_REASON_TO_CANCEL = "Reason to cancel"
-private const val LABEL_OPTIONAL = "Optional"
-private const val LABEL_NOTE_HINT = "Add a quick note (optional)..."
-private const val LABEL_KEEP_PLAN = "Keep plan"
-private const val LABEL_CONFIRM_CANCEL = "Confirm cancel"
-private const val AUTO_PAY_SUFFIX = "Auto-pay"
-private const val DEFAULT_PAYMENT_METHOD = "Apple Pay ··4821"
-private const val REASON_LABEL_TOO_EXPENSIVE = "Too expensive"
-private const val REASON_LABEL_NOT_USED = "Not using enough"
-private const val REASON_LABEL_SWITCHED = "Switched app"
-private const val REASON_LABEL_TEMPORARY_PAUSE = "Temporary pause"
 
 private val ENTERTAINMENT_HINTS = listOf(
     "netflix", "spotify", "disney", "hulu", "youtube", "hbo", "apple tv", "paramount", "peacock"
@@ -278,7 +253,7 @@ fun DetailScreen(
                 onConfirm = {
                     showCancelDialog = false
                     haptics.perform(HapticSemantic.Destructive)
-                    vm.cancel(dialogItem, selectedReason)
+                    vm.cancel(dialogItem, selectedReason, cancelNote)
                 }
             )
         }
@@ -337,16 +312,11 @@ private fun DetailHeader(
             )
             Text(
                 text = item.name,
-                style = StitchType.display(
-                    size = 19.sp,
-                    weight = FontWeight.SemiBold,
-                    lineHeight = 24.sp,
-                    tracking = (-0.2).sp
-                ),
+                style = RenewalTheme.typography.subScreenTitle,
                 color = Stitch.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 19.sp, stepSize = 0.5.sp),
+                autoSize = AutoSizePresets.subScreenTitle,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -468,23 +438,18 @@ private fun SummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                ServiceMonogram(name = item.name, size = 48.dp, textSize = 19.sp)
+                ServiceMonogram(name = item.name, size = 48.dp, category = item.category)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.name,
-                        style = StitchType.display(
-                            size = 17.sp,
-                            weight = FontWeight.SemiBold,
-                            lineHeight = 22.sp,
-                            tracking = (-0.15).sp
-                        ),
+                        style = RenewalTheme.typography.modalTitle,
                         color = Stitch.ink,
                         maxLines = 2
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
+                        style = RenewalTheme.typography.rowSubtitle,
                         color = Stitch.slate,
                         maxLines = 3
                     )
@@ -503,9 +468,9 @@ private fun SummaryCard(
                         text = if (item.category == RenewalCategory.TRIAL) {
                             stringResource(R.string.mark_trial_ended)
                         } else {
-                            LABEL_MARK_USED
+                            stringResource(R.string.detail_mark_used)
                         },
-                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                        style = RenewalTheme.typography.pillText,
                         color = Stitch.ink,
                         maxLines = 1
                     )
@@ -527,8 +492,8 @@ private fun SummaryCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = LABEL_BILLING_AMOUNT,
-                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                    text = stringResource(R.string.detail_billing_amount),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.slate
                 )
                 Spacer(Modifier.height(2.dp))
@@ -536,13 +501,7 @@ private fun SummaryCard(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = MoneyUtils.format(item.costMinor, currencyCode),
-                            style = StitchType.display(
-                                size = 28.sp,
-                                weight = FontWeight.Bold,
-                                lineHeight = 31.sp,
-                                tracking = (-0.35).sp,
-                                tabular = true
-                            ),
+                            style = RenewalTheme.typography.amountInput,
                             color = Stitch.ink,
                             maxLines = 1
                         )
@@ -550,7 +509,7 @@ private fun SummaryCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = cycleSuffix,
-                                style = StitchType.sans(13.5.sp, FontWeight.Medium, lineHeight = 18.sp),
+                                style = RenewalTheme.typography.modalBody.copy(fontWeight = FontWeight.Medium),
                                 color = Stitch.slate,
                                 maxLines = 1,
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -560,12 +519,7 @@ private fun SummaryCard(
                 } else {
                     Text(
                         text = stringResource(R.string.free_label),
-                        style = StitchType.display(
-                            size = 28.sp,
-                            weight = FontWeight.Bold,
-                            lineHeight = 31.sp,
-                            tracking = (-0.35).sp
-                        ),
+                        style = RenewalTheme.typography.amountInput,
                         color = Stitch.ink,
                         maxLines = 1
                     )
@@ -573,14 +527,14 @@ private fun SummaryCard(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = LABEL_ANNUALIZED,
-                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                    text = stringResource(R.string.detail_annualized),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.slate
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = annualizedText,
-                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
+                    style = RenewalTheme.typography.rowAmount,
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -608,28 +562,32 @@ private fun PlanDetailsSection(
     val alertLeadDays = item.reminderLeads.minOrNull() ?: item.reminderLeadDays
     val rows = listOf(
         DetailRowSpec(
-            label = LABEL_NEXT_BILLING_DATE,
+            label = stringResource(R.string.detail_next_billing_date),
             value = LocalDate.ofEpochDay(item.nextRenewalEpochDay).format(dateFormatter)
         ),
         DetailRowSpec(
             label = stringResource(R.string.detail_billing_cycle_label),
-            value = stringResource(R.string.meta_pair, recurrenceLabel(item.recurrence), AUTO_PAY_SUFFIX)
+            value = stringResource(
+                R.string.meta_pair,
+                recurrenceLabel(item.recurrence),
+                stringResource(R.string.home_auto_pay)
+            )
         ),
         DetailRowSpec(
-            label = LABEL_PAYMENT_METHOD,
-            value = item.paymentMethod.ifBlank { DEFAULT_PAYMENT_METHOD }
+            label = stringResource(R.string.detail_payment_method),
+            value = item.paymentMethod.ifBlank { stringResource(R.string.detail_payment_not_set) }
         ),
         DetailRowSpec(
-            label = LABEL_STARTED_ON,
+            label = stringResource(R.string.detail_started_on),
             value = LocalDate.ofEpochDay(item.startEpochDay).format(dateFormatter)
         ),
         DetailRowSpec(
-            label = LABEL_TOTAL_SPENT,
+            label = stringResource(R.string.detail_total_spent),
             value = MoneyUtils.format(totalSpentMinor, currencyCode),
             money = true
         ),
         DetailRowSpec(
-            label = LABEL_RENEWAL_ALERT,
+            label = stringResource(R.string.detail_renewal_alert),
             value = renewalAlertText(alertLeadDays),
             accent = true
         )
@@ -646,13 +604,13 @@ private fun PlanDetailsSection(
         ) {
             Text(
                 text = stringResource(R.string.detail_plan_details),
-                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                style = RenewalTheme.typography.sectionHeading,
                 color = Stitch.ink,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             Text(
-                text = LABEL_EDIT_DETAILS,
-                style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                text = stringResource(R.string.detail_edit_details),
+                style = RenewalTheme.typography.pillText,
                 color = Stitch.emeraldInk,
                 modifier = Modifier
                     .clip(CircleShape)
@@ -679,16 +637,13 @@ private fun PlanDetailsSection(
                         enabled = false,
                         minHeight = 44.dp,
                         titleMaxLines = 2,
-                        titleStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        titleStyle = RenewalTheme.typography.rowSubtitle,
                         trailingContent = {
                             Text(
                                 text = row.value,
-                                style = StitchType.sans(
-                                    size = 13.sp,
-                                    weight = if (row.money) FontWeight.SemiBold else FontWeight.Medium,
-                                    lineHeight = 18.sp,
-                                    tabular = true
-                                ).withTnum(),
+                                style = RenewalTheme.typography.money.withTnum().copy(
+                                    fontWeight = if (row.money) FontWeight.SemiBold else FontWeight.Medium
+                                ),
                                 color = if (row.accent) Stitch.emeraldInk else Stitch.ink,
                                 maxLines = 2,
                                 textAlign = TextAlign.End
@@ -743,12 +698,12 @@ private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
             Column {
                 Text(
                     text = stringResource(R.string.detail_cancelled_banner_title),
-                    style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.ink
                 )
                 Text(
                     text = stringResource(R.string.detail_cancelled_saving_note, monthly, yearly),
-                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp, tabular = true),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.slate
                 )
             }
@@ -764,7 +719,7 @@ private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.detail_view_cancelled_saved),
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                style = RenewalTheme.typography.pillText,
                 color = Stitch.emeraldInk
             )
         }
@@ -806,11 +761,11 @@ private fun DetailBottomBar(
             ) {
                 Text(
                     text = stringResource(R.string.back_label),
-                    style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                    style = RenewalTheme.typography.buttonLabel,
                     color = Stitch.ink,
                     maxLines = 1,
                     softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
+                    autoSize = AutoSizePresets.button
                 )
             }
             if (!item.isCancelled) {
@@ -831,13 +786,13 @@ private fun DetailBottomBar(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = LABEL_CANCEL_SUBSCRIPTION,
-                        style = StitchType.sans(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                        text = stringResource(R.string.detail_cancel_subscription),
+                        style = RenewalTheme.typography.buttonLabel,
                         color = Stitch.crimsonInk,
                         modifier = Modifier.padding(start = 6.dp),
                         maxLines = 1,
                         softWrap = false,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.5.sp, stepSize = 0.5.sp)
+                        autoSize = AutoSizePresets.button
                     )
                 }
             }
@@ -846,15 +801,15 @@ private fun DetailBottomBar(
 }
 
 private data class CancelReasonOption(
-    val label: String,
+    val labelRes: Int,
     val key: String
 )
 
 private val CANCEL_REASON_OPTIONS = listOf(
-    CancelReasonOption(REASON_LABEL_TOO_EXPENSIVE, CancellationSavings.REASON_TOO_EXPENSIVE),
-    CancelReasonOption(REASON_LABEL_NOT_USED, CancellationSavings.REASON_NOT_USED),
-    CancelReasonOption(REASON_LABEL_SWITCHED, CancellationSavings.REASON_SWITCHED),
-    CancelReasonOption(REASON_LABEL_TEMPORARY_PAUSE, CancellationSavings.REASON_OTHER)
+    CancelReasonOption(R.string.detail_reason_too_expensive, CancellationSavings.REASON_TOO_EXPENSIVE),
+    CancelReasonOption(R.string.detail_reason_not_used, CancellationSavings.REASON_NOT_USED),
+    CancelReasonOption(R.string.detail_reason_switched, CancellationSavings.REASON_SWITCHED),
+    CancelReasonOption(R.string.detail_reason_temporary_pause, CancellationSavings.REASON_OTHER)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -945,17 +900,12 @@ private fun CancelDialog(
                                 R.string.detail_cancel_title_format,
                                 item.name
                             ),
-                            style = StitchType.display(
-                                size = 17.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 22.sp,
-                                tracking = (-0.2).sp
-                            ),
+                            style = RenewalTheme.typography.modalTitle,
                             color = Stitch.ink
                         )
                         Text(
                             text = savingsText,
-                            style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                            style = RenewalTheme.typography.rowSubtitle.copy(fontWeight = FontWeight.Medium),
                             color = Stitch.emeraldInk
                         )
                     }
@@ -970,13 +920,13 @@ private fun CancelDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = LABEL_REASON_TO_CANCEL,
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                            text = stringResource(R.string.detail_reason_to_cancel),
+                            style = RenewalTheme.typography.fieldLabel,
                             color = Stitch.ink
                         )
                         Text(
-                            text = LABEL_OPTIONAL,
-                            style = StitchType.sans(11.sp, FontWeight.Normal, lineHeight = 15.sp),
+                            text = stringResource(R.string.detail_optional),
+                            style = RenewalTheme.typography.caption,
                             color = Stitch.slate
                         )
                     }
@@ -989,7 +939,7 @@ private fun CancelDialog(
                     ) {
                         CANCEL_REASON_OPTIONS.forEach { option ->
                             ReasonChip(
-                                label = option.label,
+                                label = stringResource(option.labelRes),
                                 selected = selectedReason == option.key,
                                 onClick = { onSelectReason(option.key) }
                             )
@@ -1008,15 +958,14 @@ private fun CancelDialog(
                             onValueChange = onNoteChange,
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            textStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp)
-                                .copy(color = Stitch.ink),
+                            textStyle = RenewalTheme.typography.rowSubtitle.copy(color = Stitch.ink),
                             cursorBrush = SolidColor(Stitch.emerald),
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (note.isEmpty()) {
                                         Text(
-                                            text = LABEL_NOTE_HINT,
-                                            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                                            text = stringResource(R.string.detail_cancel_note_hint),
+                                            style = RenewalTheme.typography.rowSubtitle,
                                             color = Stitch.slate,
                                             maxLines = 1
                                         )
@@ -1044,8 +993,8 @@ private fun CancelDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = LABEL_KEEP_PLAN,
-                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                            text = stringResource(R.string.detail_keep_plan),
+                            style = RenewalTheme.typography.pillText,
                             color = Stitch.ink
                         )
                     }
@@ -1059,8 +1008,8 @@ private fun CancelDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = LABEL_CONFIRM_CANCEL,
-                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                            text = stringResource(R.string.detail_confirm_cancel),
+                            style = RenewalTheme.typography.pillText,
                             color = Stitch.onCrimsonSolid
                         )
                     }
@@ -1078,7 +1027,7 @@ private fun ReasonChip(
 ) {
     Text(
         text = label,
-        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+        style = RenewalTheme.typography.pillText.copy(fontWeight = FontWeight.Medium),
         color = if (selected) Stitch.card else Stitch.ink,
         modifier = Modifier
             .clip(CircleShape)
@@ -1091,19 +1040,23 @@ private fun ReasonChip(
 
 @Composable
 private fun categoryDisplayName(name: String, category: RenewalCategory): String {
+    if (category != RenewalCategory.SUBSCRIPTION && category != RenewalCategory.OTHER) {
+        return categoryLabel(category)
+    }
     val lower = name.lowercase()
     return when {
-        ENTERTAINMENT_HINTS.any { lower.contains(it) } -> "Entertainment"
-        PRODUCTIVITY_HINTS.any { lower.contains(it) } -> "Productivity & AI"
-        CLOUD_HINTS.any { lower.contains(it) } -> "Cloud & Storage"
+        ENTERTAINMENT_HINTS.any { lower.contains(it) } -> categoryLabel(RenewalCategory.ENTERTAINMENT)
+        PRODUCTIVITY_HINTS.any { lower.contains(it) } -> categoryLabel(RenewalCategory.PRODUCTIVITY_AI)
+        CLOUD_HINTS.any { lower.contains(it) } -> categoryLabel(RenewalCategory.CLOUD_STORAGE)
         else -> categoryLabel(category)
     }
 }
 
+@Composable
 private fun renewalAlertText(days: Int): String = when {
-    days <= 0 -> "On renewal day"
-    days == 1 -> "1 day before"
-    else -> "$days days before"
+    days <= 0 -> stringResource(R.string.detail_alert_on_day)
+    days == 1 -> stringResource(R.string.detail_alert_one_day)
+    else -> stringResource(R.string.detail_alert_days_before, days)
 }
 
 /** Locale-aware paid-at timestamp formatter shared by Detail and Insights. */

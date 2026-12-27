@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -44,11 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,9 +56,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.myapplication.R
 import com.app.myapplication.domain.CalendarOccurrences
@@ -73,7 +71,6 @@ import com.app.myapplication.ui.components.AppFilterChip
 import com.app.myapplication.ui.components.AppIconButton
 import com.app.myapplication.ui.components.AppIconButtonStyle
 import com.app.myapplication.ui.components.ListRow
-import com.app.myapplication.ui.components.Monogram
 import com.app.myapplication.ui.components.Ms
 import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.Stitch
@@ -87,32 +84,19 @@ import com.app.myapplication.ui.components.relativeLabel
 import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.components.renewalPressScale
 import com.app.myapplication.ui.components.rowShape
-import com.app.myapplication.ui.components.serviceInitial
+import com.app.myapplication.ui.theme.AutoSizePresets
 import com.app.myapplication.ui.theme.HapticSemantic
 import com.app.myapplication.ui.theme.Layout
 import com.app.myapplication.ui.theme.RenewalTheme
 import com.app.myapplication.ui.theme.Spacing
 import com.app.myapplication.ui.theme.StitchSpacing
-import com.app.myapplication.ui.theme.StitchType
+import com.app.myapplication.ui.theme.withTnum
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-
-// Short English labels that have no localized string resource yet (kept verbatim from the
-// flagship calendar mock). Everything with an existing R.string entry uses that instead.
-private val WEEKDAY_LETTERS = listOf("S", "M", "T", "W", "T", "F", "S")
-private const val LEGEND_URGENT_LABEL = "Trial / Overdue"
-private const val SCHEDULED_FMT = "%1\$d scheduled"
-private const val REST_OF_FMT = "Rest of %1\$s"
-private const val RENEWALS_TRAILING_FMT = "%1\$d renewals · %2\$s"
-private const val RENEWAL_TRAILING_FMT = "%1\$d renewal · %2\$s"
-private const val RENEWALS_ONLY_FMT = "%1\$d renewals"
-private const val RENEWAL_ONLY_FMT = "%1\$d renewal"
-private const val NO_RENEWALS_LABEL = "No renewals"
-private const val CLEAR_DAY_TITLE = "Clear day"
-private const val ADD_LABEL = "+ Add"
-private const val FREE_TRIAL_CONVERTS_LABEL = "Free trial converts"
+import java.time.format.TextStyle as JavaTextStyle
+import java.util.Locale
 
 @Composable
 fun CalendarScreen(
@@ -122,6 +106,8 @@ fun CalendarScreen(
     onAdd: () -> Unit = {}
 ) {
     val items by vm.items.collectAsStateWithLifecycle()
+    val weekStartMonday by vm.settings.weekStartMonday.collectAsStateWithLifecycle(initialValue = false)
+    val firstDayOfWeek = if (weekStartMonday) DayOfWeek.MONDAY else DayOfWeek.SUNDAY
     var monthEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toEpochDay()) }
     var selectedEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var showMonthPicker by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +167,7 @@ fun CalendarScreen(
                     month = month,
                     today = today,
                     selected = selected,
+                    firstDayOfWeek = firstDayOfWeek,
                     summary = summary,
                     monthFormatter = monthFormatter,
                     dayFormatter = dayFormatter,
@@ -283,16 +270,11 @@ private fun CalendarHeader(
     ) {
         Text(
             text = stringResource(R.string.calendar_title),
-            style = StitchType.display(
-                size = 23.sp,
-                weight = FontWeight.SemiBold,
-                lineHeight = 29.sp,
-                tracking = (-0.3).sp
-            ),
+            style = RenewalTheme.typography.screenTitle,
             color = Stitch.ink,
             maxLines = 1,
             softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 23.sp, stepSize = 0.5.sp),
+            autoSize = AutoSizePresets.screenTitle,
             modifier = Modifier.weight(1f, fill = false)
         )
         Row(
@@ -308,7 +290,7 @@ private fun CalendarHeader(
             ) {
                 Text(
                     text = todayPillText,
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                    style = RenewalTheme.typography.pillText.withTnum(),
                     color = Stitch.emeraldInk,
                     maxLines = 1,
                     modifier = Modifier
@@ -382,6 +364,7 @@ private fun MonthCard(
     month: YearMonth,
     today: LocalDate,
     selected: LocalDate,
+    firstDayOfWeek: DayOfWeek,
     summary: CalendarOccurrences.MonthSummary,
     monthFormatter: DateTimeFormatter,
     dayFormatter: DateTimeFormatter,
@@ -404,7 +387,7 @@ private fun MonthCard(
     val scheduledText = if (monthCount == 0) {
         stringResource(R.string.calendar_empty_month)
     } else {
-        SCHEDULED_FMT.format(monthCount)
+        stringResource(R.string.calendar_scheduled_count, monthCount)
     }
     SurfaceCard(
         modifier = modifier.fillMaxWidth(),
@@ -438,16 +421,11 @@ private fun MonthCard(
                     ) {
                         Text(
                             text = month.atDay(1).format(monthFormatter),
-                            style = StitchType.display(
-                                size = 15.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 20.sp,
-                                tracking = (-0.1).sp
-                            ),
+                            style = RenewalTheme.typography.rowTitle,
                             color = Stitch.ink,
                             maxLines = 1,
                             softWrap = false,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 8.5.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
+                            autoSize = AutoSizePresets.rowTitle,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -469,11 +447,11 @@ private fun MonthCard(
                     ) {
                         Text(
                             text = stringResource(R.string.calendar_monthly_pill, totalsText),
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                            style = RenewalTheme.typography.pillText.withTnum(),
                             color = Stitch.emeraldInk,
                             maxLines = 1,
                             softWrap = false,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
+                            autoSize = AutoSizePresets.pill
                         )
                     }
                 }
@@ -496,11 +474,9 @@ private fun MonthCard(
                         ) { _, dragAmount -> accumulated += dragAmount }
                     }
             ) {
-                DayOfWeekRow()
+                DayOfWeekRow(firstDayOfWeek = firstDayOfWeek)
                 Spacer(Modifier.height(Spacing.xxs))
-                // Flagship mock renders weeks Sunday-first; the legacy DayOfWeek.MONDAY start is ignored here.
-                val firstDow = DayOfWeek.SUNDAY
-                val leadingBlanks = (month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7
+                val leadingBlanks = (month.atDay(1).dayOfWeek.value - firstDayOfWeek.value + 7) % 7
                 val cells = leadingBlanks + month.lengthOfMonth()
                 val rowCount = (cells + 6) / 7
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -548,7 +524,7 @@ private fun MonthCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.calendar_due_legend),
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.slate,
                         maxLines = 1
                     )
@@ -556,15 +532,15 @@ private fun MonthCard(
                     LegendDot(color = Stitch.crimson)
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = LEGEND_URGENT_LABEL,
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp),
+                        text = stringResource(R.string.calendar_legend_urgent),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.slate,
                         maxLines = 1
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = scheduledText,
-                        style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp, tabular = true),
+                        style = RenewalTheme.typography.compactCardMeta,
                         color = Stitch.slate,
                         maxLines = 1
                     )
@@ -585,12 +561,17 @@ private fun LegendDot(color: Color) {
 }
 
 @Composable
-private fun DayOfWeekRow() {
+private fun DayOfWeekRow(firstDayOfWeek: DayOfWeek) {
+    val configuration = LocalConfiguration.current
+    val locale = ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT
+    val daysOfWeek = remember(firstDayOfWeek) {
+        List(7) { offset -> DayOfWeek.of(((firstDayOfWeek.value - 1 + offset) % 7) + 1) }
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
-        WEEKDAY_LETTERS.forEach { label ->
+        daysOfWeek.forEach { day ->
             Text(
-                text = label,
-                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp),
+                text = day.getDisplayName(JavaTextStyle.NARROW, locale),
+                style = RenewalTheme.typography.compactCardMeta.copy(fontWeight = FontWeight.SemiBold),
                 color = Stitch.slate,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
@@ -696,15 +677,12 @@ private fun CalendarDayCell(
             ) {
                 Text(
                     text = date.dayOfMonth.toString(),
-                    style = StitchType.sans(
-                        size = 13.sp,
-                        weight = when {
+                    style = RenewalTheme.typography.rowSubtitle.withTnum().copy(
+                        fontWeight = when {
                             selected -> FontWeight.SemiBold
                             isToday -> FontWeight.SemiBold
                             else -> FontWeight.Medium
-                        },
-                        lineHeight = 16.sp,
-                        tabular = true
+                        }
                     ),
                     color = content,
                     maxLines = 1,
@@ -746,7 +724,7 @@ private fun RepeatsSection(repeats: List<CalendarOccurrences.ItemMonthSummary>) 
                         repeat.count,
                         totalText
                     ),
-                    style = StitchType.sans(14.sp, FontWeight.Normal, lineHeight = 20.sp, tabular = true),
+                    style = RenewalTheme.typography.modalBody.withTnum(),
                     color = Stitch.ink,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -821,7 +799,7 @@ private fun SelectedDayHeader(
         .mapValues { (_, list) -> list.sumOf { it.item.costMinor } }
     val dayTotalText = compactCurrencyTotals(dayTotals)
     val trailingText = when {
-        occurrences.isEmpty() -> NO_RENEWALS_LABEL
+        occurrences.isEmpty() -> stringResource(R.string.calendar_no_renewals)
         dayTotalText.isBlank() -> itemsLabel(occurrences.size)
         else -> pluralStringResource(
             R.plurals.home_bills_count,
@@ -847,16 +825,16 @@ private fun CalendarSectionHeader(
     ) {
         Text(
             text = title,
-            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tracking = 0.sp),
+            style = RenewalTheme.typography.sectionHeading,
             color = Stitch.ink,
             modifier = Modifier.weight(1f),
             maxLines = 2,
-            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+            autoSize = AutoSizePresets.rowTrailing
         )
         if (!trailing.isNullOrEmpty()) {
             Text(
                 text = trailing,
-                style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                style = RenewalTheme.typography.rowSubtitle.withTnum(),
                 color = Stitch.slate,
                 maxLines = 1
             )
@@ -919,7 +897,11 @@ private fun CalendarAgendaRow(
     val haptics = RenewalTheme.haptics
     val isTrial = item.category == RenewalCategory.TRIAL
     val days = DateUtils.daysUntil(occurrence.date, today)
-    val metaLabel = if (isTrial) FREE_TRIAL_CONVERTS_LABEL else categoryLabel(item.category)
+    val metaLabel = if (isTrial) {
+        stringResource(R.string.calendar_free_trial_converts)
+    } else {
+        categoryLabel(item.category)
+    }
     val subtitle = stringResource(R.string.meta_pair, occurrence.date.format(shortDayFormatter), metaLabel)
     val amountText = if (item.costMinor > 0L) {
         MoneyUtils.format(item.costMinor, item.currencyCode)
@@ -948,7 +930,7 @@ private fun CalendarAgendaRow(
                             Checkbox(checked = selected, onCheckedChange = null)
                             Spacer(Modifier.width(Spacing.xxs))
                         }
-                        ServiceMonogram(name = item.name, size = 40.dp)
+                        ServiceMonogram(name = item.name, category = item.category, size = 40.dp)
                     }
                 },
                 trailingContent = {
@@ -958,13 +940,7 @@ private fun CalendarAgendaRow(
                     ) {
                         Text(
                             text = amountText,
-                            style = StitchType.display(
-                                size = 14.5.sp,
-                                weight = FontWeight.SemiBold,
-                                lineHeight = 19.sp,
-                                tracking = (-0.1).sp,
-                                tabular = true
-                            ),
+                            style = RenewalTheme.typography.rowAmount,
                             color = Stitch.ink,
                             maxLines = 1
                         )
@@ -976,7 +952,7 @@ private fun CalendarAgendaRow(
                                 content = Stitch.onCrimsonSolid,
                                 horizontalPadding = 8.dp,
                                 verticalPadding = 2.dp,
-                                textSize = 11.sp,
+                                style = RenewalTheme.typography.microBadge,
                                 tabular = true
                             )
                         }
@@ -984,18 +960,8 @@ private fun CalendarAgendaRow(
                 },
                 selected = selected,
                 minHeight = StitchSpacing.rowMinHeight,
-                titleStyle = StitchType.display(
-                    size = 14.5.sp,
-                    weight = FontWeight.SemiBold,
-                    lineHeight = 19.sp,
-                    tracking = (-0.1).sp
-                ),
-                subtitleStyle = StitchType.sans(
-                    size = 12.5.sp,
-                    weight = FontWeight.Normal,
-                    lineHeight = 17.sp,
-                    tabular = true
-                ),
+                titleStyle = RenewalTheme.typography.rowTitle,
+                subtitleStyle = RenewalTheme.typography.rowSubtitle.withTnum(),
                 titleMaxLines = Int.MAX_VALUE,
                 subtitleMaxLines = Int.MAX_VALUE,
                 modifier = Modifier
@@ -1046,17 +1012,17 @@ private fun RestOfMonthSection(
         .mapValues { (_, list) -> list.sumOf { it.item.costMinor } }
     val totalText = compactCurrencyTotals(totals)
     val count = occurrences.size
-    val trailingText = when {
-        totalText.isBlank() -> if (count == 1) RENEWAL_ONLY_FMT.format(count) else RENEWALS_ONLY_FMT.format(count)
-        count == 1 -> RENEWAL_TRAILING_FMT.format(count, totalText)
-        else -> RENEWALS_TRAILING_FMT.format(count, totalText)
+    val trailingText = if (totalText.isBlank()) {
+        pluralStringResource(R.plurals.calendar_renewals_only, count, count)
+    } else {
+        pluralStringResource(R.plurals.calendar_renewals_trailing, count, count, totalText)
     }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         CalendarSectionHeader(
-            title = REST_OF_FMT.format(monthName),
+            title = stringResource(R.string.calendar_rest_of_month, monthName),
             trailing = trailingText
         )
         OccurrenceRows(
@@ -1089,13 +1055,13 @@ private fun EmptyDayCard(onAdd: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = CLEAR_DAY_TITLE,
-                    style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                    text = stringResource(R.string.calendar_clear_day),
+                    style = RenewalTheme.typography.rowTitle,
                     color = Stitch.ink
                 )
                 Text(
                     text = stringResource(R.string.calendar_empty_day),
-                    style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+                    style = RenewalTheme.typography.rowMetaBadge,
                     color = Stitch.slate
                 )
             }
@@ -1108,8 +1074,8 @@ private fun EmptyDayCard(onAdd: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = ADD_LABEL,
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                    text = stringResource(R.string.calendar_add_pill),
+                    style = RenewalTheme.typography.pillText,
                     color = Stitch.emeraldInk,
                     maxLines = 1
                 )
@@ -1135,7 +1101,7 @@ private fun CalendarFooter(onOpenInsights: () -> Unit) {
         Spacer(Modifier.width(Spacing.xs))
         Text(
             text = stringResource(R.string.calendar_no_paid),
-            style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
+            style = RenewalTheme.typography.rowMetaBadge,
             color = Stitch.slate,
             modifier = Modifier.weight(1f)
         )
@@ -1164,7 +1130,7 @@ private fun MonthYearPickerDialog(
         title = {
             Text(
                 text = stringResource(R.string.calendar_month_picker),
-                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
+                style = RenewalTheme.typography.modalTitle,
                 color = Stitch.ink
             )
         },
@@ -1183,7 +1149,7 @@ private fun MonthYearPickerDialog(
                     )
                     Text(
                         text = year.toString(),
-                        style = StitchType.display(15.sp, FontWeight.SemiBold, lineHeight = 20.sp, tabular = true),
+                        style = RenewalTheme.typography.rowTitle.withTnum(),
                         color = Stitch.ink,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
