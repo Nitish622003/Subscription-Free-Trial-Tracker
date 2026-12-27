@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -55,12 +57,16 @@ fun ListRow(
     enabled: Boolean = true,
     selected: Boolean = false,
     minHeight: Dp = Layout.touchTarget,
-    titleStyle: TextStyle = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+    titleStyle: TextStyle = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
     subtitleStyle: TextStyle = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
     titleMaxLines: Int = 2,
     subtitleMaxLines: Int = 2,
     onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    titleColor: Color? = null,
+    trailingStyle: TextStyle = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
+    trailingColor: Color? = null,
+    horizontalPadding: Dp = 16.dp
 ) {
     val isSelected = selected
     val haptics = RenewalTheme.haptics
@@ -85,19 +91,20 @@ fun ListRow(
     } else {
         Modifier
     }
-    val titleColor = when {
+    val resolvedTitleColor = titleColor ?: when {
         !enabled -> Stitch.slate
         isSelected -> Stitch.emeraldInk
         else -> Stitch.ink
     }
     val subtitleColor = if (isSelected) Stitch.emeraldInk else Stitch.slate
+    val resolvedTrailingColor = trailingColor ?: if (isSelected) Stitch.emeraldInk else Stitch.slate
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .then(clickable)
             .semantics { if (isSelected) this.selected = true }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = horizontalPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -112,11 +119,19 @@ fun ListRow(
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val singleWordOrSingleLine = titleMaxLines <= 1 || ' ' !in title.trim()
+            val maxTitleFont = if (titleStyle.fontSize.value > 0f) titleStyle.fontSize else 14.sp
             Text(
                 text = title,
                 style = titleStyle,
-                color = titleColor,
-                maxLines = titleMaxLines,
+                color = resolvedTitleColor,
+                maxLines = if (singleWordOrSingleLine) 1 else titleMaxLines,
+                softWrap = !singleWordOrSingleLine,
+                autoSize = if (singleWordOrSingleLine) {
+                    TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = maxTitleFont, stepSize = 0.5.sp)
+                } else {
+                    null
+                },
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrEmpty()) {
@@ -132,9 +147,11 @@ fun ListRow(
         if (trailingText != null) {
             Text(
                 text = trailingText,
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
-                color = if (isSelected) Stitch.emeraldInk else Stitch.ink,
-                maxLines = 1
+                style = trailingStyle,
+                color = resolvedTrailingColor,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
             )
         }
         trailingContent?.invoke()

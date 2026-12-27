@@ -57,10 +57,10 @@ fun AppTopBar(
                 Text(
                     text = title,
                     style = StitchType.display(
-                        size = if (onBack != null) 22.sp else 24.sp,
-                        weight = FontWeight.Bold,
-                        lineHeight = if (onBack != null) 27.sp else 30.sp,
-                        tracking = (-0.3).sp
+                        size = if (onBack != null) 21.sp else 23.sp,
+                        weight = FontWeight.SemiBold,
+                        lineHeight = if (onBack != null) 26.sp else 29.sp,
+                        tracking = (-0.25).sp
                     ),
                     color = Stitch.ink,
                     maxLines = 1,

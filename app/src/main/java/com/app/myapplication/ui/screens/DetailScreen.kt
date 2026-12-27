@@ -28,6 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -198,7 +202,11 @@ fun DetailScreen(
                     item = current,
                     backLabel = backLabel,
                     edge = edge,
-                    onBack = onBack
+                    onBack = onBack,
+                    onEdit = { onEdit(current.id) },
+                    onDuplicate = { vm.duplicate(current, onOpenDuplicate) },
+                    onTogglePause = { vm.toggleActive(current) },
+                    onDelete = { confirmDelete = true }
                 )
                 LazyColumn(
                     modifier = Modifier
@@ -302,20 +310,25 @@ private fun DetailHeader(
     item: RenewalItem,
     backLabel: String,
     edge: Dp,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onTogglePause: () -> Unit,
+    onDelete: () -> Unit
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = edge)
             .padding(top = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             CircleIconButton(
                 icon = Ms.ArrowBack,
@@ -325,14 +338,15 @@ private fun DetailHeader(
             Text(
                 text = item.name,
                 style = StitchType.display(
-                    size = 20.sp,
-                    weight = FontWeight.Bold,
-                    lineHeight = 25.sp,
-                    tracking = (-0.25).sp
+                    size = 19.sp,
+                    weight = FontWeight.SemiBold,
+                    lineHeight = 24.sp,
+                    tracking = (-0.2).sp
                 ),
                 color = Stitch.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 19.sp, stepSize = 0.5.sp),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -343,6 +357,54 @@ private fun DetailHeader(
             )
             item.isActive -> EmeraldPill(text = stringResource(R.string.active_label))
             else -> TrackPill(text = stringResource(R.string.paused_label))
+        }
+        Box {
+            CircleIconButton(
+                icon = Ms.MoreHoriz,
+                contentDescription = stringResource(R.string.more_options),
+                onClick = { menuOpen = true }
+            )
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.edit_label)) },
+                    onClick = {
+                        menuOpen = false
+                        onEdit()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.duplicate_action)) },
+                    onClick = {
+                        menuOpen = false
+                        onDuplicate()
+                    }
+                )
+                if (!item.isCancelled) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (item.isActive) R.string.pause_action else R.string.resume_action
+                                )
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onTogglePause()
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete_label), color = Stitch.crimsonInk) },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    }
+                )
+            }
         }
     }
 }
@@ -411,22 +473,20 @@ private fun SummaryCard(
                     Text(
                         text = item.name,
                         style = StitchType.display(
-                            size = 18.sp,
-                            weight = FontWeight.ExtraBold,
-                            lineHeight = 23.sp,
-                            tracking = (-0.2).sp
+                            size = 17.sp,
+                            weight = FontWeight.SemiBold,
+                            lineHeight = 22.sp,
+                            tracking = (-0.15).sp
                         ),
                         color = Stitch.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                        style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
                         color = Stitch.slate,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 3
                     )
                 }
             }
@@ -477,10 +537,10 @@ private fun SummaryCard(
                         Text(
                             text = MoneyUtils.format(item.costMinor, currencyCode),
                             style = StitchType.display(
-                                size = 32.sp,
-                                weight = FontWeight.ExtraBold,
-                                lineHeight = 32.sp,
-                                tracking = (-0.4).sp,
+                                size = 28.sp,
+                                weight = FontWeight.Bold,
+                                lineHeight = 31.sp,
+                                tracking = (-0.35).sp,
                                 tabular = true
                             ),
                             color = Stitch.ink,
@@ -490,7 +550,7 @@ private fun SummaryCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = cycleSuffix,
-                                style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                style = StitchType.sans(13.5.sp, FontWeight.Medium, lineHeight = 18.sp),
                                 color = Stitch.slate,
                                 maxLines = 1,
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -501,10 +561,10 @@ private fun SummaryCard(
                     Text(
                         text = stringResource(R.string.free_label),
                         style = StitchType.display(
-                            size = 32.sp,
-                            weight = FontWeight.ExtraBold,
-                            lineHeight = 32.sp,
-                            tracking = (-0.4).sp
+                            size = 28.sp,
+                            weight = FontWeight.Bold,
+                            lineHeight = 31.sp,
+                            tracking = (-0.35).sp
                         ),
                         color = Stitch.ink,
                         maxLines = 1
@@ -520,7 +580,7 @@ private fun SummaryCard(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = annualizedText,
-                    style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 19.sp, tabular = true),
+                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -586,7 +646,7 @@ private fun PlanDetailsSection(
         ) {
             Text(
                 text = stringResource(R.string.detail_plan_details),
-                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                 color = Stitch.ink,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
@@ -609,12 +669,6 @@ private fun PlanDetailsSection(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = 1.dp,
-                            shape = shape,
-                            ambientColor = Stitch.shadowTint,
-                            spotColor = Stitch.shadowTint
-                        )
                         .clip(shape)
                         .background(Stitch.card)
                         .border(1.dp, Stitch.hairline, shape)
@@ -623,30 +677,21 @@ private fun PlanDetailsSection(
                         title = row.label,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = false,
-                        minHeight = 48.dp,
-                        titleMaxLines = 1,
+                        minHeight = 44.dp,
+                        titleMaxLines = 2,
                         titleStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
                         trailingContent = {
                             Text(
                                 text = row.value,
-                                style = (if (row.money) {
-                                    StitchType.display(
-                                        size = 13.5.sp,
-                                        weight = FontWeight.Bold,
-                                        lineHeight = 19.sp,
-                                        tabular = true
-                                    )
-                                } else {
-                                    StitchType.sans(
-                                        size = 13.5.sp,
-                                        weight = FontWeight.SemiBold,
-                                        lineHeight = 19.sp,
-                                        tabular = true
-                                    )
-                                }).withTnum(),
+                                style = StitchType.sans(
+                                    size = 13.sp,
+                                    weight = if (row.money) FontWeight.SemiBold else FontWeight.Medium,
+                                    lineHeight = 18.sp,
+                                    tabular = true
+                                ).withTnum(),
                                 color = if (row.accent) Stitch.emeraldInk else Stitch.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 2,
+                                textAlign = TextAlign.End
                             )
                         }
                     )
@@ -671,12 +716,6 @@ private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 1.dp,
-                shape = shape,
-                ambientColor = Stitch.shadowTint,
-                spotColor = Stitch.shadowTint
-            )
             .clip(shape)
             .background(Stitch.card)
             .border(1.dp, Stitch.emerald.copy(alpha = 0.25f), shape)
@@ -704,7 +743,7 @@ private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
             Column {
                 Text(
                     text = stringResource(R.string.detail_cancelled_banner_title),
-                    style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                    style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
                     color = Stitch.ink
                 )
                 Text(
@@ -725,7 +764,7 @@ private fun CancelledBanner(item: RenewalItem, onOpenCancelled: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.detail_view_cancelled_saved),
-                style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 18.sp),
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
                 color = Stitch.emeraldInk
             )
         }
@@ -762,13 +801,16 @@ private fun DetailBottomBar(
                     .clip(CircleShape)
                     .background(Stitch.canvas)
                     .clickable(role = Role.Button, onClick = onBack)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(R.string.back_label),
                     style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
-                    color = Stitch.ink
+                    color = Stitch.ink,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
                 )
             }
             if (!item.isCancelled) {
@@ -778,7 +820,7 @@ private fun DetailBottomBar(
                         .clip(CircleShape)
                         .background(Stitch.crimsonPill)
                         .clickable(role = Role.Button, onClick = onCancel)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -790,10 +832,12 @@ private fun DetailBottomBar(
                     )
                     Text(
                         text = LABEL_CANCEL_SUBSCRIPTION,
-                        style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                        style = StitchType.sans(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp),
                         color = Stitch.crimsonInk,
                         modifier = Modifier.padding(start = 6.dp),
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.5.sp, stepSize = 0.5.sp)
                     )
                 }
             }
@@ -903,7 +947,7 @@ private fun CancelDialog(
                             ),
                             style = StitchType.display(
                                 size = 17.sp,
-                                weight = FontWeight.ExtraBold,
+                                weight = FontWeight.SemiBold,
                                 lineHeight = 22.sp,
                                 tracking = (-0.2).sp
                             ),
@@ -1009,15 +1053,15 @@ private fun CancelDialog(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .background(Stitch.crimson)
+                            .background(Stitch.crimsonSolid)
                             .clickable(role = Role.Button, onClick = onConfirm)
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = LABEL_CONFIRM_CANCEL,
-                            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 18.sp),
-                            color = Stitch.white
+                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                            color = Stitch.onCrimsonSolid
                         )
                     }
                 }

@@ -50,7 +50,7 @@ fun StitchSegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp)
+                    .height(34.dp)
                     .clip(CircleShape)
                     .then(if (active) Modifier.background(Stitch.card) else Modifier)
                     .clickable {
@@ -62,8 +62,8 @@ fun StitchSegmentedControl(
                 Text(
                     text = label,
                     style = StitchType.sans(
-                        size = 12.5.sp,
-                        weight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        size = 12.sp,
+                        weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         lineHeight = 16.sp
                     ),
                     color = if (active) Stitch.ink else Stitch.slate,
@@ -86,12 +86,12 @@ fun StitchPillChip(
 ) {
     Row(
         modifier = modifier
-            .height(36.dp)
+            .height(34.dp)
             .clip(CircleShape)
             .background(if (selected) Stitch.ink else Stitch.card)
             .then(if (selected) Modifier else Modifier.border(1.dp, Stitch.hairline, CircleShape))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -108,7 +108,7 @@ fun StitchPillChip(
         }
         Text(
             text = label,
-            style = StitchType.sans(12.sp, if (selected) FontWeight.Bold else FontWeight.Medium, lineHeight = 16.sp),
+            style = StitchType.sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 16.sp),
             color = if (selected) Stitch.card else Stitch.ink,
             maxLines = 1
         )
@@ -169,7 +169,7 @@ fun StitchTextField(
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f),
                 placeholder = placeholder,
-                style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 20.sp),
+                style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 20.sp),
                 singleLine = singleLine,
                 enabled = enabled,
                 keyboardOptions = keyboardOptions,
@@ -222,7 +222,7 @@ fun StitchSelectTile(
             )
             Text(
                 text = value,
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
                 color = Stitch.ink,
                 maxLines = 3
             )

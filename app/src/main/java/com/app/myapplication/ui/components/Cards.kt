@@ -57,7 +57,7 @@ fun AppCard(
 ) {
     val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor)
     val resolvedBorder = border ?: BorderStroke(1.dp, Stitch.hairline)
-    val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     if (onClick != null) {
         Card(
             onClick = onClick,

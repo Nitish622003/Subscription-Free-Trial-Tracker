@@ -142,10 +142,10 @@ fun LockScreen(
                 Text(
                     text = stringResource(R.string.app_lock_title),
                     style = StitchType.display(
-                        size = 26.sp,
-                        weight = FontWeight.ExtraBold,
-                        lineHeight = 32.sp,
-                        tracking = (-0.5).sp
+                        size = 23.sp,
+                        weight = FontWeight.SemiBold,
+                        lineHeight = 29.sp,
+                        tracking = (-0.3).sp
                     ),
                     color = Stitch.ink,
                     textAlign = TextAlign.Center,

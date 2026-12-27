@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -429,7 +430,13 @@ fun ForecastChart(
                             ),
                             color = if (isActive) ink else slate,
                             textAlign = TextAlign.Center,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 8.5.sp,
+                                maxFontSize = 12.sp,
+                                stepSize = 0.5.sp
+                            )
                         )
                     }
                 }
@@ -530,8 +537,8 @@ fun CategoryDonutChart(
                         topLeft = topLeft,
                         size = arcSize,
                         style = Stroke(
-                            width = if (isSelected) strokePx * 1.28f else strokePx,
-                            cap = StrokeCap.Round
+                            width = if (isSelected) strokePx * 1.24f else strokePx,
+                            cap = StrokeCap.Butt
                         )
                     )
                 }
@@ -592,26 +599,32 @@ fun MonthlyBarsChart(
     val colors = MaterialTheme.colorScheme
     val haptics = RenewalTheme.haptics
     val reveal = rememberChartReveal()
-    val maxValue = bars.maxOfOrNull { it.amountMinor } ?: 0L
-    val safeMax = if (maxValue <= 0L) 1f else maxValue.toFloat()
-    val capFraction = if (capMinor > 0L && safeMax > 0f) (capMinor / safeMax).coerceIn(0f, 1f) else 0f
+    val maxBarValue = bars.maxOfOrNull { it.amountMinor } ?: 0L
+    val ceilingMinor = maxOf(maxBarValue, capMinor)
+    val safeMax = if (ceilingMinor <= 0L) 1f else ceilingMinor.toFloat()
+    val capFraction = if (capMinor > 0L && safeMax > 0f) (capMinor / safeMax).coerceIn(0.05f, 0.96f) else 0f
     var selectedIndex by remember(bars.size) { mutableIntStateOf(-1) }
-    Box(
+    val plotHeight = (height - 26.dp).coerceAtLeast(64.dp)
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
     ) {
-        // Dashed cap line + label, pinned near the top of the chart stage.
-        if (capMinor > 0L && capLabel.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 20.dp)
-                    .height(1.dp)
-            ) {
-                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(plotHeight)
+        ) {
+            if (capMinor > 0L && capLabel.isNotEmpty()) {
+                val capTop = plotHeight * (1f - capFraction)
+                androidx.compose.foundation.Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = capTop)
+                        .height(1.dp)
+                ) {
                     drawLine(
-                        color = colors.onSurface.copy(alpha = 0.15f),
+                        color = colors.onSurface.copy(alpha = 0.16f),
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         strokeWidth = 1.dp.toPx(),
@@ -621,63 +634,69 @@ fun MonthlyBarsChart(
                 Text(
                     text = capLabel,
                     style = RenewalTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
+                    color = Stitch.slate,
                     textAlign = TextAlign.End,
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
+                        .align(Alignment.TopEnd)
+                        .padding(top = (capTop - 16.dp).coerceAtLeast(0.dp))
                         .background(Stitch.card)
-                        .padding(start = 4.dp)
+                        .padding(horizontal = 4.dp)
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                bars.forEachIndexed { index, bar ->
+                    val fraction = (bar.amountMinor / safeMax).coerceIn(0f, 1f)
+                    val isSelected = if (selectedIndex >= 0) index == selectedIndex else bar.highlight
+                    val valueText = valueFormatter(bar.amountMinor)
+                    val selectionLabel = stringResource(R.string.a11y_chart_selected, bar.label, valueText)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = Layout.touchTarget)
+                            .clickable(role = Role.Button) {
+                                val next = index
+                                haptics.perform(HapticSemantic.Selection)
+                                selectedIndex = next
+                                onBarSelected?.invoke(next)
+                            }
+                            .semantics { this.contentDescription = selectionLabel },
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = 36.dp)
+                                .fillMaxWidth()
+                                .fractionalHeight {
+                                    if (bar.amountMinor <= 0L) 0f
+                                    else (fraction * reveal.value).coerceAtLeast(0.04f)
+                                }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) accent else Stitch.track)
+                        )
+                    }
+                }
+            }
         }
+        Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp)
-                .height(height),
-            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             bars.forEachIndexed { index, bar ->
-                val fraction = (bar.amountMinor / safeMax).coerceIn(0f, 1f)
-                val isSelected = index == selectedIndex
-                val isHighlight = bar.highlight || isSelected
-                val valueText = valueFormatter(bar.amountMinor)
-                val selectionLabel = stringResource(R.string.a11y_chart_selected, bar.label, valueText)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .heightIn(min = Layout.touchTarget)
-                        .clickable(role = Role.Button) {
-                            val next = if (isSelected && onBarSelected == null) -1 else index
-                            haptics.perform(HapticSemantic.Selection)
-                            selectedIndex = next
-                            onBarSelected?.invoke(next)
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = 36.dp)
-                            .fillMaxWidth()
-                            .fractionalHeight {
-                                if (bar.amountMinor <= 0L) 0f
-                                else (fraction * reveal.value).coerceAtLeast(0.03f)
-                            }
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isHighlight) Stitch.emerald else Stitch.track)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = bar.label,
-                        style = RenewalTheme.typography.labelSmall,
-                        fontWeight = if (isHighlight) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isHighlight) Stitch.ink else Stitch.slate,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                val isSelected = if (selectedIndex >= 0) index == selectedIndex else bar.highlight
+                Text(
+                    text = bar.label,
+                    style = RenewalTheme.typography.labelSmall,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isSelected) Stitch.ink else Stitch.slate,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

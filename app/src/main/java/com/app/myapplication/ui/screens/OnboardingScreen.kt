@@ -80,19 +80,19 @@ fun OnboardingCard(
                         text = stringResource(R.string.onb_title),
                         style = StitchType.display(
                             size = 17.sp,
-                            weight = FontWeight.ExtraBold,
+                            weight = FontWeight.SemiBold,
                             lineHeight = 22.sp,
                             tracking = (-0.2).sp
                         ),
                         color = Stitch.ink,
-                        maxLines = 1
+                        maxLines = 2
                     )
                     StitchPill(
                         text = stringResource(R.string.onb_quick_setup),
                         container = Stitch.emeraldPill,
                         content = Stitch.emeraldInk,
                         textSize = 10.5.sp,
-                        weight = FontWeight.Bold,
+                        weight = FontWeight.SemiBold,
                         horizontalPadding = 8.dp,
                         verticalPadding = 2.dp
                     )
@@ -141,7 +141,7 @@ fun OnboardingCard(
                 onValueChange = { name = it },
                 modifier = Modifier.weight(1f),
                 placeholder = "Nitish Rao",
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp).copy(textAlign = TextAlign.End)
+                style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp).copy(textAlign = TextAlign.End)
             )
         }
 
@@ -208,7 +208,7 @@ fun OnboardingCard(
                     text = stringResource(R.string.onb_biometric_lock),
                     style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                     color = Stitch.ink,
-                    maxLines = 1
+                    maxLines = 2
                 )
             }
             val boxShape = RoundedCornerShape(5.dp)
@@ -216,7 +216,7 @@ fun OnboardingCard(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(boxShape)
-                    .background(if (biometric) Stitch.emeraldInk else Stitch.card)
+                    .background(if (biometric) Stitch.emeraldSolid else Stitch.card)
                     .then(
                         if (biometric) Modifier else Modifier.border(1.dp, Stitch.slate.copy(alpha = 0.35f), boxShape)
                     ),
@@ -226,7 +226,7 @@ fun OnboardingCard(
                     Icon(
                         imageVector = Ms.Check,
                         contentDescription = null,
-                        tint = Stitch.card,
+                        tint = Stitch.onEmeraldSolid,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -331,7 +331,7 @@ private fun OnboardingChoiceGroup(
                                 text = text,
                                 style = StitchType.sans(
                                     size = 12.sp,
-                                    weight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                    weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     lineHeight = 16.sp,
                                     tabular = true
                                 ),

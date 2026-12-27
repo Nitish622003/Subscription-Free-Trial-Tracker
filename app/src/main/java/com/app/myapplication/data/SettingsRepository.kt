@@ -1,4 +1,4 @@
-﻿package com.app.myapplication.data
+package com.app.myapplication.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -64,6 +64,13 @@ class SettingsRepository(private val context: Context) {
     val unusedCheckDays: Flow<Int> = store.data.map { it[KEY_UNUSED_CHECK_DAYS] ?: 30 }
     val crashDiagnosticsEnabled: Flow<Boolean> = store.data.map { it[KEY_CRASH_DIAGNOSTICS] ?: false }
     val weekStartMonday: Flow<Boolean> = store.data.map { it[KEY_WEEK_START_MONDAY] ?: true }
+    val compactRowsEnabled: Flow<Boolean> = store.data.map { it[KEY_COMPACT_ROWS] ?: false }
+    val weeklyDigestEnabled: Flow<Boolean> = store.data.map { it[KEY_WEEKLY_DIGEST] ?: false }
+    val quietHoursEnabled: Flow<Boolean> = store.data.map { it[KEY_QUIET_HOURS] ?: true }
+    val soundMode: Flow<String> = store.data.map { it[KEY_SOUND_MODE] ?: SOUND_CHIME_VIBRATE }
+    val lockTimeoutMinutes: Flow<Int> = store.data.map { it[KEY_LOCK_TIMEOUT_MINUTES] ?: 0 }
+    val hideTotalsRecents: Flow<Boolean> = store.data.map { it[KEY_HIDE_TOTALS_RECENTS] ?: false }
+    val backupIncludeDrafts: Flow<Boolean> = store.data.map { it[KEY_BACKUP_INCLUDE_DRAFTS] ?: true }
     suspend fun setScheduledBackupEnabled(enabled: Boolean) { store.edit { it[KEY_BACKUP_ENABLED] = enabled } }
     suspend fun setBackupIntervalDays(days: Int) { store.edit { it[KEY_BACKUP_INTERVAL_DAYS] = days.coerceIn(1, 30) } }
     suspend fun setBackupLastEpochMs(ms: Long) { store.edit { it[KEY_BACKUP_LAST_MS] = ms.coerceAtLeast(0L) } }
@@ -74,6 +81,13 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUnusedCheckDays(days: Int) { store.edit { it[KEY_UNUSED_CHECK_DAYS] = days.coerceIn(7, 90) } }
     suspend fun setCrashDiagnosticsEnabled(enabled: Boolean) { store.edit { it[KEY_CRASH_DIAGNOSTICS] = enabled } }
     suspend fun setWeekStartMonday(monday: Boolean) { store.edit { it[KEY_WEEK_START_MONDAY] = monday } }
+    suspend fun setCompactRowsEnabled(enabled: Boolean) { store.edit { it[KEY_COMPACT_ROWS] = enabled } }
+    suspend fun setWeeklyDigestEnabled(enabled: Boolean) { store.edit { it[KEY_WEEKLY_DIGEST] = enabled } }
+    suspend fun setQuietHoursEnabled(enabled: Boolean) { store.edit { it[KEY_QUIET_HOURS] = enabled } }
+    suspend fun setSoundMode(mode: String) { store.edit { it[KEY_SOUND_MODE] = mode } }
+    suspend fun setLockTimeoutMinutes(minutes: Int) { store.edit { it[KEY_LOCK_TIMEOUT_MINUTES] = minutes.coerceIn(0, 60) } }
+    suspend fun setHideTotalsRecents(hide: Boolean) { store.edit { it[KEY_HIDE_TOTALS_RECENTS] = hide } }
+    suspend fun setBackupIncludeDrafts(include: Boolean) { store.edit { it[KEY_BACKUP_INCLUDE_DRAFTS] = include } }
     suspend fun setCurrency(code: String) { store.edit { it[KEY_CURRENCY] = code } }
     suspend fun setDefaultLeadDays(days: Int) { store.edit { it[KEY_LEAD] = days.coerceIn(0, 30) } }
     suspend fun setOnboardingDone(done: Boolean) { store.edit { it[KEY_ONBOARDED] = done } }
@@ -173,6 +187,16 @@ class SettingsRepository(private val context: Context) {
         private val KEY_UNUSED_CHECK_DAYS = intPreferencesKey("unused_check_days")
         private val KEY_CRASH_DIAGNOSTICS = booleanPreferencesKey("crash_diagnostics_enabled")
         private val KEY_WEEK_START_MONDAY = booleanPreferencesKey("week_start_monday")
+        private val KEY_COMPACT_ROWS = booleanPreferencesKey("compact_rows_enabled")
+        private val KEY_WEEKLY_DIGEST = booleanPreferencesKey("weekly_digest_enabled")
+        private val KEY_QUIET_HOURS = booleanPreferencesKey("quiet_hours_enabled")
+        private val KEY_SOUND_MODE = stringPreferencesKey("sound_mode")
+        private val KEY_LOCK_TIMEOUT_MINUTES = intPreferencesKey("lock_timeout_minutes")
+        private val KEY_HIDE_TOTALS_RECENTS = booleanPreferencesKey("hide_totals_recents")
+        private val KEY_BACKUP_INCLUDE_DRAFTS = booleanPreferencesKey("backup_include_drafts")
+        const val SOUND_CHIME_VIBRATE = "chime_vibrate"
+        const val SOUND_VIBRATE_ONLY = "vibrate_only"
+        const val SOUND_SILENT = "silent"
         const val MAX_MONTHLY_BUDGET_MINOR = 999_999_999L
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"

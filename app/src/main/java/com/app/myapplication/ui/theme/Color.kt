@@ -334,11 +334,15 @@ data class RenewalColors(
 
     val emerald: Long get() = if (isDark) 0xFF10B981L else STITCH_EMERALD
     val emeraldInk: Long get() = if (isDark) onSuccessContainer else success
+    val emeraldSolid: Long get() = STITCH_EMERALD_INK
+    val onEmeraldSolid: Long get() = ARGB_WHITE
     val emeraldPill: Long get() = successContainer
     val onEmeraldPill: Long get() = onSuccessContainer
 
     val crimson: Long get() = if (isDark) 0xFFF87171L else STITCH_CRIMSON
     val crimsonInk: Long get() = onErrorContainer
+    val crimsonSolid: Long get() = STITCH_CRIMSON
+    val onCrimsonSolid: Long get() = ARGB_WHITE
     val crimsonPill: Long get() = errorContainer
 
     val cobalt: Long get() = if (isDark) 0xFF60A5FAL else STITCH_COBALT

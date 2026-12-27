@@ -182,8 +182,8 @@ fun UrgencyPill(item: RenewalItem, modifier: Modifier = Modifier) {
     when {
         days <= 2 -> StatusPill(
             text = relativeLabel(days),
-            container = Stitch.crimson,
-            content = Stitch.white,
+            container = Stitch.crimsonSolid,
+            content = Stitch.onCrimsonSolid,
             modifier = modifier
         )
         days <= 7 -> StatusPill(
@@ -212,7 +212,7 @@ fun CountPill(count: Int, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = count.toString(),
-            style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 14.sp, tabular = true),
+            style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 14.sp, tabular = true),
             color = Stitch.slate
         )
     }

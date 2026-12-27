@@ -3,12 +3,10 @@ package com.app.myapplication.ui.theme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -20,48 +18,33 @@ import com.app.myapplication.R
  *  - Manrope (600/700/800) for display titles, service names and money.
  * Money roles pin tabular figures (`tnum`) so live amounts never jitter.
  */
-@OptIn(ExperimentalTextApi::class)
-private fun interFont(weight: FontWeight, italic: Boolean = false): Font {
-    val settings = buildList {
-        add(FontVariation.weight(weight.weight))
-        if (italic) add(FontVariation.italic(1f))
-    }.toTypedArray()
-    return Font(
-        resId = R.font.inter_variable,
-        weight = weight,
-        style = if (italic) FontStyle.Italic else FontStyle.Normal,
-        variationSettings = FontVariation.Settings(*settings)
-    )
-}
-
-@OptIn(ExperimentalTextApi::class)
-private fun manropeFont(weight: FontWeight): Font = Font(
-    resId = R.font.manrope_variable,
+private fun interFont(resId: Int, weight: FontWeight): Font = Font(
+    resId = resId,
     weight = weight,
-    style = FontStyle.Normal,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
+    style = FontStyle.Normal
 )
 
-/** Inter body/label stack (roman + italic, weights 400–800). */
+private fun manropeFont(resId: Int, weight: FontWeight): Font = Font(
+    resId = resId,
+    weight = weight,
+    style = FontStyle.Normal
+)
+
+/** Inter body/label stack (static weights 400–700). */
 val InterFamily: FontFamily = FontFamily(
-    interFont(FontWeight.Normal),
-    interFont(FontWeight.Medium),
-    interFont(FontWeight.SemiBold),
-    interFont(FontWeight.Bold),
-    interFont(FontWeight.ExtraBold),
-    interFont(FontWeight.Normal, italic = true),
-    interFont(FontWeight.Medium, italic = true),
-    interFont(FontWeight.SemiBold, italic = true),
-    interFont(FontWeight.Bold, italic = true)
+    interFont(R.font.inter_regular, FontWeight.Normal),
+    interFont(R.font.inter_medium, FontWeight.Medium),
+    interFont(R.font.inter_semibold, FontWeight.SemiBold),
+    interFont(R.font.inter_bold, FontWeight.Bold)
 )
 
-/** Manrope display stack (weights 400–800). */
+/** Manrope display stack (static weights 400–800). */
 val ManropeFamily: FontFamily = FontFamily(
-    manropeFont(FontWeight.Normal),
-    manropeFont(FontWeight.Medium),
-    manropeFont(FontWeight.SemiBold),
-    manropeFont(FontWeight.Bold),
-    manropeFont(FontWeight.ExtraBold)
+    manropeFont(R.font.manrope_regular, FontWeight.Normal),
+    manropeFont(R.font.manrope_medium, FontWeight.Medium),
+    manropeFont(R.font.manrope_semibold, FontWeight.SemiBold),
+    manropeFont(R.font.manrope_bold, FontWeight.Bold),
+    manropeFont(R.font.manrope_extrabold, FontWeight.ExtraBold)
 )
 
 private fun displayStyle(
@@ -129,29 +112,29 @@ val LocalRenewalTypography = staticCompositionLocalOf<RenewalTypography> {
 }
 
 private fun flagshipTypography(): RenewalTypography = RenewalTypography(
-    displayXl = displayStyle(44, 52, FontWeight.ExtraBold, -1.4),
-    displayLarge = displayStyle(38, 46, FontWeight.ExtraBold, -1.1),
-    displayMedium = displayStyle(32, 40, FontWeight.ExtraBold, -0.8),
-    displaySmall = displayStyle(26, 34, FontWeight.ExtraBold, -0.5),
-    displayItalic = displayStyle(26, 34, FontWeight.Bold, -0.5, italic = true),
-    headlineLarge = displayStyle(24, 32, FontWeight.Bold, -0.4),
-    headlineMedium = displayStyle(22, 29, FontWeight.ExtraBold, -0.3),
-    headlineSmall = displayStyle(18, 24, FontWeight.Bold, -0.2),
-    titleLarge = displayStyle(16, 22, FontWeight.Bold, -0.1),
-    titleMedium = displayStyle(15, 20, FontWeight.Bold, -0.05),
-    titleSmall = displayStyle(14, 19, FontWeight.Bold, 0.0),
+    displayXl = displayStyle(44, 52, FontWeight.Bold, -0.8),
+    displayLarge = displayStyle(34, 42, FontWeight.Bold, -0.6),
+    displayMedium = displayStyle(28, 36, FontWeight.Bold, -0.45),
+    displaySmall = displayStyle(23, 30, FontWeight.SemiBold, -0.3),
+    displayItalic = displayStyle(23, 30, FontWeight.SemiBold, -0.3, italic = true),
+    headlineLarge = displayStyle(22, 29, FontWeight.SemiBold, -0.3),
+    headlineMedium = displayStyle(20, 27, FontWeight.SemiBold, -0.2),
+    headlineSmall = displayStyle(17, 23, FontWeight.SemiBold, -0.15),
+    titleLarge = displayStyle(16, 22, FontWeight.SemiBold, -0.1),
+    titleMedium = displayStyle(15, 20, FontWeight.SemiBold, -0.05),
+    titleSmall = displayStyle(14, 19, FontWeight.SemiBold, 0.0),
     bodyLarge = bodyStyle(15, 22, FontWeight.Normal, 0.0),
-    bodyMedium = bodyStyle(14, 21, FontWeight.Normal, 0.0),
-    bodySmall = bodyStyle(13, 19, FontWeight.Normal, 0.0),
+    bodyMedium = bodyStyle(14, 20, FontWeight.Normal, 0.0),
+    bodySmall = bodyStyle(13, 18, FontWeight.Normal, 0.0),
     labelLarge = bodyStyle(14, 20, FontWeight.SemiBold, 0.0),
     labelMedium = bodyStyle(13, 18, FontWeight.SemiBold, 0.0),
-    labelSmall = bodyStyle(12, 16, FontWeight.SemiBold, 0.0),
-    overline = bodyStyle(11, 15, FontWeight.Bold, 0.8),
-    money = displayStyle(15, 20, FontWeight.Bold, -0.1, family = ManropeFamily)
+    labelSmall = bodyStyle(12, 16, FontWeight.Medium, 0.0),
+    overline = bodyStyle(11, 15, FontWeight.SemiBold, 0.5),
+    money = displayStyle(15, 20, FontWeight.SemiBold, -0.1, family = ManropeFamily)
         .copy(fontFeatureSettings = "tnum"),
-    moneyLarge = displayStyle(24, 30, FontWeight.ExtraBold, -0.5, family = ManropeFamily)
+    moneyLarge = displayStyle(24, 30, FontWeight.Bold, -0.35, family = ManropeFamily)
         .copy(fontFeatureSettings = "tnum"),
-    moneyHero = displayStyle(38, 42, FontWeight.ExtraBold, -1.1, family = ManropeFamily)
+    moneyHero = displayStyle(38, 42, FontWeight.ExtraBold, -0.6, family = ManropeFamily)
         .copy(fontFeatureSettings = "tnum"),
     caption = bodyStyle(11, 15, FontWeight.Medium, 0.0),
     figure = bodyStyle(13, 18, FontWeight.Medium, 0.0).copy(fontFeatureSettings = "tnum")

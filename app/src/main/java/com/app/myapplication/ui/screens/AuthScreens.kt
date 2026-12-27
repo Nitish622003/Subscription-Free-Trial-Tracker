@@ -83,14 +83,14 @@ private fun AuthBrandTile() {
         modifier = Modifier
             .size(32.dp)
             .clip(shape)
-            .background(Stitch.card.copy(alpha = 0.10f))
-            .border(1.dp, Stitch.card.copy(alpha = 0.10f), shape),
+            .background(Stitch.white.copy(alpha = 0.12f))
+            .border(1.dp, Stitch.white.copy(alpha = 0.14f), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = AppIcons.Logo,
             contentDescription = null,
-            tint = Stitch.card,
+            tint = Stitch.white,
             modifier = Modifier.size(18.dp)
         )
     }
@@ -120,24 +120,24 @@ private fun AuthHeroCard(
                 Text(
                     text = stringResource(R.string.app_name),
                     style = StitchType.display(
-                        size = 15.sp,
-                        weight = FontWeight.Bold,
-                        lineHeight = 20.sp,
+                        size = 14.5.sp,
+                        weight = FontWeight.SemiBold,
+                        lineHeight = 19.sp,
                         tracking = (-0.1).sp
                     ),
-                    color = Stitch.card
+                    color = Stitch.white
                 )
             }
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Stitch.emeraldPill.copy(alpha = 0.15f))
+                    .background(Stitch.emerald.copy(alpha = 0.22f))
                     .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = pill,
                     style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp, tabular = true),
-                    color = Stitch.emeraldPill,
+                    color = Stitch.white,
                     maxLines = 1
                 )
             }
@@ -146,19 +146,19 @@ private fun AuthHeroCard(
         Text(
             text = title,
             style = StitchType.display(
-                size = 24.sp,
-                weight = FontWeight.ExtraBold,
-                lineHeight = 30.sp,
-                tracking = (-0.4).sp
+                size = 23.sp,
+                weight = FontWeight.SemiBold,
+                lineHeight = 29.sp,
+                tracking = (-0.3).sp
             ),
-            color = Stitch.card,
+            color = Stitch.white,
             maxLines = 2
         )
         Spacer(Modifier.size(4.dp))
         Text(
             text = subtitle,
             style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp),
-            color = Stitch.card.copy(alpha = 0.65f),
+            color = Stitch.white.copy(alpha = 0.65f),
             maxLines = 3
         )
         Spacer(Modifier.size(16.dp))
@@ -178,8 +178,8 @@ private fun AuthHeroSampleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Stitch.card.copy(alpha = 0.07f))
-            .border(1.dp, Stitch.card.copy(alpha = 0.08f), shape)
+            .background(Stitch.white.copy(alpha = 0.07f))
+            .border(1.dp, Stitch.white.copy(alpha = 0.08f), shape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -189,13 +189,13 @@ private fun AuthHeroSampleRow(
             Text(
                 text = name,
                 style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
-                color = Stitch.card,
+                color = Stitch.white,
                 maxLines = 1
             )
             Text(
                 text = meta,
                 style = StitchType.sans(10.5.sp, FontWeight.Normal, lineHeight = 14.sp, tabular = true),
-                color = Stitch.card.copy(alpha = 0.60f),
+                color = Stitch.white.copy(alpha = 0.60f),
                 maxLines = 1
             )
         }
@@ -291,9 +291,7 @@ private fun AuthModeSwitch(
                     .clip(CircleShape)
                     .then(
                         if (active) {
-                            Modifier
-                                .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
-                                .background(Stitch.card)
+                            Modifier.background(Stitch.card)
                         } else {
                             Modifier
                         }
@@ -306,7 +304,7 @@ private fun AuthModeSwitch(
                     text = label,
                     style = StitchType.sans(
                         size = 13.sp,
-                        weight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        weight = FontWeight.SemiBold,
                         lineHeight = 17.sp
                     ),
                     color = if (active) Stitch.ink else Stitch.slate,
@@ -460,7 +458,6 @@ private fun AuthSocialPill(
     Row(
         modifier = modifier
             .heightIn(min = 44.dp)
-            .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(CircleShape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, CircleShape)
@@ -505,7 +502,7 @@ private fun AuthSocialRow(
                 ) {
                     Text(
                         text = "G",
-                        style = StitchType.display(11.sp, FontWeight.ExtraBold, lineHeight = 13.sp),
+                        style = StitchType.display(11.sp, FontWeight.Bold, lineHeight = 13.sp),
                         color = Stitch.ink
                     )
                 }
@@ -553,13 +550,13 @@ private fun AuthGuestFooter(onClick: () -> Unit) {
                 text = stringResource(R.string.auth_guest_title),
                 style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                 color = Stitch.ink,
-                maxLines = 1
+                maxLines = 2
             )
             Text(
                 text = stringResource(R.string.auth_guest_sub),
                 style = StitchType.sans(11.sp, FontWeight.Normal, lineHeight = 15.sp),
                 color = Stitch.slate,
-                maxLines = 1
+                maxLines = 2
             )
         }
         Icon(
@@ -587,11 +584,11 @@ private fun AuthErrorBanner(message: String?) {
 private fun SignInHeroSample() {
     AuthHeroSampleRow(
         tile = {
-            AuthHeroSampleTile(container = Stitch.crimson) {
+            AuthHeroSampleTile(container = Stitch.crimsonSolid) {
                 Text(
                     text = stringResource(R.string.auth_hero_sample_name).take(1),
-                    style = StitchType.display(11.sp, FontWeight.ExtraBold, lineHeight = 14.sp),
-                    color = Stitch.card
+                    style = StitchType.display(11.sp, FontWeight.Bold, lineHeight = 14.sp),
+                    color = Stitch.onCrimsonSolid
                 )
             }
         },
@@ -600,8 +597,8 @@ private fun SignInHeroSample() {
         trailing = {
             Text(
                 text = stringResource(R.string.auth_hero_sample_amount),
-                style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 17.sp, tabular = true),
-                color = Stitch.card
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                color = Stitch.white
             )
         }
     )
@@ -611,11 +608,11 @@ private fun SignInHeroSample() {
 private fun SignUpHeroSample() {
     AuthHeroSampleRow(
         tile = {
-            AuthHeroSampleTile(container = Stitch.emeraldInk) {
+            AuthHeroSampleTile(container = Stitch.emeraldSolid) {
                 Icon(
                     imageVector = Ms.NotificationsActive,
                     contentDescription = null,
-                    tint = Stitch.card,
+                    tint = Stitch.onEmeraldSolid,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -625,7 +622,7 @@ private fun SignUpHeroSample() {
         trailing = {
             Text(
                 text = stringResource(R.string.auth_hero_trial_value),
-                style = StitchType.sans(11.5.sp, FontWeight.Bold, lineHeight = 15.sp),
+                style = StitchType.sans(11.5.sp, FontWeight.SemiBold, lineHeight = 15.sp),
                 color = Stitch.emeraldPill
             )
         }
@@ -962,10 +959,10 @@ fun ForgotPasswordScreen(
                 Text(
                     text = stringResource(R.string.reset_title),
                     style = StitchType.display(
-                        size = 24.sp,
-                        weight = FontWeight.ExtraBold,
-                        lineHeight = 30.sp,
-                        tracking = (-0.4).sp
+                        size = 23.sp,
+                        weight = FontWeight.SemiBold,
+                        lineHeight = 29.sp,
+                        tracking = (-0.3).sp
                     ),
                     color = Stitch.ink,
                     maxLines = 2

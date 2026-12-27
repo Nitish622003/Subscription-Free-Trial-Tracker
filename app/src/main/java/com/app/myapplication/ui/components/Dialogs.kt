@@ -76,7 +76,7 @@ fun AppDialog(
             }
             Text(
                 text = title,
-                style = StitchType.display(17.sp, FontWeight.ExtraBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
                 color = Stitch.ink
             )
         }

@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -213,6 +216,11 @@ fun RenewalApp(
             val detailId = selectedDetailId
             val paneWidth = detailPaneWidth(width)
             val homeOwnsChrome = currentRoute == HomeRoute
+            val screenOwnsStatusBar = homeOwnsChrome ||
+                currentRoute == SignInRoute ||
+                currentRoute == SignUpRoute ||
+                currentRoute == ForgotRoute ||
+                currentRoute is DetailRoute
             val goTopLevel: (TopTab) -> Unit = { next ->
                 selectedDetailId = null
                 nav.navigateTopLevel(next.route)
@@ -265,8 +273,13 @@ fun RenewalApp(
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    if (topLevel && !homeOwnsChrome) {
-                        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                    if (!screenOwnsStatusBar) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Stitch.canvas)
+                                .windowInsetsTopHeight(WindowInsets.statusBars)
+                        )
                     }
                 },
                 bottomBar = {
@@ -334,6 +347,7 @@ fun RenewalApp(
                             modifier = Modifier
                                 .width(paneWidth)
                                 .fillMaxHeight()
+                                .then(if (screenOwnsStatusBar) Modifier.statusBarsPadding() else Modifier)
                                 .navigationBarsPadding()
                         ) {
                             DetailScreen(
@@ -391,11 +405,17 @@ internal fun AppNavigationBar(current: TopTab?, onSelect: (TopTab) -> Unit) {
                         Text(
                             text = stringResource(tab.labelRes),
                             style = StitchType.sans(
-                                size = 12.sp,
+                                size = 11.5.sp,
                                 weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                lineHeight = 15.sp
+                                lineHeight = 14.sp
                             ),
                             maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 9.sp,
+                                maxFontSize = 11.5.sp,
+                                stepSize = 0.5.sp
+                            ),
                             textAlign = TextAlign.Center
                         )
                     },
@@ -443,11 +463,17 @@ private fun AppNavigationRail(
                     Text(
                         text = stringResource(tab.labelRes),
                         style = StitchType.sans(
-                            size = 12.sp,
+                            size = 11.5.sp,
                             weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            lineHeight = 15.sp
+                            lineHeight = 14.sp
                         ),
                         maxLines = 1,
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 9.sp,
+                            maxFontSize = 11.5.sp,
+                            stepSize = 0.5.sp
+                        ),
                         textAlign = TextAlign.Center
                     )
                 },

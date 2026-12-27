@@ -23,7 +23,8 @@ fun showBottomNavigation(width: Dp, topLevel: Boolean): Boolean =
 fun detailPaneWidth(width: Dp): Dp = ((width - 96.dp) * 0.46f).coerceIn(360.dp, 520.dp)
 
 /**
- * Four destinations on a 360dp phone stay readable up to 1.3x font scale with all
- * labels; beyond that only the active label is shown (labels never clip).
+ * Four destinations on a 360dp phone stay readable up to 1.5x font scale with all
+ * labels visible (tab labels auto-size down cleanly at 1.3x); beyond that only the
+ * active label is shown so labels never clip.
  */
-fun alwaysShowNavigationLabels(fontScale: Float): Boolean = fontScale < 1.3f
+fun alwaysShowNavigationLabels(fontScale: Float): Boolean = fontScale <= 1.5f

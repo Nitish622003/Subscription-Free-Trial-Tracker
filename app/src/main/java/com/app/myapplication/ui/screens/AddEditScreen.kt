@@ -12,6 +12,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.YearMonth
@@ -40,7 +43,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -109,9 +115,13 @@ import com.app.myapplication.ui.components.EmeraldPill
 import com.app.myapplication.ui.components.InfoBanner
 import com.app.myapplication.ui.components.MetalPassCard
 import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.Stitch
+import com.app.myapplication.ui.components.StitchChoiceChip
+import com.app.myapplication.ui.components.StitchSegmented
 import com.app.myapplication.ui.components.StitchSwitch
 import com.app.myapplication.ui.components.TrackPill
+import com.app.myapplication.ui.components.rowShape
 import com.app.myapplication.ui.components.ListRow
 import com.app.myapplication.ui.components.MultiLeadDaysPicker
 import com.app.myapplication.ui.components.Overline
@@ -207,7 +217,7 @@ fun AddEditScreen(
     var isFree by rememberSaveable(existing?.id) {
         mutableStateOf(existing != null && existing.costMinor == 0L)
     }
-    var showTemplates by rememberSaveable(existing?.id) { mutableStateOf(existing == null) }
+    var showTemplates by rememberSaveable(existing?.id) { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showReminderDetails by rememberSaveable { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
@@ -287,7 +297,7 @@ fun AddEditScreen(
         notes = existing?.notes ?: ""
         templateKey = existing?.templateKey
         isFree = existing != null && existing.costMinor == 0L
-        showTemplates = existing == null
+        showTemplates = false
         nameError = null
         costError = null
         customError = null
@@ -593,13 +603,13 @@ fun AddEditScreen(
                     start = Layout.edge,
                     end = Layout.edge,
                     top = Spacing.xs,
-                    bottom = Layout.dockClearance
+                    bottom = Spacing.xl
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 if (existing == null) {
                     item(key = "type-toggle", contentType = "type_toggle") {
-                        AppSegmentedControl(
+                        StitchSegmented(
                             options = listOf(
                                 stringResource(R.string.cat_subscription),
                                 stringResource(R.string.cat_trial)
@@ -613,6 +623,8 @@ fun AddEditScreen(
                                     categoryKey = RenewalCategory.PRODUCTIVITY_AI.name
                                 }
                             },
+                            height = 36.dp,
+                            textSize = 12.5.sp,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -620,12 +632,13 @@ fun AddEditScreen(
                 if (existing == null) {
                     item(key = "saved-drafts", contentType = "saved_drafts") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -633,14 +646,14 @@ fun AddEditScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.add_saved_drafts),
-                                        style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                        style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                                         color = Stitch.ink
                                     )
                                     TrackPill(text = pendingDrafts.size.toString())
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         text = if (loadedDraftName.isNotBlank()) {
@@ -656,6 +669,7 @@ fun AddEditScreen(
                                         text = stringResource(R.string.add_manage_all),
                                         style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
                                         color = Stitch.ink,
+                                        maxLines = 1,
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenDrafts)
@@ -735,7 +749,7 @@ fun AddEditScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.add_quick_fill),
-                                    style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                    style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                                     color = Stitch.ink
                                 )
                                 Text(
@@ -760,50 +774,60 @@ fun AddEditScreen(
                                     )
                                 }
                             }
-                            if (stackQuickAdd) {
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                    AppButton(
-                                        label = if (scanning) scanningReceiptLabel else scanReceiptLabel,
-                                        onClick = { photoPicker.launch("image/*") },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        style = AppButtonStyle.TONAL,
-                                        icon = AppIcons.Scan,
-                                        enabled = !scanning,
-                                        loading = scanning,
-                                        compact = true
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Stitch.emeraldPill)
+                                        .clickable(enabled = !scanning, role = androidx.compose.ui.semantics.Role.Button) {
+                                            photoPicker.launch("image/*")
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Scan,
+                                        contentDescription = null,
+                                        tint = Stitch.emeraldInk,
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    AppButton(
-                                        label = stringResource(
-                                            if (showTemplates) R.string.custom_entry_action else R.string.quick_add_label
-                                        ),
-                                        onClick = { showTemplates = !showTemplates },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        style = AppButtonStyle.TONAL,
-                                        icon = if (showTemplates) AppIcons.Edit else AppIcons.Sparkles,
-                                        compact = true
+                                    Text(
+                                        text = if (scanning) scanningReceiptLabel else scanReceiptLabel,
+                                        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                        color = Stitch.emeraldInk,
+                                        maxLines = 1
                                     )
                                 }
-                            } else {
-                                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                    AppButton(
-                                        label = if (scanning) scanningReceiptLabel else scanReceiptLabel,
-                                        onClick = { photoPicker.launch("image/*") },
-                                        modifier = Modifier.weight(1f),
-                                        style = AppButtonStyle.TONAL,
-                                        icon = AppIcons.Scan,
-                                        enabled = !scanning,
-                                        loading = scanning,
-                                        compact = true
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Stitch.card)
+                                        .border(1.dp, Stitch.hairline, CircleShape)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                            showTemplates = !showTemplates
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (showTemplates) AppIcons.Edit else AppIcons.Sparkles,
+                                        contentDescription = null,
+                                        tint = Stitch.ink,
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    AppButton(
-                                        label = stringResource(
+                                    Text(
+                                        text = stringResource(
                                             if (showTemplates) R.string.custom_entry_action else R.string.quick_add_label
                                         ),
-                                        onClick = { showTemplates = !showTemplates },
-                                        modifier = Modifier.weight(1f),
-                                        style = AppButtonStyle.TONAL,
-                                        icon = if (showTemplates) AppIcons.Edit else AppIcons.Sparkles,
-                                        compact = true
+                                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                        color = Stitch.ink,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -820,110 +844,201 @@ fun AddEditScreen(
                             onAction = { showTemplates = false }
                         )
                     }
-                    item(key = "templates-search", contentType = "search_field") {
-                        SearchField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = stringResource(R.string.search_services_hint)
-                        )
-                    }
-                    val filtered = pickerTemplates.filter {
-                        query.isBlank() ||
-                            it.name.contains(query, ignoreCase = true) ||
-                            it.key.contains(query, ignoreCase = true)
-                    }
-                    item(key = "templates-dropdown", contentType = "dropdown") {
-                        if (filtered.isEmpty()) {
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                    item(key = "templates-card", contentType = "search_field") {
+                        val filtered = pickerTemplates.filter {
+                            query.isBlank() ||
+                                it.name.contains(query, ignoreCase = true) ||
+                                it.key.contains(query, ignoreCase = true)
+                        }
+                        AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                            SearchField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = stringResource(R.string.search_services_hint)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (filtered.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.no_matching_items),
                                     style = RenewalTheme.typography.bodyMedium,
                                     color = Stitch.slate
                                 )
+                            } else {
+                                val selectedIndex = filtered.indexOfFirst {
+                                    it.key == templateKey && it.name == name
+                                }
+                                AppDropdownField(
+                                    label = stringResource(R.string.service_label),
+                                    value = filtered.getOrNull(selectedIndex)?.name
+                                        ?: stringResource(R.string.choose_service_hint),
+                                    options = filtered.map { it.name },
+                                    selectedIndex = selectedIndex,
+                                    onSelect = { index ->
+                                        filtered.getOrNull(index)?.let { template ->
+                                            val custom = customTemplates.firstOrNull { "custom_${it.id}" == template.key }
+                                            if (custom != null) applyCustomTemplate(custom) else applyTemplate(template)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
-                        } else {
-                            val selectedIndex = filtered.indexOfFirst {
-                                it.key == templateKey && it.name == name
-                            }
-                            AppDropdownField(
-                                label = stringResource(R.string.service_label),
-                                value = filtered.getOrNull(selectedIndex)?.name
-                                    ?: stringResource(R.string.choose_service_hint),
-                                options = filtered.map { it.name },
-                                selectedIndex = selectedIndex,
-                                onSelect = { index ->
-                                    filtered.getOrNull(index)?.let { template ->
-                                        val custom = customTemplates.firstOrNull { "custom_${it.id}" == template.key }
-                                        if (custom != null) applyCustomTemplate(custom) else applyTemplate(template)
+                        }
+                    }
+                }
+
+                item(key = "form-service-billing", contentType = "form_card") {
+                    val currencySymbol = remember(currency) {
+                        runCatching { Currency.getInstance(currency).symbol }.getOrDefault(currency)
+                    }
+                    AppCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+                        Text(
+                            text = stringResource(R.string.add_service_name),
+                            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                            color = Stitch.slate
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Stitch.canvas)
+                                .then(
+                                    if (nameError != null) {
+                                        Modifier.border(1.dp, Stitch.crimson, RoundedCornerShape(12.dp))
+                                    } else {
+                                        Modifier
                                     }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (name.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.name_hint),
+                                    style = StitchType.sans(14.5.sp, FontWeight.Medium, lineHeight = 20.sp),
+                                    color = Stitch.slate.copy(alpha = 0.60f)
+                                )
+                            }
+                            BasicTextField(
+                                value = name,
+                                onValueChange = {
+                                    name = it.take(Validation.MAX_NAME_LEN)
+                                    nameError = null
                                 },
+                                singleLine = true,
+                                textStyle = StitchType.sans(14.5.sp, FontWeight.SemiBold, lineHeight = 20.sp).copy(color = Stitch.ink),
+                                cursorBrush = SolidColor(Stitch.emerald),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Next
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                    }
-                }
-
-                item(key = "form-service", contentType = "form_card") {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        FormSectionLabel(stringResource(R.string.add_service_name))
-                        Spacer(Modifier.height(Spacing.sm))
-                        AppTextField(
-                            value = name,
-                            onValueChange = {
-                                name = it.take(Validation.MAX_NAME_LEN)
-                                nameError = null
-                            },
-                            label = stringResource(R.string.name_label),
-                            placeholder = stringResource(R.string.name_hint),
-                            isError = nameError != null,
-                            supportingText = nameErrorText,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next
-                            )
-                        )
-                    }
-                }
-
-                item(key = "form-billing", contentType = "form_card") {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        FormSectionLabel(stringResource(R.string.add_billing_amount))
-                        Spacer(Modifier.height(Spacing.sm))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            AppTextField(
-                                value = costText,
-                                onValueChange = { value ->
-                                    costText = value.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
-                                    costError = null
-                                },
-                                label = stringResource(R.string.cost_label),
-                                placeholder = MoneyUtils.minorToText(0L),
-                                isError = costError != null,
-                                supportingText = costErrorText,
-                                enabled = !isFree,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next
-                                ),
-                                modifier = Modifier.weight(0.85f)
-                            )
-                            AppPickerField(
-                                label = stringResource(R.string.currency_label),
-                                value = currency,
-                                onClick = { showCurrencyPicker = true },
-                                leadingIcon = Ms.CreditCard,
-                                modifier = Modifier.weight(1.15f)
+                        if (nameErrorText != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = nameErrorText,
+                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                color = Stitch.crimsonInk
                             )
                         }
-                        Spacer(Modifier.height(Spacing.xs))
+                        Spacer(Modifier.height(14.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(Layout.hairline)
+                                .background(Stitch.track)
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.add_billing_amount),
+                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                color = Stitch.slate
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Stitch.canvas)
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { showCurrencyPicker = true }
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "$currency ($currencySymbol)",
+                                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                                    color = Stitch.ink,
+                                    maxLines = 1
+                                )
+                                Icon(
+                                    imageVector = Ms.ExpandMore,
+                                    contentDescription = stringResource(R.string.currency_label),
+                                    tint = Stitch.slate,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = currencySymbol,
+                                style = StitchType.display(24.sp, FontWeight.SemiBold, lineHeight = 28.sp),
+                                color = if (isFree) Stitch.slate.copy(alpha = 0.45f) else Stitch.ink.copy(alpha = 0.70f)
+                            )
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (costText.isEmpty()) {
+                                    Text(
+                                        text = MoneyUtils.minorToText(0L),
+                                        style = StitchType.display(30.sp, FontWeight.Bold, lineHeight = 34.sp, tracking = (-0.4).sp, tabular = true),
+                                        color = Stitch.slate.copy(alpha = if (isFree) 0.30f else 0.45f),
+                                        maxLines = 1
+                                    )
+                                }
+                                BasicTextField(
+                                    value = if (isFree) "" else costText,
+                                    onValueChange = { value ->
+                                        costText = value.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                                        costError = null
+                                    },
+                                    enabled = !isFree,
+                                    singleLine = true,
+                                    textStyle = StitchType.display(30.sp, FontWeight.Bold, lineHeight = 34.sp, tracking = (-0.4).sp, tabular = true).copy(color = Stitch.ink),
+                                    cursorBrush = SolidColor(Stitch.emerald),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        if (costErrorText != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = costErrorText,
+                                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                                color = Stitch.crimsonInk
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
                         SwitchRow(
                             title = stringResource(R.string.free_label),
                             subtitle = stringResource(R.string.cost_free_hint),
                             checked = isFree,
+                            horizontalPadding = 0.dp,
                             onCheckedChange = { checked ->
                                 isFree = checked
                                 if (checked) {
@@ -932,18 +1047,34 @@ fun AddEditScreen(
                                 }
                             }
                         )
-                        Spacer(Modifier.height(Spacing.md))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = stringResource(R.string.add_billing_cycle),
-                            style = RenewalTheme.typography.labelMedium,
+                            style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp),
                             color = Stitch.slate
                         )
-                        Spacer(Modifier.height(Spacing.xs))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        Spacer(Modifier.height(8.dp))
+                        val primaryCycles = listOf(Recurrence.WEEKLY, Recurrence.MONTHLY, Recurrence.YEARLY)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Recurrence.entries.forEach { option ->
+                            primaryCycles.forEach { option ->
+                                StitchChoiceChip(
+                                    label = recurrenceLabel(option),
+                                    selected = recurrence == option,
+                                    onClick = { recurrenceKey = option.name },
+                                    modifier = Modifier.weight(1f),
+                                    height = 42.dp
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(Recurrence.CUSTOM_DAYS, Recurrence.ONE_TIME).forEach { option ->
                                 AppFilterChip(
                                     label = recurrenceLabel(option),
                                     selected = recurrence == option,
@@ -984,7 +1115,7 @@ fun AddEditScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.add_schedule_details),
-                                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                                style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                                 color = Stitch.ink
                             )
                             Text(
@@ -993,12 +1124,19 @@ fun AddEditScreen(
                                 color = Stitch.slate
                             )
                         }
-                        AppCard(modifier = Modifier.fillMaxWidth()) {
-                            // Next billing date row.
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            val shapes = RenewalTheme.shapes
+                            // Row 0: Next billing date
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                    .clip(shapes.rowShape(0, 4))
+                                    .background(Stitch.card)
+                                    .border(1.dp, Stitch.hairline, shapes.rowShape(0, 4))
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1019,7 +1157,7 @@ fun AddEditScreen(
                                     style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1
+                                    maxLines = 2
                                 )
                                 Row(
                                     modifier = Modifier
@@ -1044,17 +1182,14 @@ fun AddEditScreen(
                                     )
                                 }
                             }
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(Layout.hairline)
-                                    .background(Stitch.track)
-                            )
-                            // Category row.
+                            // Row 1: Category
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                    .clip(shapes.rowShape(1, 4))
+                                    .background(Stitch.card)
+                                    .border(1.dp, Stitch.hairline, shapes.rowShape(1, 4))
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1069,7 +1204,7 @@ fun AddEditScreen(
                                     style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1
+                                    maxLines = 2
                                 )
                                 Row(
                                     modifier = Modifier
@@ -1094,17 +1229,14 @@ fun AddEditScreen(
                                     )
                                 }
                             }
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(Layout.hairline)
-                                    .background(Stitch.track)
-                            )
-                            // Payment method row.
+                            // Row 2: Payment method
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                    .clip(shapes.rowShape(2, 4))
+                                    .background(Stitch.card)
+                                    .border(1.dp, Stitch.hairline, shapes.rowShape(2, 4))
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1119,7 +1251,7 @@ fun AddEditScreen(
                                     style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
                                     color = Stitch.ink,
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1
+                                    maxLines = 2
                                 )
                                 Row(
                                     modifier = Modifier
@@ -1144,17 +1276,14 @@ fun AddEditScreen(
                                     )
                                 }
                             }
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(Layout.hairline)
-                                    .background(Stitch.track)
-                            )
-                            // Renewal alert row.
+                            // Row 3: Renewal alert
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                    .clip(shapes.rowShape(3, 4))
+                                    .background(Stitch.card)
+                                    .border(1.dp, Stitch.hairline, shapes.rowShape(3, 4))
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1169,7 +1298,7 @@ fun AddEditScreen(
                                         text = stringResource(R.string.add_renewal_alert),
                                         style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 19.sp),
                                         color = Stitch.ink,
-                                        maxLines = 1
+                                        maxLines = 2
                                     )
                                     Text(
                                         text = when {
@@ -1179,7 +1308,7 @@ fun AddEditScreen(
                                         },
                                         style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
                                         color = Stitch.slate,
-                                        maxLines = 1
+                                        maxLines = 2
                                     )
                                 }
                                 StitchSwitch(
@@ -1328,109 +1457,161 @@ fun AddEditScreen(
                     }
                 }
             }
-        }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Stitch.card)
-                // The root already handles the IME; only add the navigation-bar inset while
-                // the keyboard is closed so the bar never floats twice above the keyboard.
-                .then(if (imeVisible) Modifier else Modifier.navigationBarsPadding())
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(Layout.hairline)
-                    .background(Stitch.hairline)
-            )
             Column(
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .widthIn(max = 412.dp)
                     .fillMaxWidth()
+                    .background(Stitch.card)
+                    // The root already handles the IME; only add the navigation-bar inset while
+                    // the keyboard is closed so the bar never floats twice above the keyboard.
+                    .then(if (imeVisible) Modifier else Modifier.navigationBarsPadding())
             ) {
-                if (formError != null) {
-                    Text(
-                        text = formError.orEmpty(),
-                        style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
-                        color = Stitch.crimsonInk,
-                        modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.xxs)
-                    )
-                }
-                Row(
-                    modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Layout.hairline)
+                        .background(Stitch.hairline)
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 412.dp)
+                        .fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Stitch.canvas)
-                            .clickable {
-                                if (!formFinished && draftReady && hasUnsavedInput()) vm.saveFormDraft(buildDraft())
-                                onBack()
-                            }
-                            .padding(horizontal = 10.dp, vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    if (formError != null) {
                         Text(
-                            text = stringResource(R.string.cancel_label),
-                            style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp),
-                            color = Stitch.ink
+                            text = formError.orEmpty(),
+                            style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp),
+                            color = Stitch.crimsonInk,
+                            modifier = Modifier.padding(horizontal = Layout.edge, vertical = Spacing.xxs)
                         )
                     }
-                    Row(
+                    Layout(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Stitch.canvas)
-                            .clickable {
-                                vm.saveFormDraft(buildDraft())
-                                onBack()
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = Spacing.sm),
+                        content = {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 42.dp)
+                                    .clip(CircleShape)
+                                    .background(Stitch.canvas)
+                                    .clickable {
+                                        if (!formFinished && draftReady && hasUnsavedInput()) vm.saveFormDraft(buildDraft())
+                                        onBack()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.cancel_label),
+                                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                    color = Stitch.ink,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.5.sp)
+                                )
                             }
-                            .padding(horizontal = 8.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Ms.BookmarkAdd,
-                            contentDescription = null,
-                            tint = Stitch.ink,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.add_save_draft_action),
-                            style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
-                            color = Stitch.ink,
-                            modifier = Modifier.padding(start = 5.dp),
-                            maxLines = 1
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(Stitch.emeraldInk)
-                            .clickable { saveItem() }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Ms.Check,
-                            contentDescription = null,
-                            tint = Stitch.white,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(
-                                if (existing == null) R.string.add_save_subscription else R.string.save_changes
-                            ),
-                            style = StitchType.sans(12.5.sp, FontWeight.Bold, lineHeight = 17.sp),
-                            color = Stitch.white,
-                            modifier = Modifier.padding(start = 6.dp),
-                            maxLines = 1
-                        )
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 42.dp)
+                                    .clip(CircleShape)
+                                    .background(Stitch.canvas)
+                                    .clickable {
+                                        vm.saveFormDraft(buildDraft())
+                                        onBack()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Ms.BookmarkAdd,
+                                    contentDescription = null,
+                                    tint = Stitch.ink,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.add_save_draft_action),
+                                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                                    color = Stitch.ink,
+                                    modifier = Modifier.padding(start = 4.dp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.5.sp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 42.dp)
+                                    .clip(CircleShape)
+                                    .background(Stitch.emeraldSolid)
+                                    .clickable { saveItem() }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (existing == null) R.string.add_save_subscription else R.string.save_changes
+                                    ),
+                                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                                    color = Stitch.onEmeraldSolid,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 13.sp)
+                                )
+                            }
+                        }
+                    ) { measurables, constraints ->
+                        val gap = 8.dp.roundToPx()
+                        val maxW = constraints.maxWidth
+                        val cancelM = measurables[0]
+                        val draftM = measurables[1]
+                        val saveM = measurables[2]
+                        val cancelPref = cancelM.maxIntrinsicWidth(Constraints.Infinity)
+                        val draftPref = draftM.maxIntrinsicWidth(Constraints.Infinity)
+                        val savePref = saveM.maxIntrinsicWidth(Constraints.Infinity)
+
+                        if (cancelPref + draftPref + savePref + gap * 2 <= maxW) {
+                            val saveW = (maxW - cancelPref - draftPref - gap * 2).coerceAtLeast(savePref)
+                            val cancelP = cancelM.measure(Constraints(minWidth = cancelPref, maxWidth = cancelPref))
+                            val draftP = draftM.measure(Constraints(minWidth = draftPref, maxWidth = draftPref))
+                            val saveP = saveM.measure(Constraints(minWidth = saveW, maxWidth = saveW))
+                            val rowH = maxOf(cancelP.height, draftP.height, saveP.height)
+                            layout(maxW, rowH) {
+                                var x = 0
+                                cancelP.placeRelative(x, (rowH - cancelP.height) / 2)
+                                x += cancelP.width + gap
+                                draftP.placeRelative(x, (rowH - draftP.height) / 2)
+                                x += draftP.width + gap
+                                saveP.placeRelative(x, (rowH - saveP.height) / 2)
+                            }
+                        } else {
+                            val rowGap = 8.dp.roundToPx()
+                            val cancelW: Int
+                            val draftW: Int
+                            if (cancelPref + draftPref + gap <= maxW) {
+                                val extra = maxW - gap - cancelPref - draftPref
+                                cancelW = cancelPref + extra / 3
+                                draftW = maxW - gap - cancelW
+                            } else {
+                                cancelW = (maxW - gap) / 2
+                                draftW = maxW - gap - cancelW
+                            }
+                            val cancelP = cancelM.measure(Constraints(minWidth = cancelW, maxWidth = cancelW))
+                            val draftP = draftM.measure(Constraints(minWidth = draftW, maxWidth = draftW))
+                            val row1H = maxOf(cancelP.height, draftP.height)
+                            val saveP = saveM.measure(Constraints(minWidth = maxW, maxWidth = maxW))
+                            val totalH = row1H + rowGap + saveP.height
+                            layout(maxW, totalH) {
+                                cancelP.placeRelative(0, (row1H - cancelP.height) / 2)
+                                draftP.placeRelative(cancelW + gap, (row1H - draftP.height) / 2)
+                                saveP.placeRelative(0, row1H + rowGap)
+                            }
+                        }
                     }
                 }
             }
@@ -1452,7 +1633,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showCategorySheet = false }) {
             Text(
                 text = stringResource(R.string.category_label),
-                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
@@ -1482,7 +1663,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showPaymentSheet = false }) {
             Text(
                 text = stringResource(R.string.add_payment_method),
-                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
@@ -1531,7 +1712,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showTimePicker = false }) {
             Text(
                 text = stringResource(R.string.reminder_time_picker_title),
-                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.xxs))
@@ -1614,7 +1795,7 @@ fun AddEditScreen(
         AppSheet(onDismissRequest = { showCurrencyPicker = false }) {
             Text(
                 text = stringResource(R.string.currency_picker_title),
-                style = StitchType.display(18.sp, FontWeight.ExtraBold, lineHeight = 23.sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                 color = Stitch.ink
             )
             Spacer(Modifier.height(Spacing.sm))
@@ -1676,11 +1857,10 @@ private fun DraftStripCard(
         stringResource(R.string.add_auto_saved_ago, minutes)
     }
     val removeLabel = stringResource(R.string.add_remove_draft, draftName)
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .width(216.dp)
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, shape)
@@ -1701,13 +1881,13 @@ private fun DraftStripCard(
             ) {
                 Text(
                     text = draftName,
-                    style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+                    style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
                     color = Stitch.ink,
                     maxLines = 1
                 )
                 Text(
                     text = stringResource(R.string.meta_pair, amount, cycle),
-                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
+                    style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -1737,19 +1917,23 @@ private fun DraftStripCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = tag,
                 style = StitchType.sans(11.sp, FontWeight.Medium, lineHeight = 15.sp),
                 color = Stitch.slate,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = stringResource(R.string.add_reuse),
-                style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 15.sp),
+                style = StitchType.sans(11.sp, FontWeight.SemiBold, lineHeight = 15.sp),
                 color = Stitch.emeraldInk,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReuse)
@@ -1768,7 +1952,6 @@ private fun QuickFillPresetPill(
 ) {
     Row(
         modifier = Modifier
-            .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(CircleShape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, CircleShape)
@@ -1777,20 +1960,7 @@ private fun QuickFillPresetPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(tileColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = name.trim().firstOrNull()?.uppercase() ?: "S",
-                style = StitchType.sans(11.sp, FontWeight.Bold, lineHeight = 13.sp),
-                color = Stitch.card,
-                maxLines = 1
-            )
-        }
+        ServiceMonogram(name = name, size = 20.dp, textSize = 11.sp, radius = 6.dp)
         Text(
             text = name,
             style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 17.sp),
@@ -1805,7 +1975,7 @@ private fun QuickFillPresetPill(
 private fun FormSectionLabel(text: String) {
     Text(
         text = text,
-        style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+        style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
         color = Stitch.ink
     )
 }
@@ -1911,14 +2081,17 @@ private fun StitchDatePickerDialog(
                         Text(
                             text = picked.format(headlineFormatter),
                             style = StitchType.display(
-                                size = 26.sp,
-                                weight = FontWeight.ExtraBold,
-                                lineHeight = 32.sp,
-                                tracking = (-0.4).sp,
+                                size = 22.sp,
+                                weight = FontWeight.SemiBold,
+                                lineHeight = 28.sp,
+                                tracking = (-0.3).sp,
                                 tabular = true
                             ),
                             color = Stitch.ink,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 22.sp, stepSize = 0.5.sp),
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Box(
                             modifier = Modifier
@@ -1980,7 +2153,7 @@ private fun StitchDatePickerDialog(
                     ) {
                         Text(
                             text = month.format(monthFormatter),
-                            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp),
+                            style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 18.sp),
                             color = Stitch.ink
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2035,7 +2208,7 @@ private fun StitchDatePickerDialog(
                             )
                         }
                     }
-                    val leadingBlanks = (month.atDay(1).dayOfWeek.value + 6) % 7
+                    val leadingBlanks = month.atDay(1).dayOfWeek.value % 7
                     val cells = leadingBlanks + month.lengthOfMonth()
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         (0 until cells).chunked(7).forEach { weekCells ->
@@ -2081,14 +2254,14 @@ private fun StitchDatePickerDialog(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Stitch.emeraldInk)
+                            .background(Stitch.emeraldSolid)
                             .clickable { onConfirm(pickedEpochDay) }
                             .padding(horizontal = 20.dp, vertical = 8.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.dp_confirm),
-                            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
-                            color = Stitch.card,
+                            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                            color = Stitch.onEmeraldSolid,
                             maxLines = 1
                         )
                     }
@@ -2125,7 +2298,7 @@ private fun DatePickerDayCell(
                 )
                 .then(
                     if (isSelected) {
-                        Modifier.background(Stitch.emeraldInk)
+                        Modifier.background(Stitch.emeraldSolid)
                     } else {
                         Modifier
                     }
@@ -2138,7 +2311,7 @@ private fun DatePickerDayCell(
                 style = StitchType.sans(
                     size = 13.sp,
                     weight = when {
-                        isSelected -> FontWeight.Bold
+                        isSelected -> FontWeight.SemiBold
                         isToday -> FontWeight.SemiBold
                         else -> FontWeight.Medium
                     },
@@ -2146,7 +2319,7 @@ private fun DatePickerDayCell(
                     tabular = true
                 ),
                 color = when {
-                    isSelected -> Stitch.card
+                    isSelected -> Stitch.onEmeraldSolid
                     isToday -> Stitch.emeraldInk
                     else -> Stitch.ink
                 },

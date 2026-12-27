@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.app.myapplication.R
 import com.app.myapplication.ui.theme.HapticSemantic
@@ -164,7 +165,10 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    subtitleMaxLines: Int = 4,
+    horizontalPadding: Dp = 16.dp
 ) {
     ListRow(
         title = title,
@@ -172,6 +176,9 @@ fun SwitchRow(
         leadingIcon = icon,
         minHeight = Layout.primaryControl,
         modifier = modifier,
+        titleMaxLines = titleMaxLines,
+        subtitleMaxLines = subtitleMaxLines,
+        horizontalPadding = horizontalPadding,
         trailingContent = {
             AppSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
@@ -238,40 +245,58 @@ fun AppSegmentedControl(
     if (options.isEmpty()) return
     val haptics = RenewalTheme.haptics
     val selected = selectedIndex.coerceIn(0, options.lastIndex)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(Stitch.track)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        options.forEachIndexed { index, label ->
-            val active = index == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = Layout.touchTarget)
-                    .clip(CircleShape)
-                    .then(if (active) Modifier.background(Stitch.card) else Modifier)
-                    .clickable {
-                        haptics.perform(HapticSemantic.Selection)
-                        onSelect(index)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(vertical = 4.dp)
+                .clip(CircleShape)
+                .background(Stitch.track)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEachIndexed { index, label ->
+                val active = index == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = Layout.touchTarget)
+                        .clickable {
+                            haptics.perform(HapticSemantic.Selection)
+                            onSelect(index)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 7.dp)
+                            .clip(CircleShape)
+                            .then(if (active) Modifier.background(Stitch.card) else Modifier)
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = StitchType.sans(
+                                size = 12.5.sp,
+                                weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                lineHeight = 16.sp
+                            ),
+                            color = if (active) Stitch.ink else Stitch.slate,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
                     }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = StitchType.sans(
-                        size = 13.sp,
-                        weight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        lineHeight = 17.sp
-                    ),
-                    color = if (active) Stitch.ink else Stitch.slate,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2
-                )
+                }
             }
         }
     }

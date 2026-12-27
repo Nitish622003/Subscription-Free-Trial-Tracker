@@ -69,7 +69,9 @@ class LayerTwoShellTest {
     fun labelsStayVisibleUntilLargeFontScale() {
         assertTrue(alwaysShowNavigationLabels(1.0f))
         assertTrue(alwaysShowNavigationLabels(1.29f))
-        assertFalse("active-only labels at 1.3x", alwaysShowNavigationLabels(1.3f))
+        assertTrue("all labels stay visible at 1.3x with auto-sizing", alwaysShowNavigationLabels(1.3f))
+        assertTrue(alwaysShowNavigationLabels(1.5f))
+        assertFalse("active-only labels beyond 1.5x", alwaysShowNavigationLabels(1.6f))
         assertFalse(alwaysShowNavigationLabels(2.0f))
     }
 

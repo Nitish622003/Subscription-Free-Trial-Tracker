@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -172,7 +174,8 @@ data class HomeUiState(
     val horizonMarks: List<Int>,
     val horizonUrgent: List<Int>,
     val cancelledCount: Int = 0,
-    val cancelledMonthlyMinor: Long = 0L
+    val cancelledMonthlyMinor: Long = 0L,
+    val today: LocalDate = LocalDate.now()
 ) {
     val isLoading: Boolean get() = !itemsLoaded
     val hasUrgent: Boolean get() = urgentQueue.isNotEmpty() || draftCount > 0
@@ -312,7 +315,8 @@ fun buildHomeUiState(
         horizonMarks = horizonItems.map { daysOf(it).toInt() },
         horizonUrgent = horizonItems.filter { daysOf(it) <= 2 }.map { daysOf(it).toInt() },
         cancelledCount = cancelledItems.size,
-        cancelledMonthlyMinor = cancelledMonthly
+        cancelledMonthlyMinor = cancelledMonthly,
+        today = today
     )
 }
 
@@ -562,6 +566,7 @@ fun HomeContent(
                                     icon = Ms.Notifications,
                                     actionLabel = stringResource(R.string.settings_action),
                                     onAction = callbacks.onOpenNotificationSettings,
+                                    stackActionBelow = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -594,6 +599,7 @@ fun HomeContent(
                                                 val shape = RenewalTheme.shapes.rowShape(index, section.items.size)
                                                 AgendaRow(
                                                     item = item,
+                                                    today = state.today,
                                                     shape = shape,
                                                     selected = item.id in state.selectedIds,
                                                     selectionMode = state.selectionMode,
@@ -683,7 +689,7 @@ private fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            StitchTitle(text = stringResource(R.string.home_title), size = 24.sp)
+            StitchTitle(text = stringResource(R.string.home_title), size = 23.sp, weight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircleIconButton(
                     icon = if (searchExpanded) Ms.Close else Ms.Search,
@@ -709,13 +715,13 @@ private fun UrgentDeck(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val cardWidth = (maxWidth - 36.dp).coerceAtMost(344.dp)
+            val cardWidth = (maxWidth - 20.dp).coerceAtMost(344.dp)
             val listState = rememberLazyListState()
             val activeDot = listState.firstVisibleItemIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LazyRow(
                     state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(
                         items = entries,
@@ -781,67 +787,107 @@ private fun UrgentPassCard(
         if (isTrial) stringResource(R.string.home_auto_renew) else categoryLabel(item.category)
     )
     val actionLabel = if (isTrial) stringResource(R.string.home_review_action) else stringResource(R.string.mark_paid)
-    MetalPassCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(24.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SolidCrimsonPill(text = pill)
-            StitchBody(
-                text = metaRight,
-                size = 12.sp,
-                color = Stitch.card.copy(alpha = 0.70f),
-                weight = FontWeight.Medium,
-                tabular = true,
-                maxLines = 1
-            )
+    val textMeasurer = rememberTextMeasurer()
+    val subLeftStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp, tabular = true)
+    val actionStyle = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 16.sp)
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val innerWidthPx = constraints.maxWidth - with(density) { 36.dp.roundToPx() }
+        val fixedRowPx = with(density) { (40.dp + 12.dp + 12.dp + 28.dp).roundToPx() }
+        val actionTextPx = remember(actionLabel, actionStyle, density, textMeasurer) {
+            textMeasurer.measure(actionLabel, actionStyle).size.width
         }
-        Spacer(Modifier.height(22.dp))
-        Row(
+        val subLeftPx = remember(subLeft, subLeftStyle, density, textMeasurer) {
+            textMeasurer.measure(subLeft, subLeftStyle).size.width
+        }
+        val stackActionBelow = subLeftPx > (innerWidthPx - fixedRowPx - actionTextPx - with(density) { 2.dp.roundToPx() }).coerceAtLeast(0)
+        MetalPassCard(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)
         ) {
-            ServiceMonogram(name = item.name, size = 40.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = StitchType.display(
-                        size = 15.sp,
-                        weight = FontWeight.Bold,
-                        lineHeight = 20.sp,
-                        tracking = (-0.1).sp
-                    ),
-                    color = Stitch.card,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                StitchBody(
-                    text = subLeft,
-                    size = 13.sp,
-                    color = Stitch.card.copy(alpha = 0.70f),
-                    tabular = true,
-                    maxLines = 1
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Stitch.card)
-                    .clickable(role = Role.Button, onClick = onAction)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = actionLabel,
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
-                    color = Stitch.ink,
-                    maxLines = 1
-                )
+                SolidCrimsonPill(text = pill)
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        text = metaRight,
+                        style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                        color = Stitch.white.copy(alpha = 0.72f),
+                        textAlign = TextAlign.End,
+                        maxLines = 2
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ServiceMonogram(name = item.name, size = 40.dp, onDarkSurface = true)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = StitchType.display(
+                            size = 14.5.sp,
+                            weight = FontWeight.SemiBold,
+                            lineHeight = 19.sp,
+                            tracking = (-0.1).sp
+                        ),
+                        color = Stitch.white,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = subLeft,
+                        style = subLeftStyle,
+                        color = Stitch.white.copy(alpha = 0.72f),
+                        maxLines = 2
+                    )
+                }
+                if (!stackActionBelow) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Stitch.white)
+                            .clickable(role = Role.Button, onClick = onAction)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = actionStyle,
+                            color = Stitch.obsidianCore,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+            if (stackActionBelow) {
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .clip(CircleShape)
+                        .background(Stitch.white)
+                        .clickable(role = Role.Button, onClick = onAction)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = actionStyle,
+                        color = Stitch.obsidianCore,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
@@ -918,10 +964,10 @@ private fun SpendSummary(
             Text(
                 text = whole,
                 style = StitchType.display(
-                    size = 38.sp,
-                    weight = FontWeight.ExtraBold,
-                    lineHeight = 40.sp,
-                    tracking = (-0.9).sp,
+                    size = 35.sp,
+                    weight = FontWeight.Bold,
+                    lineHeight = 38.sp,
+                    tracking = (-0.5).sp,
                     tabular = true
                 ),
                 color = Stitch.ink,
@@ -931,28 +977,28 @@ private fun SpendSummary(
                 Text(
                     text = decimal,
                     style = StitchType.display(
-                        size = 28.sp,
-                        weight = FontWeight.ExtraBold,
-                        lineHeight = 34.sp,
-                        tracking = (-0.6).sp,
+                        size = 24.sp,
+                        weight = FontWeight.SemiBold,
+                        lineHeight = 30.sp,
+                        tracking = (-0.3).sp,
                         tabular = true
                     ),
-                    color = Stitch.ink.copy(alpha = 0.75f),
+                    color = Stitch.ink.copy(alpha = 0.72f),
                     maxLines = 1
                 )
             }
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.home_spend_per_month),
-                style = StitchType.sans(14.sp, FontWeight.Medium, lineHeight = 18.sp),
+                style = StitchType.sans(13.5.sp, FontWeight.Medium, lineHeight = 18.sp),
                 color = Stitch.slate,
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = 3.dp)
             )
         }
         Spacer(Modifier.height(8.dp))
         StitchBody(
             text = meta,
-            size = 13.sp,
+            size = 12.5.sp,
             color = Stitch.slate,
             tabular = true,
             maxLines = 2
@@ -978,7 +1024,7 @@ private fun SpendSummary(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = stringResource(
@@ -986,13 +1032,15 @@ private fun SpendSummary(
                         MoneyUtils.format((budget - totals.monthlyMinor).coerceAtLeast(0L), code),
                         MoneyUtils.format(budget, code)
                     ),
-                    style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp, tabular = true),
-                    color = Stitch.slate
+                    style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                    color = Stitch.slate,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = stringResource(R.string.home_budget_percent, percent),
-                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
-                    color = Stitch.ink
+                    style = StitchType.sans(12.5.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                    color = Stitch.ink,
+                    maxLines = 1
                 )
             }
         }
@@ -1008,14 +1056,14 @@ private fun TriageBar(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             StitchPillChip(
                 label = stringResource(R.string.filter_all),
@@ -1042,13 +1090,6 @@ private fun TriageBar(
         CircleIconButton(
             icon = Ms.Tune,
             contentDescription = stringResource(R.string.filters_title),
-            onClick = onOpenFilters,
-            size = 34.dp,
-            iconSize = 18.dp
-        )
-        CircleIconButton(
-            icon = Ms.SwapVert,
-            contentDescription = stringResource(R.string.filter_sort_label),
             onClick = onOpenFilters,
             size = 34.dp,
             iconSize = 18.dp
@@ -1116,7 +1157,7 @@ private fun AgendaSectionHeader(
     ) {
         Text(
             text = stringResource(section.titleRes),
-            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp),
+            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
             color = Stitch.ink
         )
         if (section.items.isNotEmpty()) {
@@ -1127,7 +1168,7 @@ private fun AgendaSectionHeader(
                     section.items.size,
                     MoneyUtils.format(total, section.items.first().currencyCode.ifBlank { currencyCode })
                 ),
-                style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
                 color = Stitch.slate
             )
         }
@@ -1137,13 +1178,14 @@ private fun AgendaSectionHeader(
 @Composable
 private fun AgendaRow(
     item: RenewalItem,
+    today: LocalDate,
     shape: androidx.compose.ui.graphics.Shape,
     selected: Boolean,
     selectionMode: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val days = DateUtils.daysUntil(item.nextRenewalDate, LocalDate.now())
+    val days = DateUtils.daysUntil(item.nextRenewalDate, today)
     val recurrence = recurrenceLabel(item.recurrence)
     val subtitle = stringResource(
         R.string.meta_pair,
@@ -1169,8 +1211,7 @@ private fun AgendaRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 76.dp)
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
+            .heightIn(min = 68.dp)
             .clip(shape)
             .background(container)
             .border(1.dp, border, shape)
@@ -1179,7 +1220,7 @@ private fun AgendaRow(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -1188,12 +1229,12 @@ private fun AgendaRow(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(if (selected) Stitch.emerald else Stitch.track)
-                    .border(1.dp, if (selected) Stitch.emerald else Stitch.hairline, CircleShape),
+                    .background(if (selected) Stitch.emeraldSolid else Stitch.track)
+                    .border(1.dp, if (selected) Stitch.emeraldSolid else Stitch.hairline, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (selected) {
-                    Icon(Ms.Check, contentDescription = null, tint = Stitch.card, modifier = Modifier.size(16.dp))
+                    Icon(Ms.Check, contentDescription = null, tint = Stitch.onEmeraldSolid, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1202,19 +1243,19 @@ private fun AgendaRow(
             Text(
                 text = item.name,
                 style = StitchType.display(
-                    size = 15.sp,
-                    weight = FontWeight.Bold,
-                    lineHeight = 20.sp,
+                    size = 14.5.sp,
+                    weight = FontWeight.SemiBold,
+                    lineHeight = 19.sp,
                     tracking = (-0.1).sp
                 ),
                 color = Stitch.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             StitchBody(
                 text = subtitle,
-                size = 13.sp,
+                size = 12.5.sp,
                 color = Stitch.slate,
                 tabular = true,
                 maxLines = 1
@@ -1223,12 +1264,12 @@ private fun AgendaRow(
         Column(horizontalAlignment = Alignment.End) {
             StitchMoney(
                 text = MoneyUtils.format(item.costMinor, item.currencyCode),
-                size = 15.sp
+                size = 14.5.sp
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = statusText,
-                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
+                style = StitchType.sans(11.5.sp, FontWeight.Medium, lineHeight = 15.sp, tabular = true),
                 color = statusColor,
                 textAlign = TextAlign.End,
                 maxLines = 1
@@ -1252,12 +1293,6 @@ private fun CancelledSavedRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                1.dp,
-                RenewalTheme.shapes.shape,
-                ambientColor = Stitch.shadowTint,
-                spotColor = Stitch.shadowTint
-            )
             .clip(RenewalTheme.shapes.shape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, RenewalTheme.shapes.shape)
@@ -1275,7 +1310,7 @@ private fun CancelledSavedRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.home_cancelled_saved_title),
-                style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
                 color = Stitch.ink
             )
             Spacer(Modifier.height(3.dp))
@@ -1377,6 +1412,7 @@ private fun SearchOverlay(
                     val shape = RenewalTheme.shapes.rowShape(index, state.searchResults.size)
                     AgendaRow(
                         item = item,
+                        today = state.today,
                         shape = shape,
                         selected = false,
                         selectionMode = false,
@@ -1558,7 +1594,7 @@ private fun PassReviewSheet(
                 ) {
                     Text(
                         text = item.name,
-                        style = StitchType.display(18.sp, FontWeight.Bold, lineHeight = 23.sp),
+                        style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                         color = Stitch.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

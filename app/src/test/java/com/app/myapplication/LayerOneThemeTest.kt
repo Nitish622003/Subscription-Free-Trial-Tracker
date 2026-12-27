@@ -193,7 +193,9 @@ class LayerOneThemeTest {
                     Triple("onHero/heroEnd", c.onHero, c.heroEnd),
                     Triple("onHeroMuted/heroStart", c.onHeroMuted, c.heroStart),
                     Triple("onHeroMuted/heroEnd", c.onHeroMuted, c.heroEnd),
-                    Triple("inverseOnSurface/inverseSurface", c.inverseOnSurface, c.inverseSurface)
+                    Triple("inverseOnSurface/inverseSurface", c.inverseOnSurface, c.inverseSurface),
+                    Triple("onEmeraldSolid/emeraldSolid", c.onEmeraldSolid, c.emeraldSolid),
+                    Triple("onCrimsonSolid/crimsonSolid", c.onCrimsonSolid, c.crimsonSolid)
                 )
                 pairs.forEach { (name, fg, bg) ->
                     assertMinimum("$context $name", fg, bg, 4.5f)

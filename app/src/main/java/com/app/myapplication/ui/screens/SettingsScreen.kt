@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,6 +97,8 @@ import com.app.myapplication.ui.components.AppIcons
 import com.app.myapplication.ui.components.AppSegmentedControl
 import com.app.myapplication.ui.components.AppTextField
 import com.app.myapplication.ui.components.AppTopBar
+import com.app.myapplication.ui.components.CircleIconButton
+import com.app.myapplication.ui.components.EmeraldPill
 import com.app.myapplication.ui.components.IconTile
 import com.app.myapplication.ui.components.IconMonogram
 import com.app.myapplication.ui.components.MetalPassCard
@@ -105,6 +108,9 @@ import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.components.StitchBody
 import com.app.myapplication.ui.components.StitchDialog
 import com.app.myapplication.ui.components.StitchSettingRow
+import com.app.myapplication.ui.components.SurfaceCard
+import com.app.myapplication.ui.components.TrackPill
+import com.app.myapplication.ui.components.rememberDateFormatter
 import com.app.myapplication.ui.theme.StitchType
 import com.app.myapplication.ui.components.WhitePill
 import com.app.myapplication.ui.components.rowShape
@@ -128,6 +134,7 @@ import com.app.myapplication.ui.theme.toColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.Locale
 
 private const val EFFECT_GLASS_KEY = "glass"
@@ -233,6 +240,7 @@ fun SettingsScreen(
     val autoSaveDrafts by vm.settings.autoSaveDraftsEnabled.collectAsStateWithLifecycle(initialValue = true)
     val unusedPrompt by vm.settings.unusedCheckPromptEnabled.collectAsStateWithLifecycle(initialValue = true)
     val backupLastMs by vm.settings.backupLastEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+    val storedDisplayName by vm.settings.displayName.collectAsStateWithLifecycle(initialValue = "")
     val authUser by vm.authUser.collectAsStateWithLifecycle()
     val isPremium by vm.billing.isPremium.collectAsStateWithLifecycle()
     val appLockOn by vm.appLockEnabled.collectAsStateWithLifecycle()
@@ -259,7 +267,7 @@ fun SettingsScreen(
     }
 
     val email = authUser?.email
-    val profileName = email?.substringBefore("@")
+    val emailDerivedName = email?.substringBefore("@")
         ?.replace(Regex("[._-]+"), " ")
         ?.split(" ")
         ?.filter { it.isNotBlank() }
@@ -272,6 +280,7 @@ fun SettingsScreen(
             }
         }
         ?.takeIf { it.isNotBlank() }
+    val profileName = storedDisplayName.trim().takeIf { it.isNotBlank() } ?: emailDerivedName
     val profileInitials = profileName
         ?.split(" ")
         ?.take(2)
@@ -337,9 +346,9 @@ fun SettingsScreen(
                 start = Layout.edge,
                 end = Layout.edge,
                 top = Spacing.sm,
-                bottom = Spacing.xxl
+                bottom = 112.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Row(
             modifier = Modifier
@@ -351,42 +360,49 @@ fun SettingsScreen(
             Text(
                 text = stringResource(R.string.settings_title),
                 style = StitchType.display(
-                    size = 26.sp,
-                    weight = FontWeight.ExtraBold,
-                    lineHeight = 32.sp,
-                    tracking = (-0.5).sp
+                    size = 23.sp,
+                    weight = FontWeight.SemiBold,
+                    lineHeight = 29.sp,
+                    tracking = (-0.25).sp
                 ),
                 color = Stitch.ink
             )
             WhitePill(text = "v" + BuildConfig.VERSION_NAME, content = Stitch.slate)
         }
 
-        ListRow(
-            title = profileName ?: stringResource(R.string.account_section),
-            subtitle = email ?: stringResource(R.string.not_signed_in),
-            leadingContent = {
-                if (email != null) {
-                    Monogram(
-                        text = profileInitials,
-                        size = 44.dp,
-                        container = Stitch.obsidian,
-                        content = Stitch.card,
-                        radius = 22.dp
-                    )
-                } else {
-                    IconMonogram(
-                        icon = AppIcons.User,
-                        size = 44.dp,
-                        container = Stitch.obsidian,
-                        content = Stitch.slate,
-                        iconSize = 20.dp
-                    )
-                }
-            },
-            showChevron = true,
-            minHeight = 68.dp,
-            onClick = onOpenAccount
-        )
+        SurfaceCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            ListRow(
+                title = profileName ?: stringResource(R.string.account_section),
+                subtitle = email ?: stringResource(R.string.not_signed_in),
+                leadingContent = {
+                    if (profileName != null || email != null) {
+                        Monogram(
+                            text = profileInitials,
+                            size = 44.dp,
+                            container = Stitch.obsidian,
+                            content = Stitch.onObsidian,
+                            radius = 22.dp
+                        )
+                    } else {
+                        IconMonogram(
+                            icon = AppIcons.User,
+                            size = 44.dp,
+                            container = Stitch.obsidian,
+                            content = Stitch.onObsidian,
+                            iconSize = 20.dp
+                        )
+                    }
+                },
+                showChevron = true,
+                titleMaxLines = 2,
+                subtitleMaxLines = 2,
+                minHeight = 68.dp,
+                onClick = onOpenAccount
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -406,240 +422,239 @@ fun SettingsScreen(
                     IconMonogram(
                         icon = Ms.Star,
                         size = 40.dp,
-                        container = Stitch.card.copy(alpha = 0.10f),
-                        content = Stitch.emeraldPill,
+                        container = Stitch.white.copy(alpha = 0.10f),
+                        content = Stitch.emerald,
                         iconSize = 20.dp
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.renewals_pro_title),
                                 style = StitchType.display(
-                                    size = 15.sp,
-                                    weight = FontWeight.Bold,
-                                    lineHeight = 20.sp,
+                                    size = 14.5.sp,
+                                    weight = FontWeight.SemiBold,
+                                    lineHeight = 19.sp,
                                     tracking = (-0.1).sp
                                 ),
-                                color = Stitch.card
+                                color = Stitch.white
                             )
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(Stitch.emeraldInk)
+                                    .background(Stitch.emeraldSolid)
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = proBadge.uppercase(),
                                     maxLines = 1,
+                                    softWrap = false,
                                     style = StitchType.sans(
                                         size = 10.sp,
-                                        weight = FontWeight.Bold,
+                                        weight = FontWeight.SemiBold,
                                         lineHeight = 13.sp,
                                         tracking = 0.5.sp
                                     ),
-                                    color = Stitch.card
+                                    color = Stitch.onEmeraldSolid
                                 )
                             }
                         }
-                        
+
                         StitchBody(
                             modifier = Modifier.padding(top = 2.dp),
                             text = proBody,
                             size = 12.sp,
-                            color = Stitch.card.copy(alpha = 0.70f),
+                            color = Stitch.white.copy(alpha = 0.70f),
                             tabular = true,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
                     Icon(
                         imageVector = Ms.ChevronRight,
                         contentDescription = null,
-                        tint = Stitch.card.copy(alpha = 0.70f),
+                        tint = Stitch.white.copy(alpha = 0.70f),
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
 
-        SettingsGroupCard {
-            ListRow(
-                title = stringResource(R.string.settings_preferences_title),
-                trailingText = preferencesValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.Tune,
-                        container = Stitch.emeraldPill,
-                        content = Stitch.emeraldInk,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenDefaults
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.notifications_section),
-                trailingText = notificationsValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.Notifications,
-                        container = Stitch.cobaltPill,
-                        content = Stitch.cobaltInk,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenNotifications
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.settings_alerts_title),
-                trailingText = alertsValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.Bolt,
-                        container = Stitch.amberPill,
-                        content = Stitch.amberInk,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenAlerts
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.appearance_label),
-                trailingText = appearanceValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.Palette,
-                        container = Stitch.canvas,
-                        content = Stitch.ink,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenAppearance
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.settings_preferences_title),
+                    trailingText = preferencesValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.Tune,
+                            container = Stitch.emeraldPill,
+                            content = Stitch.emeraldInk,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenDefaults
+                )
+            }
+            SegmentedRowBox(index = 1, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.notifications_section),
+                    trailingText = notificationsValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.Notifications,
+                            container = Stitch.cobaltPill,
+                            content = Stitch.cobaltInk,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenNotifications
+                )
+            }
+            SegmentedRowBox(index = 2, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.settings_alerts_title),
+                    trailingText = alertsValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.Bolt,
+                            container = Stitch.amberPill,
+                            content = Stitch.amberInk,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenAlerts
+                )
+            }
+            SegmentedRowBox(index = 3, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.appearance_label),
+                    trailingText = appearanceValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.Palette,
+                            container = Stitch.canvas,
+                            content = Stitch.ink,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenAppearance
+                )
+            }
         }
 
-        SettingsGroupCard {
-            ListRow(
-                title = stringResource(R.string.security_section),
-                trailingText = securityValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.Fingerprint,
-                        container = Stitch.canvas,
-                        content = Stitch.ink,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenSecurity
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.backup_section),
-                trailingText = backupValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.CloudDone,
-                        container = Stitch.emeraldPill,
-                        content = Stitch.emeraldInk,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenBackup
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.settings_privacy_title),
-                trailingText = privacyValue,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.ShieldLock,
-                        container = Stitch.canvas,
-                        content = Stitch.ink,
-                        size = 36.dp
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenPrivacy
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.security_section),
+                    trailingText = securityValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.Fingerprint,
+                            container = Stitch.canvas,
+                            content = Stitch.ink,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenSecurity
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.backup_section),
+                    trailingText = backupValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.CloudDone,
+                            container = Stitch.emeraldPill,
+                            content = Stitch.emeraldInk,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenBackup
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.settings_privacy_title),
+                    trailingText = privacyValue,
+                    leadingContent = {
+                        IconTile(
+                            icon = Ms.ShieldLock,
+                            container = Stitch.canvas,
+                            content = Stitch.ink,
+                            size = 36.dp
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenPrivacy
+                )
+            }
         }
 
-        SettingsGroupCard {
-            ListRow(
-                title = stringResource(R.string.saved_drafts_label),
-                trailingText = draftCount.toString(),
-                leadingContent = {
-                    Icon(
-                        imageVector = Ms.Drafts,
-                        contentDescription = null,
-                        tint = Stitch.slate,
-                        modifier = Modifier.size(19.dp)
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenDrafts
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.home_cancelled_saved_title),
-                trailingContent = {
-                    Text(
-                        text = cancelledValue,
-                        style = StitchType.sans(
-                            size = 12.sp,
-                            weight = FontWeight.Bold,
-                            lineHeight = 16.sp,
-                            tabular = true
-                        ),
-                        color = Stitch.emeraldInk
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        imageVector = Ms.Savings,
-                        contentDescription = null,
-                        tint = Stitch.emeraldInk,
-                        modifier = Modifier.size(19.dp)
-                    )
-                },
-                showChevron = true,
-                titleMaxLines = 1,
-                onClick = onOpenCancelled
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.saved_drafts_label),
+                    trailingText = draftCount.toString(),
+                    leadingContent = {
+                        Icon(
+                            imageVector = Ms.Drafts,
+                            contentDescription = null,
+                            tint = Stitch.slate,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenDrafts
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.home_cancelled_saved_title),
+                    trailingContent = {
+                        Text(
+                            text = cancelledValue,
+                            style = StitchType.sans(
+                                size = 12.sp,
+                                weight = FontWeight.SemiBold,
+                                lineHeight = 16.sp,
+                                tabular = true
+                            ),
+                            color = Stitch.emeraldInk,
+                            maxLines = 1
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Ms.Savings,
+                            contentDescription = null,
+                            tint = Stitch.emeraldInk,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    showChevron = true,
+                    titleMaxLines = 3,
+                    onClick = onOpenCancelled
+                )
+            }
         }
-
-        InfoBanner(
-            text = stringResource(R.string.privacy_settings_body),
-            icon = Ms.ShieldLock,
-            modifier = Modifier.padding(top = Spacing.xs)
-        )
-        Text(
-            text = if (isPremium) {
-                stringResource(R.string.premium_footer_active)
-            } else {
-                stringResource(R.string.premium_footer_free, FreePremiumManager.FREE_ITEM_LIMIT)
-            },
-            style = RenewalTheme.typography.bodySmall,
-            color = Stitch.slate,
-            modifier = Modifier.padding(top = Spacing.xxs)
-        )
     }
 }
 
@@ -650,25 +665,78 @@ fun SettingsAccountScreen(
     onBack: () -> Unit,
 ) {
     val authUser by vm.authUser.collectAsStateWithLifecycle()
+    val storedDisplayName by vm.settings.displayName.collectAsStateWithLifecycle(initialValue = "")
+    val memberSinceEpochDay by vm.settings.memberSinceEpochDay.collectAsStateWithLifecycle(initialValue = 0L)
+    val scope = rememberCoroutineScope()
+    var showLogout by remember { mutableStateOf(false) }
+    var showEditName by remember { mutableStateOf(false) }
+    var nameDraft by remember { mutableStateOf("") }
+    val user = authUser
+    val emailDerivedName = user?.email?.substringBefore("@")
+        ?.replace(Regex("[._-]+"), " ")
+        ?.split(" ")
+        ?.filter { it.isNotBlank() }
+        ?.let { parts ->
+            buildString {
+                parts.forEachIndexed { index, part ->
+                    if (index > 0) append(' ')
+                    append(part.replaceFirstChar { it.uppercase() })
+                }
+            }
+        }
+        ?.takeIf { it.isNotBlank() }
+    val resolvedName = storedDisplayName.trim().takeIf { it.isNotBlank() }
+        ?: emailDerivedName
+        ?: stringResource(R.string.account_section)
+    val initials = resolvedName
+        .split(" ")
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercase() }
+        .let { parts ->
+            buildString {
+                parts.forEach { part -> part.firstOrNull()?.uppercase()?.let { append(it) } }
+            }
+        }
+        .ifBlank { stringResource(R.string.account_section).take(1) }
+    val memberFormatter = rememberDateFormatter("MMM yyyy")
+    val memberSinceText = if (memberSinceEpochDay > 0L) {
+        LocalDate.ofEpochDay(memberSinceEpochDay).format(memberFormatter)
+    } else {
+        LocalDate.now().format(memberFormatter)
+    }
+    val syncId = user?.uid?.take(8)?.uppercase()?.let { "RNW-$it" } ?: "RNW-LOCAL"
+
     SettingsSubScaffold(
         title = stringResource(R.string.account_section),
         onBack = onBack
     ) {
         AppCard {
-            var showLogout by remember { mutableStateOf(false) }
-            val user = authUser
             if (user == null) {
-                Text(
-                    text = stringResource(R.string.not_signed_in),
-                    style = RenewalTheme.typography.titleSmall,
-                    color = Stitch.ink
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.guest_hint),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    IconMonogram(
+                        icon = AppIcons.User,
+                        size = 48.dp,
+                        container = Stitch.obsidian,
+                        content = Stitch.slate,
+                        iconSize = 22.dp
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                        Text(
+                            text = stringResource(R.string.not_signed_in),
+                            style = RenewalTheme.typography.titleSmall,
+                            color = Stitch.ink
+                        )
+                        Text(
+                            text = stringResource(R.string.guest_hint),
+                            style = RenewalTheme.typography.bodySmall,
+                            color = Stitch.slate
+                        )
+                    }
+                }
                 Spacer(Modifier.height(Spacing.sm))
                 AppButton(
                     label = stringResource(R.string.auth_signin),
@@ -677,85 +745,158 @@ fun SettingsAccountScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                val profileName = user.email?.substringBefore("@")
-                    ?.replace(Regex("[._-]+"), " ")
-                    ?.split(" ")
-                    ?.filter { it.isNotBlank() }
-                    ?.let { parts ->
-                        buildString {
-                            parts.forEachIndexed { index, part ->
-                                if (index > 0) append(' ')
-                                append(part.replaceFirstChar { it.uppercase() })
-                            }
-                        }
-                    }
-                    ?.takeIf { it.isNotBlank() }
-                val profileInitials = profileName
-                    ?.split(" ")
-                    ?.take(2)
-                    ?.let { parts ->
-                        buildString {
-                            parts.forEach { part ->
-                                part.firstOrNull()?.uppercase()?.let { append(it) }
-                            }
-                        }
-                    }
-                    ?.takeIf { it.isNotBlank() }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Monogram(
-                        text = profileInitials ?: stringResource(R.string.account_section).take(1),
-                        size = 44.dp,
+                        text = initials,
+                        size = 48.dp,
                         container = Stitch.obsidian,
                         content = Stitch.card,
-                        radius = 22.dp
+                        radius = 24.dp
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                         Text(
-                            text = profileName ?: stringResource(R.string.signed_in_label),
-                            style = RenewalTheme.typography.titleSmall,
+                            text = resolvedName,
+                            style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp),
                             color = Stitch.ink,
-                            maxLines = 1
+                            maxLines = 2
                         )
                         Text(
                             text = user.email ?: stringResource(R.string.signed_in_label),
                             style = RenewalTheme.typography.bodySmall,
                             color = Stitch.slate,
-                            maxLines = 1
+                            maxLines = 2
                         )
+                        Box(modifier = Modifier.padding(top = Spacing.xxs)) {
+                            EmeraldPill(
+                                text = stringResource(
+                                    if (vm.isStubAuth) R.string.settings_account_local_session
+                                    else R.string.settings_account_google_connected
+                                )
+                            )
+                        }
                     }
                 }
-                if (vm.isStubAuth) {
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = stringResource(R.string.demo_local_only),
-                        style = RenewalTheme.typography.bodySmall,
-                        color = Stitch.slate
-                    )
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                AppButton(
-                    label = stringResource(R.string.sign_out),
-                    onClick = { showLogout = true },
-                    style = AppButtonStyle.OUTLINE,
-                    modifier = Modifier.fillMaxWidth()
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.settings_account_display_name),
+                    trailingText = resolvedName,
+                    showChevron = true,
+                    onClick = {
+                        nameDraft = resolvedName
+                        showEditName = true
+                    }
                 )
-                if (showLogout) {
-                    LogoutConfirmCard(
-                        displayName = profileName ?: stringResource(R.string.account_section),
-                        email = user.email ?: "",
-                        onConfirm = {
-                            showLogout = false
-                            vm.signOut()
-                        },
-                        onDismiss = { showLogout = false }
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_account_sync_id),
+                    value = syncId,
+                    valueColor = Stitch.ink
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_account_member_since),
+                    value = memberSinceText,
+                    valueColor = Stitch.slate
+                )
+            }
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_account_devices_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = if (user != null && vm.isStubAuth) 2 else 1) {
+                ListRow(
+                    title = Build.MODEL ?: stringResource(R.string.settings_account_this_device),
+                    subtitle = stringResource(R.string.settings_account_this_device),
+                    leadingIcon = Ms.ShieldLock,
+                    trailingContent = {
+                        EmeraldPill(text = stringResource(R.string.active_label))
+                    }
+                )
+            }
+            if (user != null && vm.isStubAuth) {
+                SegmentedRowBox(index = 1, count = 2) {
+                    ListRow(
+                        title = stringResource(R.string.settings_account_local_session),
+                        subtitle = stringResource(R.string.demo_local_only),
+                        leadingIcon = AppIcons.User
                     )
                 }
             }
         }
+
+        if (user != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                SegmentedRowBox(index = 0, count = 2) {
+                    ListRow(
+                        title = stringResource(R.string.settings_account_switch_account),
+                        showChevron = true,
+                        onClick = onSignIn
+                    )
+                }
+                SegmentedRowBox(index = 1, count = 2) {
+                    StitchSettingRow(
+                        title = stringResource(R.string.sign_out),
+                        titleColor = Stitch.crimsonInk,
+                        container = Stitch.card,
+                        shape = RenewalTheme.shapes.rowShape(1, 2),
+                        horizontalPadding = 16.dp,
+                        verticalPadding = 14.dp,
+                        onClick = { showLogout = true }
+                    )
+                }
+            }
+            if (showLogout) {
+                LogoutConfirmCard(
+                    displayName = resolvedName,
+                    email = user.email ?: "",
+                    onConfirm = {
+                        showLogout = false
+                        vm.signOut()
+                    },
+                    onDismiss = { showLogout = false }
+                )
+            }
+        }
+    }
+
+    if (showEditName) {
+        AppDialog(
+            title = stringResource(R.string.settings_account_edit_name_title),
+            body = stringResource(R.string.settings_account_display_name),
+            confirmLabel = stringResource(R.string.save_changes),
+            onConfirm = {
+                val clean = nameDraft.trim()
+                if (clean.isNotEmpty()) {
+                    scope.launch { vm.settings.setDisplayName(clean) }
+                }
+                showEditName = false
+            },
+            onDismiss = { showEditName = false },
+            dismissLabel = stringResource(R.string.cancel_label),
+            extraContent = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    AppTextField(
+                        value = nameDraft,
+                        onValueChange = { nameDraft = it.take(40) },
+                        label = stringResource(R.string.settings_account_display_name)
+                    )
+                }
+            }
+        )
     }
 }
 
@@ -767,6 +908,8 @@ fun SettingsPremiumScreen(
     onBack: () -> Unit,
 ) {
     val isPremium by vm.billing.isPremium.collectAsStateWithLifecycle()
+    var annualSelected by remember { mutableStateOf(false) }
+
     SettingsSubScaffold(
         title = stringResource(R.string.premium_section),
         onBack = onBack
@@ -783,21 +926,21 @@ fun SettingsPremiumScreen(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Stitch.emeraldInk)
+                        .background(Stitch.emeraldSolid)
                         .padding(horizontal = 10.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = stringResource(
                             if (isPremium) R.string.pro_badge_active else R.string.pro_badge_free
                         ).uppercase(),
-                        style = StitchType.sans(10.5.sp, FontWeight.Bold, lineHeight = 14.sp, tracking = 0.5.sp),
-                        color = Stitch.card
+                        style = StitchType.sans(10.5.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.5.sp),
+                        color = Stitch.onEmeraldSolid
                     )
                 }
                 Text(
                     text = stringResource(R.string.paywall_google_play_label),
                     style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
-                    color = Stitch.card.copy(alpha = 0.70f)
+                    color = Stitch.white.copy(alpha = 0.70f)
                 )
             }
             Spacer(Modifier.height(Spacing.sm))
@@ -807,7 +950,7 @@ fun SettingsPremiumScreen(
                 } else {
                     stringResource(R.string.premium_settings_free)
                 },
-                style = StitchType.display(24.sp, FontWeight.ExtraBold, lineHeight = 30.sp, tracking = (-0.3).sp),
+                style = StitchType.display(21.sp, FontWeight.SemiBold, lineHeight = 27.sp, tracking = (-0.25).sp),
                 color = Stitch.white
             )
             Spacer(Modifier.height(Spacing.xxs))
@@ -818,16 +961,86 @@ fun SettingsPremiumScreen(
                     stringResource(R.string.premium_settings_free_body, FreePremiumManager.FREE_ITEM_LIMIT)
                 },
                 size = 12.5.sp,
-                color = Stitch.card.copy(alpha = 0.70f)
+                color = Stitch.white.copy(alpha = 0.70f)
             )
         }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_pro_plan_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.rec_monthly),
+                    subtitle = stringResource(R.string.settings_pro_monthly_note),
+                    selected = !annualSelected,
+                    trailingContent = {
+                        Icon(
+                            imageVector = if (!annualSelected) Ms.RadioButtonChecked else Ms.CheckCircle,
+                            contentDescription = null,
+                            tint = if (!annualSelected) Stitch.emeraldInk else Stitch.track,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = {
+                        annualSelected = false
+                        if (isPremium) onOpenBilling() else onOpenPaywall()
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.rec_yearly),
+                    subtitle = stringResource(R.string.settings_pro_yearly_note),
+                    selected = annualSelected,
+                    trailingContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            EmeraldPill(text = stringResource(R.string.settings_pro_save_30))
+                            Icon(
+                                imageVector = if (annualSelected) Ms.RadioButtonChecked else Ms.CheckCircle,
+                                contentDescription = null,
+                                tint = if (annualSelected) Stitch.emeraldInk else Stitch.track,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    onClick = {
+                        annualSelected = true
+                        if (isPremium) onOpenBilling() else onOpenPaywall()
+                    }
+                )
+            }
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_pro_included_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_pro_tracked_subs),
+                    value = stringResource(R.string.settings_pro_unlimited),
+                    valueColor = Stitch.emeraldInk
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SettingsValueRow(
+                    title = stringResource(R.string.backup_section),
+                    value = stringResource(R.string.settings_pro_daily),
+                    valueColor = Stitch.emeraldInk
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_pro_exports),
+                    value = stringResource(R.string.settings_pro_enabled),
+                    valueColor = Stitch.emeraldInk
+                )
+            }
+        }
+
         AppCard {
             Text(
-                text = if (isPremium) {
-                    stringResource(R.string.premium_settings_active)
-                } else {
-                    stringResource(R.string.premium_settings_free)
-                },
+                text = stringResource(R.string.settings_pro_manage_billing),
                 style = RenewalTheme.typography.titleSmall,
                 color = Stitch.ink
             )
@@ -863,6 +1076,9 @@ fun SettingsSecurityScreen(
 ) {
     val appLockOn by vm.appLockEnabled.collectAsStateWithLifecycle()
     val pinHash by vm.pinHash.collectAsStateWithLifecycle()
+    val lockTimeoutMinutes by vm.settings.lockTimeoutMinutes.collectAsStateWithLifecycle(initialValue = 0)
+    val hideTotalsRecents by vm.settings.hideTotalsRecents.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val biometric = remember(context) { biometricAvailability(context) }
 
@@ -872,59 +1088,105 @@ fun SettingsSecurityScreen(
     var pinErrorRes by remember { mutableStateOf<Int?>(null) }
     var securityStatus by remember { mutableStateOf<String?>(null) }
     val appLockOnMsg = stringResource(R.string.status_app_lock_on)
+    val timeoutOptions = listOf(0, 1, 5, 15)
 
     SettingsSubScaffold(
         title = stringResource(R.string.security_section),
         onBack = onBack
     ) {
-        AppCard {
-            SwitchRow(
-                title = stringResource(R.string.lock_settings_title),
-                subtitle = if (appLockOn) {
-                    stringResource(R.string.lock_settings_on)
-                } else {
-                    stringResource(R.string.lock_settings_off)
-                },
-                checked = appLockOn,
-                onCheckedChange = { enabled ->
-                    if (enabled) {
+        SettingsSectionHeader(text = stringResource(R.string.settings_sec_lock_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_sec_biometric),
+                    subtitle = when (biometric) {
+                        BiometricAvailability.AVAILABLE -> stringResource(R.string.lock_bio_available)
+                        BiometricAvailability.NO_HARDWARE -> stringResource(R.string.lock_bio_no_hw)
+                        BiometricAvailability.NONE_ENROLLED -> stringResource(R.string.lock_bio_none)
+                        else -> stringResource(R.string.lock_bio_unavailable)
+                    },
+                    checked = appLockOn && biometric == BiometricAvailability.AVAILABLE,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            pin = ""
+                            pinConfirm = ""
+                            pinErrorRes = null
+                            showPinDialog = true
+                        } else {
+                            vm.setAppLockWithPin(false, null)
+                        }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_sec_pin_toggle),
+                    subtitle = if (appLockOn && pinHash.isNotBlank()) {
+                        stringResource(R.string.lock_pinned_fallback)
+                    } else {
+                        stringResource(R.string.lock_settings_off)
+                    },
+                    checked = appLockOn,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            pin = ""
+                            pinConfirm = ""
+                            pinErrorRes = null
+                            showPinDialog = true
+                        } else {
+                            vm.setAppLockWithPin(false, null)
+                        }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.settings_sec_lock_timeout),
+                    value = if (lockTimeoutMinutes <= 0) {
+                        stringResource(R.string.settings_sec_timeout_immediately)
+                    } else {
+                        stringResource(R.string.settings_sec_timeout_mins, lockTimeoutMinutes)
+                    },
+                    onClick = {
+                        val next = timeoutOptions[(timeoutOptions.indexOf(lockTimeoutMinutes).coerceAtLeast(0) + 1) % timeoutOptions.size]
+                        scope.launch { vm.settings.setLockTimeoutMinutes(next) }
+                    }
+                )
+            }
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_sec_screen_privacy))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_sec_hide_recents),
+                    subtitle = null,
+                    checked = hideTotalsRecents,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setHideTotalsRecents(enabled) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.settings_sec_change_pin),
+                    showChevron = true,
+                    onClick = {
                         pin = ""
                         pinConfirm = ""
                         pinErrorRes = null
                         showPinDialog = true
-                    } else {
-                        vm.setAppLockWithPin(false, null)
                     }
-                },
-                icon = Ms.Lock
-            )
-            Spacer(Modifier.height(Spacing.xs))
+                )
+            }
+        }
+
+        securityStatus?.let { text ->
             Text(
-                text = when (biometric) {
-                    BiometricAvailability.AVAILABLE -> stringResource(R.string.lock_bio_available)
-                    BiometricAvailability.NO_HARDWARE -> stringResource(R.string.lock_bio_no_hw)
-                    BiometricAvailability.NONE_ENROLLED -> stringResource(R.string.lock_bio_none)
-                    else -> stringResource(R.string.lock_bio_unavailable)
-                },
+                text = text,
                 style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
+                color = Stitch.emeraldInk
             )
-            if (appLockOn && pinHash.isNotBlank()) {
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.lock_pinned_fallback),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
-                )
-            }
-            securityStatus?.let { text ->
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = text,
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.emeraldInk
-                )
-            }
         }
     }
 
@@ -994,7 +1256,9 @@ fun SettingsAppearanceScreen(
     val accentKey by vm.settings.accentKey.collectAsStateWithLifecycle(initialValue = AccentKey.DEFAULT.key)
     val surfaceEffectKey by vm.settings.surfaceEffectKey.collectAsStateWithLifecycle(initialValue = EFFECT_GLASS_KEY)
     val dynamicColorEnabled by vm.settings.dynamicColorEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val compactRowsEnabled by vm.settings.compactRowsEnabled.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
+    var showMorePalettes by remember { mutableStateOf(false) }
 
     val selectedTheme = remember(appThemeKey) { ThemeKey.fromKey(appThemeKey) }
     val selectedAccent = remember(accentKey) { AccentKey.fromKey(accentKey) }
@@ -1006,211 +1270,254 @@ fun SettingsAppearanceScreen(
         title = stringResource(R.string.appearance_label),
         onBack = onBack
     ) {
-        AppCard {
-            Text(
-                text = stringResource(R.string.appearance_label),
-                style = RenewalTheme.typography.titleSmall,
-                color = Stitch.ink
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.theme_settings_body),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            val modes = listOf(
-                SettingsRepository.THEME_SYSTEM,
-                SettingsRepository.THEME_LIGHT,
-                SettingsRepository.THEME_DARK
-            )
-            AppSegmentedControl(
-                options = listOf(
-                    stringResource(R.string.theme_system),
-                    stringResource(R.string.theme_light),
-                    stringResource(R.string.theme_dark)
-                ),
-                selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0),
-                onSelect = { index -> scope.launch { vm.settings.setThemeMode(modes[index]) } },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        SettingsSectionHeader(text = stringResource(R.string.settings_appear_theme_header))
+        val modes = listOf(
+            SettingsRepository.THEME_LIGHT,
+            SettingsRepository.THEME_DARK,
+            SettingsRepository.THEME_SYSTEM
+        )
+        AppSegmentedControl(
+            options = listOf(
+                stringResource(R.string.theme_light),
+                stringResource(R.string.theme_dark),
+                stringResource(R.string.theme_system)
+            ),
+            selectedIndex = modes.indexOf(themeMode).coerceAtLeast(2),
+            onSelect = { index -> scope.launch { vm.settings.setThemeMode(modes[index]) } },
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        AppCard {
-            SwitchRow(
-                title = stringResource(R.string.dynamic_color_title),
-                subtitle = stringResource(
-                    if (dynamicColorSupported) R.string.dynamic_color_hint else R.string.dynamic_color_unavailable
-                ),
-                checked = dynamicColorEnabled && dynamicColorSupported,
-                onCheckedChange = { enabled ->
-                    if (dynamicColorSupported) {
-                        scope.launch { vm.settings.setDynamicColorEnabled(enabled) }
-                    }
-                },
-                icon = AppIcons.Palette,
-                enabled = dynamicColorSupported
-            )
-        }
-
-        AppCard {
-            Text(
-                text = stringResource(R.string.theme_palette_label),
-                style = RenewalTheme.typography.titleSmall,
-                color = Stitch.ink
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.theme_palette_body),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(themeHintRes(selectedTheme)),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.emeraldInk
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            val pairs = ThemeKey.entries.chunked(2)
-            pairs.forEachIndexed { index, pair ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                ) {
-                    pair.forEach { theme ->
-                        ThemeChoiceCard(
-                            theme = theme,
-                            selected = theme == selectedTheme,
-                            accent = selectedAccent,
-                            onClick = { scope.launch { vm.settings.setAppThemeKey(theme.key) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-                if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
-            }
-        }
-
-        AppCard {
-            Text(
-                text = stringResource(R.string.accent_label),
-                style = RenewalTheme.typography.titleSmall,
-                color = Stitch.ink
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.accent_body),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                AccentKey.entries.forEach { accent ->
-                    AccentSwatch(
-                        accent = accent,
-                        theme = selectedTheme,
-                        selected = accent == selectedAccent,
-                        onClick = { scope.launch { vm.settings.setAccentKey(accent.key) } }
+        SettingsSectionHeader(text = stringResource(R.string.settings_appear_accent_header))
+        val quickAccents = listOf(
+            Triple(AccentKey.DEFAULT, R.string.accent_mint, Stitch.emerald),
+            Triple(AccentKey.COBALT, R.string.accent_cobalt, Stitch.cobalt),
+            Triple(AccentKey.MONO, R.string.accent_mono, Stitch.obsidian)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            quickAccents.forEachIndexed { index, (key, labelRes, dotColor) ->
+                val isSelected = selectedAccent == key || (key == AccentKey.DEFAULT && selectedAccent == AccentKey.MINT)
+                SegmentedRowBox(index = index, count = quickAccents.size) {
+                    ListRow(
+                        title = stringResource(labelRes),
+                        selected = isSelected,
+                        leadingContent = {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        },
+                        trailingContent = {
+                            Icon(
+                                imageVector = if (isSelected) Ms.CheckCircle else Ms.RadioButtonChecked,
+                                contentDescription = null,
+                                tint = if (isSelected) Stitch.emeraldInk else Stitch.track,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = { scope.launch { vm.settings.setAccentKey(key.key) } }
                     )
                 }
             }
         }
 
-        AppCard {
-            Text(
-                text = stringResource(R.string.surface_treatment_label),
-                style = RenewalTheme.typography.titleSmall,
-                color = Stitch.ink
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.surface_treatment_body),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            AppSegmentedControl(
-                options = listOf(
-                    stringResource(R.string.surface_treatment_standard),
-                    stringResource(R.string.surface_treatment_glass)
-                ),
-                selectedIndex = if (treatment == SurfaceTreatment.STANDARD) 0 else 1,
-                onSelect = { index ->
-                    val targetTreatment = if (index == 0) SurfaceTreatment.STANDARD else SurfaceTreatment.GLASS_CHROME
-                    if (targetTreatment != treatment) {
-                        val targetKey = if (targetTreatment == SurfaceTreatment.STANDARD) {
-                            EFFECT_STANDARD_KEY
-                        } else {
-                            EFFECT_GLASS_KEY
+        SettingsSectionHeader(text = stringResource(R.string.settings_appear_layout_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_appear_compact_rows),
+                    subtitle = null,
+                    checked = compactRowsEnabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setCompactRowsEnabled(enabled) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.dynamic_color_title),
+                    subtitle = stringResource(
+                        if (dynamicColorSupported) R.string.dynamic_color_hint else R.string.dynamic_color_unavailable
+                    ),
+                    checked = dynamicColorEnabled && dynamicColorSupported,
+                    onCheckedChange = { enabled ->
+                        if (dynamicColorSupported) {
+                            scope.launch { vm.settings.setDynamicColorEnabled(enabled) }
                         }
-                        scope.launch { vm.settings.setSurfaceEffectKey(targetKey) }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(
-                    if (treatment == SurfaceTreatment.STANDARD) {
-                        R.string.surface_treatment_standard_hint
-                    } else {
-                        R.string.surface_treatment_glass_hint
-                    }
-                ),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.emeraldInk
-            )
+                    },
+                    enabled = dynamicColorSupported
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.settings_appear_more_options),
+                    showChevron = true,
+                    onClick = { showMorePalettes = !showMorePalettes }
+                )
+            }
         }
 
-        AppCard {
-            Text(
-                text = stringResource(R.string.surface_effect_label),
-                style = RenewalTheme.typography.titleSmall,
-                color = Stitch.ink
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(R.string.surface_effect_body),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = stringResource(effectHintRes(selectedEffectKey)),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.emeraldInk
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            val pairs = SETTINGS_EFFECT_KEYS.chunked(2)
-            pairs.forEachIndexed { index, pair ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        if (showMorePalettes) {
+            AppCard {
+                Text(
+                    text = stringResource(R.string.theme_palette_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = Stitch.ink
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.theme_palette_body),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(themeHintRes(selectedTheme)),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.emeraldInk
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                val pairs = ThemeKey.entries.chunked(2)
+                pairs.forEachIndexed { index, pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        pair.forEach { theme ->
+                            ThemeChoiceCard(
+                                theme = theme,
+                                selected = theme == selectedTheme,
+                                accent = selectedAccent,
+                                onClick = { scope.launch { vm.settings.setAppThemeKey(theme.key) } },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
+                }
+            }
+
+            AppCard {
+                Text(
+                    text = stringResource(R.string.accent_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = Stitch.ink
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.accent_body),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    pair.forEach { effectKey ->
-                        SurfaceEffectChoiceCard(
-                            effectKey = effectKey,
-                            selected = effectKey == selectedEffectKey,
-                            onClick = { scope.launch { vm.settings.setSurfaceEffectKey(effectKey) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                    AccentKey.entries.forEach { accent ->
+                        AccentSwatch(
+                            accent = accent,
+                            theme = selectedTheme,
+                            selected = accent == selectedAccent,
+                            onClick = { scope.launch { vm.settings.setAccentKey(accent.key) } }
                         )
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
+            }
+
+            AppCard {
+                Text(
+                    text = stringResource(R.string.surface_treatment_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = Stitch.ink
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.surface_treatment_body),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                AppSegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.surface_treatment_standard),
+                        stringResource(R.string.surface_treatment_glass)
+                    ),
+                    selectedIndex = if (treatment == SurfaceTreatment.STANDARD) 0 else 1,
+                    onSelect = { index ->
+                        val targetTreatment = if (index == 0) SurfaceTreatment.STANDARD else SurfaceTreatment.GLASS_CHROME
+                        if (targetTreatment != treatment) {
+                            val targetKey = if (targetTreatment == SurfaceTreatment.STANDARD) {
+                                EFFECT_STANDARD_KEY
+                            } else {
+                                EFFECT_GLASS_KEY
+                            }
+                            scope.launch { vm.settings.setSurfaceEffectKey(targetKey) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(
+                        if (treatment == SurfaceTreatment.STANDARD) {
+                            R.string.surface_treatment_standard_hint
+                        } else {
+                            R.string.surface_treatment_glass_hint
+                        }
+                    ),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.emeraldInk
+                )
+            }
+
+            AppCard {
+                Text(
+                    text = stringResource(R.string.surface_effect_label),
+                    style = RenewalTheme.typography.titleSmall,
+                    color = Stitch.ink
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(R.string.surface_effect_body),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.slate
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = stringResource(effectHintRes(selectedEffectKey)),
+                    style = RenewalTheme.typography.bodySmall,
+                    color = Stitch.emeraldInk
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                val pairs = SETTINGS_EFFECT_KEYS.chunked(2)
+                pairs.forEachIndexed { index, pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        pair.forEach { effectKey ->
+                            SurfaceEffectChoiceCard(
+                                effectKey = effectKey,
+                                selected = effectKey == selectedEffectKey,
+                                onClick = { scope.launch { vm.settings.setSurfaceEffectKey(effectKey) } },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    if (index != pairs.lastIndex) Spacer(Modifier.height(Spacing.sm))
+                }
             }
         }
     }
@@ -1236,6 +1543,8 @@ fun SettingsDefaultsScreen(
         mutableStateOf(if (monthlyBudgetMinor > 0L) MoneyUtils.minorToText(monthlyBudgetMinor) else "")
     }
     var budgetError by remember { mutableStateOf(false) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    var showLeadDialog by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var currencyQuery by remember { mutableStateOf("") }
 
@@ -1249,72 +1558,188 @@ fun SettingsDefaultsScreen(
         onBack = onBack
     ) {
         SettingsSectionHeader(text = stringResource(R.string.settings_currency_budget_header))
-        SettingsGroupCard {
-            ListRow(
-                title = stringResource(R.string.default_currency_label),
-                subtitle = stringResource(R.string.currency_hint),
-                trailingText = currency,
-                leadingContent = {
-                    IconTile(
-                        icon = Ms.CreditCard,
-                        container = Stitch.emeraldPill,
-                        content = Stitch.emeraldInk,
-                        size = 36.dp
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.default_currency_label),
+                    value = currency,
+                    onClick = { showCurrencyPicker = true }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Layout.primaryControl)
+                        .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Text(
+                        text = stringResource(R.string.budget_section),
+                        style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
+                        color = Stitch.ink,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2
                     )
-                },
-                showChevron = true,
-                onClick = { showCurrencyPicker = true }
-            )
-            SettingsDivider()
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
-            ) {
-                Text(
-                    text = stringResource(R.string.budget_section),
-                    style = RenewalTheme.typography.titleSmall,
-                    color = Stitch.ink
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.budget_hint),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                AppTextField(
-                    value = budgetDraft,
-                    onValueChange = { text ->
-                        budgetDraft = text.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
-                        budgetError = false
-                    },
-                    label = stringResource(R.string.budget_amount_label),
-                    placeholder = "0.00",
-                    isError = budgetError,
-                    supportingText = if (budgetError) {
-                        budgetInvalidMsg
-                    } else {
-                        stringResource(R.string.budget_amount_hint)
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    AppButton(
-                        label = stringResource(R.string.budget_save),
-                        onClick = {
-                            val parsed = if (budgetDraft.isBlank()) 0L else MoneyUtils.parseToMinor(budgetDraft)
-                            if (parsed == null || parsed < 0L || parsed > SettingsRepository.MAX_MONTHLY_BUDGET_MINOR) {
-                                budgetError = true
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Stitch.canvas)
+                                .clickable(role = Role.Button) {
+                                    val next = (monthlyBudgetMinor - 1000L).coerceAtLeast(0L)
+                                    scope.launch {
+                                        vm.settings.setMonthlyBudgetMinor(next)
+                                        budgetStatus = budgetSavedMsg
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "−",
+                                style = StitchType.sans(15.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                                color = Stitch.ink
+                            )
+                        }
+                        Text(
+                            text = if (monthlyBudgetMinor > 0L) {
+                                MoneyUtils.format(monthlyBudgetMinor, currency)
                             } else {
-                                budgetError = false
-                                scope.launch {
-                                    vm.settings.setMonthlyBudgetMinor(parsed)
-                                    budgetStatus = budgetSavedMsg
-                                }
-                            }
+                                stringResource(R.string.settings_pref_no_cap)
+                            },
+                            style = StitchType.sans(13.5.sp, FontWeight.SemiBold, lineHeight = 18.sp, tabular = true),
+                            color = Stitch.ink,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button) { showBudgetDialog = true }
+                                .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Stitch.canvas)
+                                .clickable(role = Role.Button) {
+                                    val next = (monthlyBudgetMinor + 1000L).coerceAtMost(SettingsRepository.MAX_MONTHLY_BUDGET_MINOR)
+                                    scope.launch {
+                                        vm.settings.setMonthlyBudgetMinor(next)
+                                        budgetStatus = budgetSavedMsg
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Ms.Add,
+                                contentDescription = stringResource(R.string.budget_amount_label),
+                                tint = Stitch.ink,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        budgetStatus?.let { text ->
+            Text(
+                text = text,
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.emeraldInk
+            )
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_tracking_defaults_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.default_reminder_label),
+                    value = if (lead <= 0) {
+                        stringResource(R.string.settings_pref_same_day)
+                    } else {
+                        stringResource(R.string.settings_pref_days_before, lead)
+                    },
+                    onClick = { showLeadDialog = true }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.settings_unused_checks_label),
+                    value = pluralStringResource(R.plurals.days_count, unusedDays, unusedDays),
+                    onClick = {
+                        val next = unusedOptions[(unusedOptions.indexOf(unusedDays).coerceAtLeast(0) + 1) % unusedOptions.size]
+                        scope.launch { vm.settings.setUnusedCheckDays(next) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.settings_week_start_label),
+                    value = stringResource(
+                        if (weekStartMonday) R.string.settings_week_start_monday
+                        else R.string.settings_week_start_sunday
+                    ),
+                    onClick = {
+                        scope.launch { vm.settings.setWeekStartMonday(!weekStartMonday) }
+                    }
+                )
+            }
+        }
+        leadStatus?.let { text ->
+            Text(
+                text = text,
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.emeraldInk
+            )
+        }
+    }
+
+    if (showBudgetDialog) {
+        AppDialog(
+            title = stringResource(R.string.budget_section),
+            body = stringResource(R.string.budget_hint),
+            confirmLabel = stringResource(R.string.budget_save),
+            onConfirm = {
+                val parsed = if (budgetDraft.isBlank()) 0L else MoneyUtils.parseToMinor(budgetDraft)
+                if (parsed == null || parsed < 0L || parsed > SettingsRepository.MAX_MONTHLY_BUDGET_MINOR) {
+                    budgetError = true
+                } else {
+                    budgetError = false
+                    scope.launch {
+                        vm.settings.setMonthlyBudgetMinor(parsed)
+                        budgetStatus = budgetSavedMsg
+                    }
+                    showBudgetDialog = false
+                }
+            },
+            onDismiss = { showBudgetDialog = false },
+            dismissLabel = stringResource(R.string.cancel_label),
+            extraContent = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    AppTextField(
+                        value = budgetDraft,
+                        onValueChange = { text ->
+                            budgetDraft = text.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                            budgetError = false
                         },
-                        style = AppButtonStyle.TONAL,
+                        label = stringResource(R.string.budget_amount_label),
+                        placeholder = "0.00",
+                        isError = budgetError,
+                        supportingText = if (budgetError) {
+                            budgetInvalidMsg
+                        } else {
+                            stringResource(R.string.budget_amount_hint)
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
                     AppButton(
@@ -1326,90 +1751,51 @@ fun SettingsDefaultsScreen(
                                 vm.settings.setMonthlyBudgetMinor(0L)
                                 budgetStatus = budgetSavedMsg
                             }
+                            showBudgetDialog = false
                         },
                         style = AppButtonStyle.OUTLINE,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                budgetStatus?.let { text ->
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = text,
-                        style = RenewalTheme.typography.bodySmall,
-                        color = Stitch.emeraldInk
-                    )
-                }
             }
-        }
+        )
+    }
 
-        SettingsSectionHeader(text = stringResource(R.string.settings_tracking_defaults_header))
-        SettingsGroupCard {
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
-            ) {
-                Text(
-                    text = stringResource(R.string.default_reminder_label),
-                    style = RenewalTheme.typography.titleSmall,
-                    color = Stitch.ink
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.lead_picker_hint),
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                SingleLeadDaysPicker(
-                    value = lead,
-                    onValueChange = { days ->
-                        scope.launch {
-                            vm.settings.setDefaultLeadDays(days)
-                            leadStatus = leadSavedMsg
+    if (showLeadDialog) {
+        AppDialog(
+            title = stringResource(R.string.default_reminder_label),
+            body = stringResource(R.string.lead_picker_hint),
+            confirmLabel = stringResource(R.string.save_changes),
+            onConfirm = { showLeadDialog = false },
+            onDismiss = { showLeadDialog = false },
+            extraContent = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    SingleLeadDaysPicker(
+                        value = lead,
+                        onValueChange = { days ->
+                            scope.launch {
+                                vm.settings.setDefaultLeadDays(days)
+                                leadStatus = leadSavedMsg
+                            }
                         }
-                    }
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    text = if (lead == 0) {
-                        stringResource(R.string.lead_preview_today)
-                    } else {
-                        pluralStringResource(R.plurals.lead_preview_days, lead, lead)
-                    },
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
-                )
-                leadStatus?.let { text ->
-                    Spacer(Modifier.height(Spacing.xs))
+                    )
                     Text(
-                        text = text,
+                        text = if (lead == 0) {
+                            stringResource(R.string.lead_preview_today)
+                        } else {
+                            pluralStringResource(R.plurals.lead_preview_days, lead, lead)
+                        },
                         style = RenewalTheme.typography.bodySmall,
-                        color = Stitch.emeraldInk
+                        color = Stitch.slate
                     )
                 }
             }
-            SettingsDivider()
-            SettingsSelectRow(
-                title = stringResource(R.string.settings_unused_checks_label),
-                value = pluralStringResource(R.plurals.days_count, unusedDays, unusedDays),
-                onClick = {
-                    val next = unusedOptions[
-                        (unusedOptions.indexOf(unusedDays).coerceAtLeast(0) + 1) % unusedOptions.size
-                    ]
-                    scope.launch { vm.settings.setUnusedCheckDays(next) }
-                }
-            )
-            SettingsDivider()
-            SettingsSelectRow(
-                title = stringResource(R.string.settings_week_start_label),
-                value = stringResource(
-                    if (weekStartMonday) R.string.settings_week_start_monday
-                    else R.string.settings_week_start_sunday
-                ),
-                onClick = {
-                    scope.launch { vm.settings.setWeekStartMonday(!weekStartMonday) }
-                }
-            )
-        }
+        )
     }
 
     if (showCurrencyPicker) {
@@ -1460,6 +1846,10 @@ fun SettingsNotificationsScreen(
     onBack: () -> Unit,
 ) {
     val draftCount by vm.pendingDraftCount.collectAsStateWithLifecycle()
+    val weeklyDigest by vm.settings.weeklyDigestEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val quietHours by vm.settings.quietHoursEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val soundMode by vm.settings.soundMode.collectAsStateWithLifecycle(initialValue = SettingsRepository.SOUND_CHIME_VIBRATE)
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -1491,58 +1881,89 @@ fun SettingsNotificationsScreen(
         notifGranted = granted
         permissionStatus = if (granted) notifAllowedMsg else notifDeniedMsg
     }
+    val soundOptions = listOf(
+        SettingsRepository.SOUND_CHIME_VIBRATE,
+        SettingsRepository.SOUND_VIBRATE_ONLY,
+        SettingsRepository.SOUND_SILENT
+    )
+    val soundLabel = stringResource(
+        when (soundMode) {
+            SettingsRepository.SOUND_VIBRATE_ONLY -> R.string.settings_notif_sound_vibrate
+            SettingsRepository.SOUND_SILENT -> R.string.settings_notif_sound_silent
+            else -> R.string.settings_notif_sound_chime
+        }
+    )
 
     SettingsSubScaffold(
         title = stringResource(R.string.notifications_section),
         onBack = onBack
     ) {
-        AppCard {
-            ListRow(
-                title = stringResource(if (notifGranted) R.string.allowed_label else R.string.denied_label),
-                subtitle = stringResource(
-                    if (notifGranted) R.string.reminders_9am_body else R.string.banners_only_body
-                ),
-                leadingIcon = if (notifGranted) Ms.Notifications else Ms.NotificationsOff,
-                trailingContent = if (notifGranted) {
-                    { GrantedCheck() }
-                } else {
-                    null
-                }
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                AppButton(
-                    label = stringResource(R.string.allow_notifications),
-                    onClick = { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                    style = AppButtonStyle.TONAL,
-                    compact = true
-                )
-                AppButton(
-                    label = stringResource(R.string.open_settings_action),
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null)
+        SettingsSectionHeader(text = stringResource(R.string.settings_notif_channels_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_notif_push),
+                    subtitle = stringResource(if (notifGranted) R.string.reminders_9am_body else R.string.banners_only_body),
+                    checked = notifGranted,
+                    onCheckedChange = { enable ->
+                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
                             )
-                        )
-                    },
-                    style = AppButtonStyle.TEXT,
-                    compact = true
+                        }
+                    }
                 )
             }
-            permissionStatus?.let { text ->
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = text,
-                    style = RenewalTheme.typography.bodySmall,
-                    color = Stitch.slate
+            SegmentedRowBox(index = 1, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_notif_weekly_digest),
+                    subtitle = stringResource(R.string.settings_notif_weekly_hint),
+                    checked = weeklyDigest,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setWeeklyDigestEnabled(enabled) }
+                    }
                 )
             }
-            Spacer(Modifier.height(Spacing.lg))
+        }
+        permissionStatus?.let { text ->
+            Text(
+                text = text,
+                style = RenewalTheme.typography.bodySmall,
+                color = Stitch.slate
+            )
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_notif_schedule_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_notif_quiet_hours),
+                    subtitle = stringResource(R.string.settings_notif_quiet_hint),
+                    checked = quietHours,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setQuietHoursEnabled(enabled) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.settings_notif_sound),
+                    value = soundLabel,
+                    onClick = {
+                        val next = soundOptions[(soundOptions.indexOf(soundMode).coerceAtLeast(0) + 1) % soundOptions.size]
+                        scope.launch { vm.settings.setSoundMode(next) }
+                    }
+                )
+            }
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_notif_detection_header))
+        AppCard {
             ListRow(
                 title = stringResource(if (detectionGranted) R.string.allowed_label else R.string.paused_label),
                 subtitle = stringResource(
@@ -1606,6 +2027,7 @@ fun SettingsBackupScreen(
     val scheduledBackupEnabled by vm.settings.scheduledBackupEnabled.collectAsStateWithLifecycle(initialValue = false)
     val backupIntervalDays by vm.settings.backupIntervalDays.collectAsStateWithLifecycle(initialValue = 7)
     val backupLastMs by vm.settings.backupLastEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+    val includeDrafts by vm.settings.backupIncludeDrafts.collectAsStateWithLifecycle(initialValue = true)
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1683,114 +2105,101 @@ fun SettingsBackupScreen(
         title = stringResource(R.string.backup_section),
         onBack = onBack
     ) {
-        AppCard {
-            Text(
-                text = stringResource(R.string.backup_hint),
-                style = RenewalTheme.typography.bodyMedium,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                AppButton(
-                    label = stringResource(R.string.export_backup),
-                    onClick = { createDoc.launch("renewal-tracker-backup.json") },
-                    style = AppButtonStyle.TONAL,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AppButton(
-                    label = stringResource(R.string.import_backup),
-                    onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) },
-                    style = AppButtonStyle.OUTLINE,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            Spacer(Modifier.height(Spacing.sm))
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                AppButton(
-                    label = stringResource(R.string.csv_export_action),
-                    onClick = { createCsvDoc.launch("renewals.csv") },
-                    style = AppButtonStyle.OUTLINE,
-                    icon = AppIcons.FileSpreadsheet,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AppButton(
-                    label = stringResource(R.string.excel_export_action),
-                    onClick = { createExcelDoc.launch("renewals-report.xlsx") },
-                    style = AppButtonStyle.OUTLINE,
-                    icon = AppIcons.FileSpreadsheet,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            backupStatus?.let { text ->
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = text,
-                    style = RenewalTheme.typography.bodyMedium,
-                    color = Stitch.ink
-                )
-            }
-        }
-
-        AppCard {
-            SwitchRow(
-                title = stringResource(R.string.scheduled_backup_title),
-                subtitle = stringResource(R.string.scheduled_backup_subtitle),
-                checked = scheduledBackupEnabled,
-                onCheckedChange = { vm.setScheduledBackup(it) },
-                icon = AppIcons.Shield
-            )
-            if (scheduledBackupEnabled) {
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.backup_interval_label),
-                    style = RenewalTheme.typography.titleSmall,
-                    color = Stitch.ink
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    listOf(1, 3, 7, 14, 30).forEach { days ->
-                        AppFilterChip(
-                            label = when (days) {
-                                1 -> stringResource(R.string.backup_interval_daily)
-                                7 -> stringResource(R.string.backup_interval_weekly)
-                                30 -> stringResource(R.string.backup_interval_monthly)
-                                else -> pluralStringResource(R.plurals.backup_interval_days, days, days)
-                            },
-                            selected = backupIntervalDays == days,
-                            onClick = { vm.setBackupIntervalDays(days) }
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                text = if (backupLastMs > 0L) {
+        AppCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+            ListRow(
+                title = if (backupLastMs > 0L) {
                     stringResource(R.string.backup_last_run, formatPaymentTime(backupLastMs))
                 } else {
                     stringResource(R.string.backup_never_run)
                 },
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            AppButton(
-                label = stringResource(R.string.backup_now_action),
-                onClick = {
-                    vm.backupNowLocal { ok ->
-                        backupStatus = if (ok) localBackupSavedMsg else exportFailedMsg
-                    }
+                subtitle = stringResource(R.string.backup_hint),
+                titleMaxLines = Int.MAX_VALUE,
+                subtitleMaxLines = 6,
+                leadingContent = {
+                    IconTile(
+                        icon = Ms.CloudDone,
+                        container = Stitch.emeraldPill,
+                        content = Stitch.emeraldInk,
+                        size = 40.dp
+                    )
                 },
-                style = AppButtonStyle.TONAL,
-                icon = AppIcons.Download,
-                modifier = Modifier.fillMaxWidth()
+                trailingContent = {
+                    EmeraldPill(
+                        text = stringResource(
+                            if (backupLastMs > 0L) R.string.settings_backup_synced_badge
+                            else R.string.settings_backup_local_badge
+                        )
+                    )
+                }
             )
-            if (backupLastMs > 0L) {
-                Spacer(Modifier.height(Spacing.xs))
-                AppButton(
-                    label = stringResource(R.string.restore_local_action),
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                Column(modifier = Modifier.padding(vertical = Spacing.xs)) {
+                    SwitchRow(
+                        title = stringResource(R.string.scheduled_backup_title),
+                        subtitle = stringResource(R.string.scheduled_backup_subtitle),
+                        checked = scheduledBackupEnabled,
+                        onCheckedChange = { vm.setScheduledBackup(it) },
+                        icon = AppIcons.Shield,
+                        titleMaxLines = Int.MAX_VALUE
+                    )
+                    if (scheduledBackupEnabled) {
+                        Spacer(Modifier.height(Spacing.xs))
+                        FlowRow(
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xxs),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            listOf(1, 3, 7, 14, 30).forEach { days ->
+                                AppFilterChip(
+                                    label = when (days) {
+                                        1 -> stringResource(R.string.backup_interval_daily)
+                                        7 -> stringResource(R.string.backup_interval_weekly)
+                                        30 -> stringResource(R.string.backup_interval_monthly)
+                                        else -> pluralStringResource(R.plurals.backup_interval_days, days, days)
+                                    },
+                                    selected = backupIntervalDays == days,
+                                    onClick = { vm.setBackupIntervalDays(days) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_backup_include_drafts),
+                    subtitle = null,
+                    checked = includeDrafts,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setBackupIncludeDrafts(enabled) }
+                    }
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                StitchSettingRow(
+                    title = stringResource(R.string.backup_now_action),
+                    titleColor = Stitch.emeraldInk,
+                    container = Stitch.card,
+                    shape = RenewalTheme.shapes.rowShape(0, 2),
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 14.dp,
+                    onClick = {
+                        vm.backupNowLocal { ok ->
+                            backupStatus = if (ok) localBackupSavedMsg else exportFailedMsg
+                        }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                ListRow(
+                    title = stringResource(R.string.restore_local_action),
+                    showChevron = true,
                     onClick = {
                         scope.launch {
                             val latestJson = withContext(Dispatchers.IO) {
@@ -1807,18 +2216,53 @@ fun SettingsBackupScreen(
                                 )
                             }
                         }
-                    },
-                    style = AppButtonStyle.OUTLINE,
-                    icon = AppIcons.Undo,
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 )
             }
-            Spacer(Modifier.height(Spacing.xs))
+        }
+
+        backupStatus?.let { text ->
             Text(
-                text = stringResource(R.string.backup_local_hint),
-                style = RenewalTheme.typography.bodySmall,
-                color = Stitch.slate
+                text = text,
+                style = RenewalTheme.typography.bodyMedium,
+                color = Stitch.emeraldInk
             )
+        }
+
+        SettingsSectionHeader(text = stringResource(R.string.settings_backup_export_header))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.export_backup),
+                    leadingIcon = AppIcons.Download,
+                    showChevron = true,
+                    onClick = { createDoc.launch("renewal-tracker-backup.json") }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.import_backup),
+                    leadingIcon = AppIcons.Upload,
+                    showChevron = true,
+                    onClick = { openDoc.launch(arrayOf("application/json", "text/plain")) }
+                )
+            }
+            SegmentedRowBox(index = 2, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.csv_export_action),
+                    leadingIcon = AppIcons.FileSpreadsheet,
+                    showChevron = true,
+                    onClick = { createCsvDoc.launch("renewals.csv") }
+                )
+            }
+            SegmentedRowBox(index = 3, count = 4) {
+                ListRow(
+                    title = stringResource(R.string.excel_export_action),
+                    leadingIcon = AppIcons.FileSpreadsheet,
+                    showChevron = true,
+                    onClick = { createExcelDoc.launch("renewals-report.xlsx") }
+                )
+            }
         }
 
         AppCard {
@@ -1973,62 +2417,69 @@ fun SettingsAlertsScreen(
         onBack = onBack
     ) {
         SettingsSectionHeader(text = stringResource(R.string.settings_alerts_reminders_header))
-        SettingsGroupCard {
-            SwitchRow(
-                title = stringResource(R.string.settings_alerts_renewal_reminders),
-                subtitle = null,
-                checked = notifGranted,
-                onCheckedChange = { enabled ->
-                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_alerts_renewal_reminders),
+                    subtitle = null,
+                    checked = notifGranted,
+                    onCheckedChange = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
                             )
-                        )
+                        }
                     }
-                }
-            )
-            SettingsDivider()
-            SwitchRow(
-                title = stringResource(R.string.settings_alerts_trial_countdown),
-                subtitle = stringResource(R.string.settings_alerts_trial_countdown_hint),
-                checked = trialCountdown,
-                onCheckedChange = { enabled ->
-                    scope.launch { vm.settings.setTrialCountdownEnabled(enabled) }
-                }
-            )
-            SettingsDivider()
-            SettingsSelectRow(
-                title = stringResource(R.string.settings_alerts_cap_warning),
-                value = stringResource(R.string.settings_alerts_cap_at, capWarning),
-                onClick = {
-                    val next = capOptions[(capOptions.indexOf(capWarning).coerceAtLeast(0) + 1) % capOptions.size]
-                    scope.launch { vm.settings.setCapWarningPercent(next) }
-                }
-            )
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_alerts_trial_countdown),
+                    subtitle = stringResource(R.string.settings_alerts_trial_countdown_hint),
+                    checked = trialCountdown,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setTrialCountdownEnabled(enabled) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                SettingsSelectRow(
+                    title = stringResource(R.string.settings_alerts_cap_warning),
+                    value = stringResource(R.string.settings_alerts_cap_at, capWarning),
+                    onClick = {
+                        val next = capOptions[(capOptions.indexOf(capWarning).coerceAtLeast(0) + 1) % capOptions.size]
+                        scope.launch { vm.settings.setCapWarningPercent(next) }
+                    }
+                )
+            }
         }
         SettingsSectionHeader(text = stringResource(R.string.settings_alerts_automation_header))
-        SettingsGroupCard {
-            SwitchRow(
-                title = stringResource(R.string.settings_alerts_auto_save_drafts),
-                subtitle = null,
-                checked = autoSaveDrafts,
-                onCheckedChange = { enabled ->
-                    scope.launch { vm.settings.setAutoSaveDraftsEnabled(enabled) }
-                }
-            )
-            SettingsDivider()
-            SwitchRow(
-                title = stringResource(R.string.settings_alerts_unused_prompt),
-                subtitle = null,
-                checked = unusedPrompt,
-                onCheckedChange = { enabled ->
-                    scope.launch { vm.settings.setUnusedCheckPromptEnabled(enabled) }
-                }
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_alerts_auto_save_drafts),
+                    subtitle = null,
+                    checked = autoSaveDrafts,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setAutoSaveDraftsEnabled(enabled) }
+                    }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_alerts_unused_prompt),
+                    subtitle = null,
+                    checked = unusedPrompt,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setUnusedCheckPromptEnabled(enabled) }
+                    }
+                )
+            }
         }
     }
 }
@@ -2079,43 +2530,50 @@ fun SettingsPrivacyScreen(
         title = stringResource(R.string.settings_privacy_title),
         onBack = onBack
     ) {
-        SettingsGroupCard {
-            SettingsValueRow(
-                title = stringResource(R.string.settings_privacy_encryption),
-                value = stringResource(R.string.settings_privacy_encryption_value),
-                valueColor = Stitch.emeraldInk
-            )
-            SettingsDivider()
-            SwitchRow(
-                title = stringResource(R.string.settings_privacy_crash),
-                subtitle = stringResource(R.string.settings_privacy_crash_hint),
-                checked = crashDiagnostics,
-                onCheckedChange = { enabled ->
-                    scope.launch { vm.settings.setCrashDiagnosticsEnabled(enabled) }
-                }
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 2) {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_privacy_encryption),
+                    value = stringResource(R.string.settings_privacy_encryption_value),
+                    valueColor = Stitch.emeraldInk
+                )
+            }
+            SegmentedRowBox(index = 1, count = 2) {
+                SwitchRow(
+                    title = stringResource(R.string.settings_privacy_crash),
+                    subtitle = stringResource(R.string.settings_privacy_crash_hint),
+                    checked = crashDiagnostics,
+                    onCheckedChange = { enabled ->
+                        scope.launch { vm.settings.setCrashDiagnosticsEnabled(enabled) }
+                    }
+                )
+            }
         }
         SettingsSectionHeader(text = stringResource(R.string.settings_privacy_data_header))
-        SettingsGroupCard {
-            ListRow(
-                title = stringResource(R.string.settings_privacy_export_json),
-                onClick = { createJsonDoc.launch("renewals-data.json") }
-            )
-            SettingsDivider()
-            ListRow(
-                title = stringResource(R.string.settings_privacy_export_csv),
-                onClick = { createCsvDoc.launch("renewals-ledger.csv") }
-            )
-            SettingsDivider()
-            StitchSettingRow(
-                title = stringResource(R.string.settings_privacy_erase),
-                titleColor = Stitch.crimsonInk,
-                container = androidx.compose.ui.graphics.Color.Transparent,
-                shape = RenewalTheme.shapes.rowShape(2, 3),
-                horizontalPadding = 16.dp,
-                verticalPadding = 14.dp,
-                onClick = { showEraseDialog = true }
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentedRowBox(index = 0, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.settings_privacy_export_json),
+                    onClick = { createJsonDoc.launch("renewals-data.json") }
+                )
+            }
+            SegmentedRowBox(index = 1, count = 3) {
+                ListRow(
+                    title = stringResource(R.string.settings_privacy_export_csv),
+                    onClick = { createCsvDoc.launch("renewals-ledger.csv") }
+                )
+            }
+            SegmentedRowBox(index = 2, count = 3) {
+                StitchSettingRow(
+                    title = stringResource(R.string.settings_privacy_erase),
+                    titleColor = Stitch.crimsonInk,
+                    container = Stitch.card,
+                    shape = RenewalTheme.shapes.rowShape(2, 3),
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 14.dp,
+                    onClick = { showEraseDialog = true }
+                )
+            }
         }
         statusMessage?.let { message ->
             InfoBanner(
@@ -2147,10 +2605,24 @@ fun SettingsPrivacyScreen(
 }
 
 @Composable
+private fun SegmentedRowBox(
+    index: Int,
+    count: Int,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RenewalTheme.shapes.rowShape(index, count),
+        contentPadding = PaddingValues(0.dp),
+        content = content
+    )
+}
+
+@Composable
 private fun SettingsSectionHeader(text: String) {
     Text(
         text = text.uppercase(),
-        style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tracking = 0.8.sp),
+        style = StitchType.sans(11.5.sp, FontWeight.SemiBold, lineHeight = 15.sp, tracking = 0.7.sp),
         color = Stitch.slate,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
     )
@@ -2173,9 +2645,10 @@ private fun SettingsSelectRow(
     ) {
         Text(
             text = title,
-            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+            style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
             color = Stitch.ink,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            maxLines = 2
         )
         Box(
             modifier = Modifier
@@ -2185,7 +2658,7 @@ private fun SettingsSelectRow(
         ) {
             Text(
                 text = value,
-                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+                style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
                 color = Stitch.ink,
                 maxLines = 1
             )
@@ -2209,13 +2682,14 @@ private fun SettingsValueRow(
     ) {
         Text(
             text = title,
-            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+            style = StitchType.sans(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
             color = Stitch.ink,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            maxLines = 2
         )
         Text(
             text = value,
-            style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
+            style = StitchType.sans(12.5.sp, FontWeight.Medium, lineHeight = 17.sp, tabular = true),
             color = valueColor,
             maxLines = 1
         )
@@ -2250,29 +2724,12 @@ private fun SettingsSubScaffold(
                     start = Layout.edge,
                     end = Layout.edge,
                     top = Spacing.xs,
-                    bottom = Spacing.xxl
+                    bottom = 112.dp
                 ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
             content = content
         )
     }
-}
-
-@Composable
-private fun SettingsGroupCard(content: @Composable ColumnScope.() -> Unit) {
-    AppCard(
-        contentPadding = PaddingValues(vertical = Spacing.xxs),
-        content = content
-    )
-}
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = Spacing.md),
-        thickness = Layout.hairline,
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2624,7 +3081,7 @@ private fun LogoutConfirmCard(
                 ) {
                     Text(
                         text = stringResource(R.string.logout_confirm_title),
-                        style = StitchType.display(17.sp, FontWeight.ExtraBold, lineHeight = 22.sp, tracking = (-0.2).sp),
+                        style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
                         color = Stitch.ink
                     )
                     Text(
@@ -2711,15 +3168,15 @@ private fun LogoutConfirmCard(
                 modifier = Modifier
                     .weight(1f)
                     .clip(CircleShape)
-                    .background(Stitch.crimson)
+                    .background(Stitch.crimsonSolid)
                     .clickable(role = Role.Button, onClick = onConfirm)
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(R.string.sign_out),
-                    style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 18.sp),
-                    color = Stitch.card
+                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                    color = Stitch.onCrimsonSolid
                 )
             }
         }

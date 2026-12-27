@@ -96,7 +96,25 @@ android {
 
 // Robolectric native-graphics rendering for Roborazzi JVM screenshot tests.
 // JDK 17+ strongly encapsulates internals Robolectric reflects into, on every test JVM.
+// Heavy Roborazzi snapshot suites are skipped on quick local `:app:testDebugUnitTest` runs
+// unless `-PrunSnapshots=true`, a Roborazzi task/property, `CI=true`, or an explicit
+// Snapshot `--tests` filter is requested.
+val runSnapshots = providers.gradleProperty("runSnapshots").orNull?.toBooleanStrictOrNull() == true ||
+    providers.environmentVariable("CI").orNull?.toBooleanStrictOrNull() == true ||
+    gradle.startParameter.taskNames.any { it.contains("Roborazzi", ignoreCase = true) } ||
+    listOf("roborazzi.test.record", "roborazzi.test.verify", "roborazzi.test.compare").any {
+        providers.gradleProperty(it).orNull?.toBooleanStrictOrNull() == true
+    } ||
+    gradle.startParameter.taskRequests.any { req ->
+        req.args.any { arg -> arg.contains("SnapshotTest") }
+    }
+
 tasks.withType<Test>().configureEach {
+    if (!runSnapshots) {
+        filter {
+            excludeTestsMatching("com.app.myapplication.*SnapshotTest")
+        }
+    }
     systemProperty("robolectric.pixelCopyRenderMode", "hardware")
     maxHeapSize = "1536m"
     jvmArgs(

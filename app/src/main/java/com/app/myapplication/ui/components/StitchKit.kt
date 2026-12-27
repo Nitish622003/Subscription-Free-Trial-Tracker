@@ -3,11 +3,13 @@ package com.app.myapplication.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -46,10 +49,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -117,6 +127,8 @@ object Stitch {
     val onObsidian: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.onObsidian.toColor()
     val emerald: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.emerald.toColor()
     val emeraldInk: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.emeraldInk.toColor()
+    val emeraldSolid: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.emeraldSolid.toColor()
+    val onEmeraldSolid: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.onEmeraldSolid.toColor()
     val emeraldPill: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.emeraldPill.toColor()
     val onEmeraldPill: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.onEmeraldPill.toColor()
     val cobalt: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.cobalt.toColor()
@@ -129,6 +141,8 @@ object Stitch {
     val onAmberPill: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.onAmberPill.toColor()
     val crimson: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.crimson.toColor()
     val crimsonInk: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.crimsonInk.toColor()
+    val crimsonSolid: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.crimsonSolid.toColor()
+    val onCrimsonSolid: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.onCrimsonSolid.toColor()
     val crimsonPill: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.crimsonPill.toColor()
     val hairline: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.hairline.toColor()
     val frame: Color @Composable @ReadOnlyComposable get() = RenewalTheme.colors.hairline.toColor()
@@ -158,14 +172,14 @@ fun RenewalShapes.rowShape(index: Int, count: Int): Shape = when {
 fun StitchTitle(
     text: String,
     modifier: Modifier = Modifier,
-    size: TextUnit = 24.sp,
+    size: TextUnit = 23.sp,
     color: Color = Stitch.ink,
-    weight: FontWeight = FontWeight.Bold,
+    weight: FontWeight = FontWeight.SemiBold,
     maxLines: Int = 1
 ) {
     Text(
         text = text,
-        style = StitchType.display(size, weight, lineHeight = (size.value * 1.25f).sp, tracking = (-0.3).sp),
+        style = StitchType.display(size, weight, lineHeight = (size.value * 1.25f).sp, tracking = (-0.25).sp),
         color = color,
         modifier = modifier,
         maxLines = maxLines,
@@ -199,9 +213,9 @@ fun StitchBody(
 fun StitchMoney(
     text: String,
     modifier: Modifier = Modifier,
-    size: TextUnit = 15.sp,
+    size: TextUnit = 14.5.sp,
     color: Color = Stitch.ink,
-    weight: FontWeight = FontWeight.Bold,
+    weight: FontWeight = FontWeight.SemiBold,
     maxLines: Int = 1
 ) {
     Text(
@@ -231,7 +245,7 @@ fun StitchSectionHeader(
     ) {
         Text(
             text = title,
-            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = 0.sp),
+            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 18.sp, tracking = 0.sp),
             color = Stitch.ink
         )
         if (trailing != null) {
@@ -271,7 +285,6 @@ fun SurfaceCard(
 ) {
     val base = if (border) {
         Modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(containerColor)
             .border(1.dp, Stitch.hairline, shape)
@@ -288,6 +301,7 @@ fun MetalPassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RenewalTheme.shapes.shape,
     contentPadding: PaddingValues = PaddingValues(24.dp),
+    emeraldGlow: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Box(
@@ -297,24 +311,25 @@ fun MetalPassCard(
             .background(
                 Brush.radialGradient(
                     colors = listOf(STITCH_METAL_TOP.toColor(), STITCH_OBSIDIAN.toColor(), STITCH_METAL_END.toColor()),
-                    center = androidx.compose.ui.geometry.Offset.Zero,
+                    center = Offset.Zero,
                     radius = 1500f
                 )
             )
             .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
     ) {
-        // Soft emerald top-right glow + top inner highlight.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(STITCH_METAL_GLOW.toColor(), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(1200f, 0f),
-                        radius = 900f
+        if (emeraldGlow) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(STITCH_METAL_GLOW.toColor(), Color.Transparent),
+                            center = Offset(1200f, 0f),
+                            radius = 900f
+                        )
                     )
-                )
-        )
+            )
+        }
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
@@ -344,7 +359,6 @@ fun CircleIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .shadow(if (bordered) 1.dp else 0.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(container)
             .then(if (bordered) Modifier.border(1.dp, Stitch.hairline, shape) else Modifier)
@@ -409,7 +423,7 @@ fun CrimsonPill(text: String, modifier: Modifier = Modifier, dot: Boolean = fals
 
 @Composable
 fun SolidCrimsonPill(text: String, modifier: Modifier = Modifier, dot: Boolean = true) =
-    StitchPill(text, Stitch.crimson, Stitch.white, modifier, dot = if (dot) Stitch.white else null, tabular = true)
+    StitchPill(text, Stitch.crimsonSolid, Stitch.onCrimsonSolid, modifier, dot = if (dot) Stitch.onCrimsonSolid else null, tabular = true)
 
 @Composable
 fun CobaltPill(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) =
@@ -487,23 +501,368 @@ fun Monogram(
     ) {
         Text(
             text = text,
-            style = StitchType.display(textSize, FontWeight.ExtraBold, lineHeight = (textSize.value * 1.1f).sp, tracking = 0.sp),
+            style = StitchType.display(textSize, FontWeight.Bold, lineHeight = (textSize.value * 1.1f).sp, tracking = 0.sp),
             color = content,
             maxLines = 1
         )
     }
 }
 
+private enum class ServiceBrandKind {
+    NETFLIX, SPOTIFY, ICLOUD, FIGMA, ONE_PASSWORD, CHATGPT, CLAUDE, ADOBE, NOTION, YOUTUBE, GOOGLE
+}
+
+private fun matchServiceBrand(name: String): ServiceBrandKind? {
+    val lower = name.lowercase()
+    return when {
+        lower.contains("netflix") -> ServiceBrandKind.NETFLIX
+        lower.contains("spotify") -> ServiceBrandKind.SPOTIFY
+        lower.contains("icloud") || lower.contains("apple") -> ServiceBrandKind.ICLOUD
+        lower.contains("figma") -> ServiceBrandKind.FIGMA
+        lower.contains("1password") || lower.contains("onepass") -> ServiceBrandKind.ONE_PASSWORD
+        lower.contains("chatgpt") || lower.contains("openai") -> ServiceBrandKind.CHATGPT
+        lower.contains("claude") || lower.contains("anthropic") -> ServiceBrandKind.CLAUDE
+        lower.contains("adobe") || lower.contains("creative cloud") -> ServiceBrandKind.ADOBE
+        lower.contains("notion") -> ServiceBrandKind.NOTION
+        lower.contains("youtube") -> ServiceBrandKind.YOUTUBE
+        lower.contains("google") -> ServiceBrandKind.GOOGLE
+        else -> null
+    }
+}
+
 @Composable
-fun ServiceMonogram(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, textSize: TextUnit = 15.sp) {
-    Monogram(
-        text = serviceInitial(name),
-        modifier = modifier,
-        size = size,
-        container = serviceBrandColor(name).toColor(),
-        content = Stitch.white,
-        textSize = textSize
-    )
+fun ServiceMonogram(
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    textSize: TextUnit = 15.sp,
+    onDarkSurface: Boolean = false,
+    radius: Dp = 12.dp
+) {
+    val brand = matchServiceBrand(name)
+    if (brand == null) {
+        val tileContainer = if (onDarkSurface) Color.White.copy(alpha = 0.08f) else serviceBrandColor(name).toColor()
+        val tileBorder = if (onDarkSurface) Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(radius)) else Modifier
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(radius))
+                .background(tileContainer)
+                .then(tileBorder),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = serviceInitial(name),
+                style = StitchType.display(textSize, FontWeight.Bold, lineHeight = (textSize.value * 1.1f).sp, tracking = 0.sp),
+                color = Stitch.white,
+                maxLines = 1
+            )
+        }
+        return
+    }
+    val frostedContainer = Color.White.copy(alpha = 0.08f)
+    val tileColor = if (onDarkSurface) {
+        frostedContainer
+    } else {
+        when (brand) {
+            ServiceBrandKind.NETFLIX -> BRAND_NETFLIX.toColor()
+            ServiceBrandKind.SPOTIFY -> BRAND_SPOTIFY.toColor()
+            ServiceBrandKind.ICLOUD -> BRAND_ICLOUD.toColor()
+            ServiceBrandKind.FIGMA -> BRAND_FIGMA.toColor()
+            ServiceBrandKind.ONE_PASSWORD -> BRAND_ONEPASS.toColor()
+            ServiceBrandKind.CHATGPT -> BRAND_NETFLIX.toColor()
+            ServiceBrandKind.CLAUDE -> BRAND_CLAUDE.toColor()
+            ServiceBrandKind.ADOBE -> BRAND_ADOBE.toColor()
+            ServiceBrandKind.NOTION -> Stitch.card
+            ServiceBrandKind.YOUTUBE -> BRAND_YOUTUBE.toColor()
+            ServiceBrandKind.GOOGLE -> Stitch.card
+        }
+    }
+    val tileShape = RoundedCornerShape(radius)
+    val borderMod = when {
+        onDarkSurface -> Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), tileShape)
+        brand == ServiceBrandKind.NOTION || brand == ServiceBrandKind.GOOGLE -> Modifier.border(1.dp, Stitch.hairline, tileShape)
+        else -> Modifier
+    }
+    val figmaRed = BRAND_ADOBE.toColor()
+    val figmaCoral = BRAND_CLAUDE.toColor()
+    val figmaBlue = BRAND_ICLOUD.toColor()
+    val figmaGreen = BRAND_SPOTIFY.toColor()
+    val figmaViolet = STITCH_PALETTE_VIOLET.toColor()
+    val youtubeRed = BRAND_YOUTUBE.toColor()
+    val spotifyGreen = BRAND_SPOTIFY.toColor()
+    val icloudBlue = BRAND_ICLOUD.toColor()
+    val onepassBlue = BRAND_ONEPASS.toColor()
+    val claudeTerracotta = BRAND_CLAUDE.toColor()
+    val amberAccent = STITCH_PALETTE_AMBER_INK.toColor()
+    val inkColor = Stitch.ink
+    val white = Stitch.white
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(tileShape)
+            .background(tileColor)
+            .then(borderMod),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(size * 0.54f)) {
+            val w = this.size.width
+            val h = this.size.height
+            when (brand) {
+                ServiceBrandKind.NETFLIX -> {
+                    val accent = youtubeRed
+                    val barW = w * 0.22f
+                    drawRect(color = accent, topLeft = Offset(w * 0.14f, h * 0.06f), size = Size(barW, h * 0.88f))
+                    drawRect(color = accent, topLeft = Offset(w * 0.64f, h * 0.06f), size = Size(barW, h * 0.88f))
+                    val diag = Path().apply {
+                        moveTo(w * 0.14f, h * 0.06f)
+                        lineTo(w * 0.36f, h * 0.06f)
+                        lineTo(w * 0.86f, h * 0.94f)
+                        lineTo(w * 0.64f, h * 0.94f)
+                        close()
+                    }
+                    drawPath(path = diag, color = accent)
+                }
+                ServiceBrandKind.SPOTIFY -> {
+                    val waveColor = if (onDarkSurface) spotifyGreen else white
+                    drawCircle(
+                        color = waveColor.copy(alpha = if (onDarkSurface) 0.18f else 0.18f),
+                        radius = w * 0.54f,
+                        center = Offset(w / 2f, h / 2f)
+                    )
+                    val strokes = listOf(
+                        Triple(0.32f, 0.18f, 0.13f),
+                        Triple(0.51f, 0.22f, 0.115f),
+                        Triple(0.69f, 0.27f, 0.10f)
+                    )
+                    strokes.forEach { (yFrac, insetFrac, strokeFrac) ->
+                        val p = Path().apply {
+                            moveTo(w * insetFrac, h * (yFrac + 0.03f))
+                            quadraticTo(w * 0.5f, h * (yFrac - 0.12f), w * (1f - insetFrac), h * (yFrac + 0.06f))
+                        }
+                        drawPath(
+                            path = p,
+                            color = waveColor,
+                            style = Stroke(width = w * strokeFrac, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                ServiceBrandKind.ICLOUD -> {
+                    val cloudColor = if (onDarkSurface) icloudBlue else white
+                    val baseTop = h * 0.44f
+                    val baseHeight = h * 0.36f
+                    drawRoundRect(
+                        color = cloudColor,
+                        topLeft = Offset(w * 0.06f, baseTop),
+                        size = Size(w * 0.88f, baseHeight),
+                        cornerRadius = CornerRadius(baseHeight / 2f, baseHeight / 2f)
+                    )
+                    drawCircle(color = cloudColor, radius = w * 0.24f, center = Offset(w * 0.43f, h * 0.42f))
+                    drawCircle(color = cloudColor, radius = w * 0.17f, center = Offset(w * 0.68f, h * 0.48f))
+                    drawCircle(color = cloudColor, radius = w * 0.16f, center = Offset(w * 0.24f, h * 0.56f))
+                }
+                ServiceBrandKind.FIGMA -> {
+                    val r = w * 0.165f
+                    val leftX = w * 0.335f
+                    val rightX = w * 0.665f
+                    val topY = h * 0.17f
+                    val midY = h * 0.50f
+                    val botY = h * 0.83f
+                    // Top-left orange rounded pill
+                    drawRoundRect(
+                        color = figmaRed,
+                        topLeft = Offset(leftX - r, topY - r),
+                        size = Size(r * 2f, r * 2f),
+                        cornerRadius = CornerRadius(r, r)
+                    )
+                    drawRect(color = figmaRed, topLeft = Offset(leftX, topY - r), size = Size(r, r * 2f))
+                    // Top-right coral
+                    drawRoundRect(
+                        color = figmaCoral,
+                        topLeft = Offset(rightX - r, topY - r),
+                        size = Size(r * 2f, r * 2f),
+                        cornerRadius = CornerRadius(r, r)
+                    )
+                    // Mid-left violet
+                    drawRoundRect(
+                        color = figmaViolet,
+                        topLeft = Offset(leftX - r, midY - r),
+                        size = Size(r * 2f, r * 2f),
+                        cornerRadius = CornerRadius(r, r)
+                    )
+                    // Mid-right cyan circle
+                    drawCircle(color = figmaBlue, radius = r, center = Offset(rightX, midY))
+                    // Bottom-left green
+                    drawRoundRect(
+                        color = figmaGreen,
+                        topLeft = Offset(leftX - r, botY - r),
+                        size = Size(r * 2f, r * 2f),
+                        cornerRadius = CornerRadius(r, r)
+                    )
+                }
+                ServiceBrandKind.ONE_PASSWORD -> {
+                    val ringColor = if (onDarkSurface) onepassBlue else white
+                    drawCircle(
+                        color = ringColor,
+                        radius = w * 0.42f,
+                        center = Offset(w / 2f, h / 2f),
+                        style = Stroke(width = w * 0.16f)
+                    )
+                    drawCircle(
+                        color = ringColor,
+                        radius = w * 0.15f,
+                        center = Offset(w / 2f, h * 0.46f)
+                    )
+                    drawLine(
+                        color = ringColor,
+                        start = Offset(w / 2f, h * 0.48f),
+                        end = Offset(w / 2f, h * 0.68f),
+                        strokeWidth = w * 0.11f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                ServiceBrandKind.CHATGPT -> {
+                    val markColor = if (onDarkSurface) spotifyGreen else white
+                    val stroke = Stroke(width = w * 0.105f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    for (i in 0 until 6) {
+                        val angleRad = Math.toRadians((i * 60.0) - 90.0)
+                        val cx = w / 2f + kotlin.math.cos(angleRad).toFloat() * w * 0.21f
+                        val cy = h / 2f + kotlin.math.sin(angleRad).toFloat() * h * 0.21f
+                        drawCircle(
+                            color = markColor,
+                            radius = w * 0.19f,
+                            center = Offset(cx, cy),
+                            style = stroke
+                        )
+                    }
+                }
+                ServiceBrandKind.CLAUDE -> {
+                    val markColor = if (onDarkSurface) claudeTerracotta else white
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    for (i in 0 until 8) {
+                        val angle = Math.toRadians(i * 45.0)
+                        val inner = w * 0.10f
+                        val outer = if (i % 2 == 0) w * 0.45f else w * 0.34f
+                        drawLine(
+                            color = markColor,
+                            start = Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                            end = Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
+                            strokeWidth = w * 0.12f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+                ServiceBrandKind.ADOBE -> {
+                    val markColor = if (onDarkSurface) youtubeRed else white
+                    val left = Path().apply {
+                        moveTo(w * 0.12f, h * 0.88f)
+                        lineTo(w * 0.44f, h * 0.12f)
+                        lineTo(w * 0.12f, h * 0.12f)
+                        close()
+                    }
+                    val right = Path().apply {
+                        moveTo(w * 0.88f, h * 0.88f)
+                        lineTo(w * 0.56f, h * 0.12f)
+                        lineTo(w * 0.88f, h * 0.12f)
+                        close()
+                    }
+                    drawPath(left, color = markColor)
+                    drawPath(right, color = markColor)
+                    drawLine(
+                        color = markColor,
+                        start = Offset(w * 0.40f, h * 0.72f),
+                        end = Offset(w * 0.60f, h * 0.72f),
+                        strokeWidth = w * 0.14f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                ServiceBrandKind.NOTION -> {
+                    val fg = if (onDarkSurface) white else inkColor
+                    drawRoundRect(
+                        color = fg,
+                        topLeft = Offset(w * 0.10f, h * 0.10f),
+                        size = Size(w * 0.80f, h * 0.80f),
+                        cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawLine(
+                        color = fg,
+                        start = Offset(w * 0.34f, h * 0.70f),
+                        end = Offset(w * 0.34f, h * 0.30f),
+                        strokeWidth = w * 0.11f,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = fg,
+                        start = Offset(w * 0.34f, h * 0.30f),
+                        end = Offset(w * 0.66f, h * 0.70f),
+                        strokeWidth = w * 0.11f,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = fg,
+                        start = Offset(w * 0.66f, h * 0.70f),
+                        end = Offset(w * 0.66f, h * 0.30f),
+                        strokeWidth = w * 0.11f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                ServiceBrandKind.YOUTUBE -> {
+                    val fg = if (onDarkSurface) youtubeRed else white
+                    val play = Path().apply {
+                        moveTo(w * 0.32f, h * 0.22f)
+                        lineTo(w * 0.80f, h * 0.50f)
+                        lineTo(w * 0.32f, h * 0.78f)
+                        close()
+                    }
+                    drawPath(play, color = fg)
+                }
+                ServiceBrandKind.GOOGLE -> {
+                    val arcStroke = Stroke(width = w * 0.16f, cap = StrokeCap.Round)
+                    val arcInset = w * 0.12f
+                    val arcSize = Size(w - arcInset * 2f, h - arcInset * 2f)
+                    drawArc(
+                        color = figmaRed,
+                        startAngle = 205f,
+                        sweepAngle = 85f,
+                        useCenter = false,
+                        topLeft = Offset(arcInset, arcInset),
+                        size = arcSize,
+                        style = arcStroke
+                    )
+                    drawArc(
+                        color = figmaBlue,
+                        startAngle = 295f,
+                        sweepAngle = 80f,
+                        useCenter = false,
+                        topLeft = Offset(arcInset, arcInset),
+                        size = arcSize,
+                        style = arcStroke
+                    )
+                    drawArc(
+                        color = figmaGreen,
+                        startAngle = 25f,
+                        sweepAngle = 85f,
+                        useCenter = false,
+                        topLeft = Offset(arcInset, arcInset),
+                        size = arcSize,
+                        style = arcStroke
+                    )
+                    drawArc(
+                        color = amberAccent,
+                        startAngle = 115f,
+                        sweepAngle = 80f,
+                        useCenter = false,
+                        topLeft = Offset(arcInset, arcInset),
+                        size = arcSize,
+                        style = arcStroke
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -551,12 +910,11 @@ fun StitchRow(
     verticalPadding: Dp = 14.dp,
     minHeight: Dp = 52.dp,
     border: Boolean = true,
-    titleStyle: TextStyle = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp, tracking = (-0.1).sp),
-    subtitleStyle: TextStyle = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 18.sp)
+    titleStyle: TextStyle = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tracking = (-0.1).sp),
+    subtitleStyle: TextStyle = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp)
 ) {
     val base = if (border) {
         Modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(container)
             .border(1.dp, Stitch.hairline, shape)
@@ -624,7 +982,6 @@ fun StitchSettingRow(
     titleColor: Color = Stitch.ink
 ) {
     val base = Modifier
-        .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
         .clip(shape)
         .background(container)
         .border(1.dp, Stitch.hairline, shape)
@@ -718,15 +1075,14 @@ fun StitchSwitch(
             .size(width = 44.dp, height = 24.dp)
             .clip(CircleShape)
             .background(track)
-            .then(
-                if (enabled) Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Switch,
-                    onClick = { onCheckedChange(!checked) }
-                ) else Modifier
-            )
-            .semantics { role = Role.Switch },
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onValueChange = onCheckedChange
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -773,9 +1129,7 @@ fun StitchSegmented(
                     .height(height)
                     .clip(CircleShape)
                     .then(
-                        if (selected) Modifier
-                            .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
-                            .background(Stitch.selectedSegment)
+                        if (selected) Modifier.background(Stitch.selectedSegment)
                         else Modifier
                     )
                     .clickable(role = Role.Tab, onClick = { onSelect(index) })
@@ -784,7 +1138,7 @@ fun StitchSegmented(
             ) {
                 Text(
                     text = label,
-                    style = StitchType.sans(textSize, if (selected) FontWeight.Bold else FontWeight.Medium),
+                    style = StitchType.sans(textSize, if (selected) FontWeight.SemiBold else FontWeight.Medium),
                     color = if (selected) Stitch.ink else Stitch.slate,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -815,7 +1169,7 @@ fun StitchChoiceChip(
     ) {
         Text(
             text = label,
-            style = StitchType.sans(12.sp, if (selected) FontWeight.Bold else FontWeight.SemiBold, tabular = true),
+            style = StitchType.sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium, tabular = true),
             color = if (selected) Stitch.onObsidian else Stitch.ink,
             maxLines = 1,
             textAlign = TextAlign.Center
@@ -846,7 +1200,7 @@ fun StitchFilterPill(
         if (dot != null) Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
         Text(
             text = label,
-            style = StitchType.sans(12.sp, if (selected) FontWeight.Bold else FontWeight.Medium),
+            style = StitchType.sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium),
             color = if (selected) Stitch.card else Stitch.ink,
             maxLines = 1
         )
@@ -873,16 +1227,16 @@ fun StitchButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     height: Dp = 48.dp,
-    textSize: TextUnit = 14.sp,
+    textSize: TextUnit = 13.5.sp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-    useDisplayFont: Boolean = true
+    useDisplayFont: Boolean = false
 ) {
     val active = enabled && !loading
     val container = when (kind) {
-        StitchButtonKind.EMERALD -> Stitch.emerald
-        StitchButtonKind.EMERALD_INK -> Stitch.emeraldInk
+        StitchButtonKind.EMERALD -> Stitch.emeraldSolid
+        StitchButtonKind.EMERALD_INK -> Stitch.emeraldSolid
         StitchButtonKind.OBSIDIAN -> Stitch.obsidian
-        StitchButtonKind.CRIMSON -> Stitch.crimson
+        StitchButtonKind.CRIMSON -> Stitch.crimsonSolid
         StitchButtonKind.CRIMSON_PILL -> Stitch.crimsonPill
         StitchButtonKind.EMERALD_PILL -> Stitch.emeraldPill
         StitchButtonKind.CARD -> Stitch.card
@@ -891,8 +1245,9 @@ fun StitchButton(
         StitchButtonKind.OUTLINE, StitchButtonKind.TEXT -> Color.Transparent
     }
     val content = when (kind) {
-        StitchButtonKind.EMERALD, StitchButtonKind.EMERALD_INK, StitchButtonKind.OBSIDIAN,
-        StitchButtonKind.CRIMSON -> Stitch.white
+        StitchButtonKind.EMERALD, StitchButtonKind.EMERALD_INK -> Stitch.onEmeraldSolid
+        StitchButtonKind.OBSIDIAN -> Stitch.onObsidian
+        StitchButtonKind.CRIMSON -> Stitch.onCrimsonSolid
         StitchButtonKind.CRIMSON_PILL -> Stitch.crimsonInk
         StitchButtonKind.EMERALD_PILL -> Stitch.onEmeraldPill
         StitchButtonKind.CARD, StitchButtonKind.CANVAS, StitchButtonKind.TRACK,
@@ -931,7 +1286,7 @@ fun StitchButton(
         Text(
             text = label,
             style = if (useDisplayFont) {
-                StitchType.display(textSize, FontWeight.Bold, lineHeight = (textSize.value * 1.3f).sp, tracking = (-0.1).sp)
+                StitchType.display(textSize, FontWeight.SemiBold, lineHeight = (textSize.value * 1.3f).sp, tracking = (-0.1).sp)
             } else {
                 StitchType.sans(textSize, FontWeight.SemiBold, lineHeight = (textSize.value * 1.3f).sp)
             },
@@ -1181,7 +1536,7 @@ fun StitchHeader(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backContentDescription: String? = null,
-    titleSize: TextUnit = if (onBack != null) 22.sp else 24.sp,
+    titleSize: TextUnit = if (onBack != null) 21.sp else 23.sp,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -1207,9 +1562,11 @@ fun StitchHeader(
             }
             Text(
                 text = title,
-                style = StitchType.display(titleSize, FontWeight.Bold, lineHeight = (titleSize.value * 1.2f).sp, tracking = (-0.3).sp),
+                style = StitchType.display(titleSize, FontWeight.SemiBold, lineHeight = (titleSize.value * 1.2f).sp, tracking = (-0.25).sp),
                 color = Stitch.ink,
                 maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = titleSize, stepSize = 0.5.sp),
                 overflow = TextOverflow.Ellipsis
             )
         }

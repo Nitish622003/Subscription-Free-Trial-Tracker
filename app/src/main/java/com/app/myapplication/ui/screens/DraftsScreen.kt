@@ -10,6 +10,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -64,6 +67,7 @@ import com.app.myapplication.ui.AppViewModel
 import com.app.myapplication.ui.components.CircleIconButton
 import com.app.myapplication.ui.components.Monogram
 import com.app.myapplication.ui.components.Ms
+import com.app.myapplication.ui.components.ServiceMonogram
 import com.app.myapplication.ui.components.SkeletonList
 import com.app.myapplication.ui.components.Stitch
 import com.app.myapplication.ui.components.StitchPill
@@ -304,14 +308,15 @@ private fun DraftsHeader(
             Text(
                 text = stringResource(R.string.drafts_screen_title),
                 style = StitchType.display(
-                    size = 22.sp,
-                    weight = FontWeight.Bold,
-                    lineHeight = 28.sp,
-                    tracking = (-0.3).sp
+                    size = 21.sp,
+                    weight = FontWeight.SemiBold,
+                    lineHeight = 27.sp,
+                    tracking = (-0.25).sp
                 ),
                 color = Stitch.ink,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 21.sp, stepSize = 0.5.sp),
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (totalCount != null) {
@@ -327,14 +332,8 @@ private fun DraftsHeader(
         }
         Row(
             modifier = Modifier
-                .shadow(
-                    elevation = 8.dp,
-                    shape = CircleShape,
-                    ambientColor = Stitch.emeraldInk.copy(alpha = 0.28f),
-                    spotColor = Stitch.emeraldInk.copy(alpha = 0.28f)
-                )
                 .clip(CircleShape)
-                .background(Stitch.emeraldInk)
+                .background(Stitch.emeraldSolid)
                 .clickable(role = Role.Button, onClick = onCreateDraft)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -343,14 +342,16 @@ private fun DraftsHeader(
             Icon(
                 imageVector = Ms.Add,
                 contentDescription = null,
-                tint = Stitch.white,
+                tint = Stitch.onEmeraldSolid,
                 modifier = Modifier.size(17.dp)
             )
             Text(
                 text = stringResource(R.string.drafts_create_action),
-                style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 17.sp),
-                color = Stitch.white,
-                maxLines = 1
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                color = Stitch.onEmeraldSolid,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.5.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
             )
         }
     }
@@ -364,18 +365,15 @@ private fun DraftToolbar(
     onToggleSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             DraftFilterChip(
                 label = stringResource(R.string.filter_all),
@@ -411,7 +409,6 @@ private fun DraftFilterChip(
             .background(Stitch.ink)
     } else {
         Modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, shape)
@@ -429,7 +426,7 @@ private fun DraftFilterChip(
             .then(surface)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     )
 }
 
@@ -446,7 +443,6 @@ private fun DraftSelectToggle(
             .background(Stitch.ink)
     } else {
         Modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(Stitch.card)
             .border(1.dp, Stitch.hairline, shape)
@@ -507,7 +503,7 @@ private fun DraftBulkBar(
         ) {
             Text(
                 text = pluralStringResource(R.plurals.bulk_selected_count, selectedCount, selectedCount),
-                style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp, tabular = true),
+                style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tabular = true),
                 color = Stitch.card,
                 maxLines = 1
             )
@@ -546,7 +542,7 @@ private fun DraftBulkBar(
                 modifier = Modifier
                     .alpha(if (deleteEnabled) 1f else 0.40f)
                     .clip(CircleShape)
-                    .background(Stitch.crimson)
+                    .background(Stitch.crimsonSolid)
                     .clickable(enabled = deleteEnabled, role = Role.Button, onClick = onDelete)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -555,13 +551,13 @@ private fun DraftBulkBar(
                 Icon(
                     imageVector = Ms.Delete,
                     contentDescription = null,
-                    tint = Stitch.card,
+                    tint = Stitch.onCrimsonSolid,
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
                     text = stringResource(R.string.drafts_delete_action),
-                    style = StitchType.sans(12.sp, FontWeight.Bold, lineHeight = 16.sp),
-                    color = Stitch.card,
+                    style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp),
+                    color = Stitch.onCrimsonSolid,
                     maxLines = 1
                 )
             }
@@ -605,7 +601,7 @@ private fun DraftEmptyCard(
             ) {
                 Text(
                     text = stringResource(R.string.drafts_empty_saved_title),
-                    style = StitchType.display(16.sp, FontWeight.Bold, lineHeight = 21.sp),
+                    style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp),
                     color = Stitch.ink,
                     textAlign = TextAlign.Center
                 )
@@ -620,7 +616,7 @@ private fun DraftEmptyCard(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .clip(CircleShape)
-                    .background(Stitch.emeraldInk)
+                    .background(Stitch.emeraldSolid)
                     .clickable(role = Role.Button, onClick = onCreateDraft)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -629,13 +625,13 @@ private fun DraftEmptyCard(
                 Icon(
                     imageVector = Ms.Add,
                     contentDescription = null,
-                    tint = Stitch.white,
+                    tint = Stitch.onEmeraldSolid,
                     modifier = Modifier.size(17.dp)
                 )
                 Text(
                     text = stringResource(R.string.drafts_create_action),
-                    style = StitchType.sans(13.sp, FontWeight.Bold, lineHeight = 17.sp),
-                    color = Stitch.white,
+                    style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 17.sp),
+                    color = Stitch.onEmeraldSolid,
                     maxLines = 1
                 )
             }
@@ -667,7 +663,6 @@ private fun DraftCard(
 
     Column(
         modifier = modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(container)
             .border(ringWidth, ringColor, shape)
@@ -691,32 +686,28 @@ private fun DraftCard(
                 if (selectionMode) {
                     DraftSelectCircle(selected = selected)
                 }
-                Monogram(
-                    text = draftInitial(name),
-                    size = 40.dp,
-                    container = Stitch.obsidian,
-                    content = Stitch.card,
-                    radius = 12.dp,
-                    textSize = 15.sp
+                ServiceMonogram(
+                    name = name,
+                    size = 40.dp
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = name,
                         style = StitchType.display(
-                            size = 15.sp,
-                            weight = FontWeight.Bold,
-                            lineHeight = 20.sp,
+                            size = 14.5.sp,
+                            weight = FontWeight.SemiBold,
+                            lineHeight = 19.sp,
                             tracking = (-0.1).sp
                         ),
                         color = Stitch.ink,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = tagLine,
                         style = StitchType.sans(12.sp, FontWeight.Normal, lineHeight = 16.sp),
                         color = Stitch.slate,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -724,7 +715,7 @@ private fun DraftCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = amount,
-                    style = StitchType.display(15.sp, FontWeight.Bold, lineHeight = 20.sp, tabular = true),
+                    style = StitchType.display(14.5.sp, FontWeight.SemiBold, lineHeight = 19.sp, tabular = true),
                     color = Stitch.ink,
                     maxLines = 1
                 )
@@ -757,15 +748,15 @@ private fun DraftCard(
                     container = Stitch.emeraldPill,
                     content = Stitch.emeraldInk,
                     onClick = onUse,
-                    horizontalPadding = 14.dp,
+                    horizontalPadding = 12.dp,
                     verticalPadding = 6.dp,
                     iconSize = 15.dp,
-                    iconGap = 6.dp,
-                    textWeight = FontWeight.Bold
+                    iconGap = 5.dp,
+                    textWeight = FontWeight.SemiBold
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     DraftActionPill(
                         label = CopyLabel,
@@ -773,7 +764,7 @@ private fun DraftCard(
                         container = Stitch.canvas,
                         content = Stitch.ink,
                         onClick = onCopy,
-                        horizontalPadding = 10.dp,
+                        horizontalPadding = 9.dp,
                         verticalPadding = 6.dp,
                         iconSize = 14.dp,
                         iconGap = 4.dp,
@@ -785,7 +776,7 @@ private fun DraftCard(
                         container = Stitch.crimsonPill,
                         content = Stitch.crimsonInk,
                         onClick = onDelete,
-                        horizontalPadding = 10.dp,
+                        horizontalPadding = 9.dp,
                         verticalPadding = 6.dp,
                         iconSize = 14.dp,
                         iconGap = 4.dp,
@@ -806,7 +797,7 @@ private fun DraftSelectCircle(
         modifier = modifier
             .size(24.dp)
             .clip(CircleShape)
-            .background(if (selected) Stitch.emeraldInk else Stitch.card)
+            .background(if (selected) Stitch.emeraldSolid else Stitch.card)
             .then(
                 if (selected) {
                     Modifier
@@ -821,7 +812,7 @@ private fun DraftSelectCircle(
             Icon(
                 imageVector = Ms.Check,
                 contentDescription = null,
-                tint = Stitch.card,
+                tint = Stitch.onEmeraldSolid,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -861,7 +852,9 @@ private fun DraftActionPill(
             text = label,
             style = StitchType.sans(12.sp, textWeight, lineHeight = 16.sp),
             color = content,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
         )
     }
 }
@@ -881,7 +874,7 @@ private fun DeleteDraftsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Stitch.ink.copy(alpha = 0.45f))
+            .background(Stitch.scrim)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -897,8 +890,8 @@ private fun DeleteDraftsOverlay(
                 .shadow(
                     elevation = 24.dp,
                     shape = cardShape,
-                    ambientColor = Stitch.ink.copy(alpha = 0.28f),
-                    spotColor = Stitch.ink.copy(alpha = 0.28f)
+                    ambientColor = Stitch.obsidianCore.copy(alpha = 0.28f),
+                    spotColor = Stitch.obsidianCore.copy(alpha = 0.28f)
                 )
                 .clip(cardShape)
                 .background(Stitch.card)
@@ -937,8 +930,8 @@ private fun DeleteDraftsOverlay(
                         text = title,
                         style = StitchType.display(
                             size = 17.sp,
-                            weight = FontWeight.ExtraBold,
-                            lineHeight = 23.sp,
+                            weight = FontWeight.SemiBold,
+                            lineHeight = 22.sp,
                             tracking = (-0.2).sp
                         ),
                         color = Stitch.ink
@@ -1027,15 +1020,15 @@ private fun DeleteDraftsOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .clip(CircleShape)
-                        .background(Stitch.crimson)
+                        .background(Stitch.crimsonSolid)
                         .clickable(role = Role.Button, onClick = onConfirm)
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = stringResource(R.string.drafts_delete_action),
-                        style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 18.sp),
-                        color = Stitch.card,
+                        style = StitchType.sans(13.sp, FontWeight.SemiBold, lineHeight = 18.sp),
+                        color = Stitch.onCrimsonSolid,
                         maxLines = 1
                     )
                 }

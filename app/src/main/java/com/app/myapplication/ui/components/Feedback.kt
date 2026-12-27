@@ -61,7 +61,7 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                     onClick = { data.performAction() },
                     colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldPill)
                 ) {
-                    Text(text = label, style = StitchType.sans(13.sp, FontWeight.Bold))
+                    Text(text = label, style = StitchType.sans(13.sp, FontWeight.SemiBold))
                 }
             }
         },
@@ -97,7 +97,8 @@ fun InfoBanner(
     container: Color = Stitch.canvas,
     content: Color = Stitch.slate,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    stackActionBelow: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -105,22 +106,38 @@ fun InfoBanner(
             .clip(RenewalTheme.shapes.shape)
             .background(container)
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = if (stackActionBelow) Alignment.Top else Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = content,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier
+                .padding(top = if (stackActionBelow) 2.dp else 0.dp)
+                .size(18.dp)
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
-            color = content,
-            modifier = Modifier.weight(1f)
-        )
-        if (actionLabel != null && onAction != null) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = text,
+                style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp),
+                color = content
+            )
+            if (stackActionBelow && actionLabel != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    colors = ButtonDefaults.textButtonColors(contentColor = Stitch.emeraldInk),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = StitchType.sans(12.sp, FontWeight.SemiBold),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        if (!stackActionBelow && actionLabel != null && onAction != null) {
             Spacer(Modifier.width(6.dp))
             TextButton(
                 onClick = onAction,
@@ -129,7 +146,7 @@ fun InfoBanner(
             ) {
                 Text(
                     text = actionLabel,
-                    style = StitchType.sans(12.sp, FontWeight.Bold),
+                    style = StitchType.sans(12.sp, FontWeight.SemiBold),
                     maxLines = 1
                 )
             }
@@ -214,7 +231,7 @@ fun SectionTitle(
             }
             Text(
                 text = title,
-                style = StitchType.display(16.sp, FontWeight.Bold, lineHeight = 21.sp, tracking = (-0.2).sp),
+                style = StitchType.display(15.5.sp, FontWeight.SemiBold, lineHeight = 20.sp, tracking = (-0.15).sp),
                 color = Stitch.ink
             )
         }
@@ -239,7 +256,7 @@ fun Overline(
 ) {
     Text(
         text = text.uppercase(),
-        style = StitchType.sans(10.sp, FontWeight.Bold, lineHeight = 13.sp, tracking = 0.8.sp),
+        style = StitchType.sans(10.sp, FontWeight.SemiBold, lineHeight = 13.sp, tracking = 0.8.sp),
         color = color,
         modifier = modifier
     )
@@ -298,7 +315,7 @@ fun EmptyState(
         Spacer(Modifier.height(Spacing.md))
         Text(
             text = title,
-            style = StitchType.display(18.sp, FontWeight.Bold, lineHeight = 23.sp, tracking = (-0.2).sp),
+            style = StitchType.display(17.5.sp, FontWeight.SemiBold, lineHeight = 22.sp, tracking = (-0.2).sp),
             color = Stitch.ink,
             textAlign = TextAlign.Center
         )

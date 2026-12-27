@@ -81,7 +81,11 @@ fun AppButton(
         Text(
             text = label,
             textAlign = TextAlign.Center,
-            style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 18.sp, tracking = (-0.1).sp),
+            style = StitchType.sans(
+                size = if (compact) 13.sp else 13.5.sp,
+                weight = FontWeight.SemiBold,
+                lineHeight = 18.sp
+            ),
             maxLines = 1
         )
     }
@@ -93,10 +97,10 @@ fun AppButton(
             enabled = clickable,
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Stitch.emerald,
-                contentColor = Stitch.white,
-                disabledContainerColor = Stitch.emerald.copy(alpha = 0.4f),
-                disabledContentColor = Stitch.white
+                containerColor = Stitch.emeraldSolid,
+                contentColor = Stitch.onEmeraldSolid,
+                disabledContainerColor = Stitch.emeraldSolid.copy(alpha = 0.4f),
+                disabledContentColor = Stitch.onEmeraldSolid
             ),
             contentPadding = contentPadding,
             content = content
@@ -150,9 +154,9 @@ fun AppButton(
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Stitch.obsidian,
-                contentColor = Stitch.white,
+                contentColor = Stitch.onObsidian,
                 disabledContainerColor = Stitch.obsidian.copy(alpha = 0.4f),
-                disabledContentColor = Stitch.white
+                disabledContentColor = Stitch.onObsidian.copy(alpha = 0.6f)
             ),
             contentPadding = contentPadding,
             content = content
@@ -201,15 +205,22 @@ fun AppIconButton(
         modifier = modifier
             .size(Layout.touchTarget)
             .clip(CircleShape)
-            .background(container)
-            .then(
-                if (style == AppIconButtonStyle.SOFT) Modifier.border(1.dp, Stitch.hairline, CircleShape)
-                else Modifier
-            )
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
-        contentAlignment = androidx.compose.ui.Alignment.Center
+        contentAlignment = Alignment.Center
     ) {
-        Icon(imageVector = icon, contentDescription = contentDescription, tint = content, modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(container)
+                .then(
+                    if (style == AppIconButtonStyle.SOFT) Modifier.border(1.dp, Stitch.hairline, CircleShape)
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector = icon, contentDescription = contentDescription, tint = content, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -222,8 +233,8 @@ fun AppFab(
     modifier: Modifier = Modifier,
     label: String? = null,
     compact: Boolean = false,
-    containerColor: Color = Stitch.emerald,
-    contentColor: Color = Stitch.white
+    containerColor: Color = Stitch.emeraldSolid,
+    contentColor: Color = Stitch.onEmeraldSolid
 ) {
     if (label != null) {
         ExtendedFloatingActionButton(

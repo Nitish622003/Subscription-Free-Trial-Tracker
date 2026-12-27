@@ -221,20 +221,20 @@ fun PaywallScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .background(Stitch.emeraldInk)
+                                            .background(Stitch.emeraldSolid)
                                             .padding(horizontal = 10.dp, vertical = 2.dp)
                                     ) {
                                         Text(
                                             text = stringResource(R.string.paywall_best_value).uppercase(),
-                                            style = StitchType.sans(10.5.sp, FontWeight.Bold, lineHeight = 14.sp, tracking = 0.5.sp),
-                                            color = Stitch.card
+                                            style = StitchType.sans(10.5.sp, FontWeight.SemiBold, lineHeight = 14.sp, tracking = 0.5.sp),
+                                            color = Stitch.onEmeraldSolid
                                         )
                                     }
                                 }
                                 Text(
                                     text = stringResource(R.string.paywall_google_play_label),
                                     style = StitchType.sans(12.sp, FontWeight.Medium, lineHeight = 16.sp, tabular = true),
-                                    color = Stitch.card.copy(alpha = 0.70f)
+                                    color = Stitch.white.copy(alpha = 0.70f)
                                 )
                             }
                             Spacer(Modifier.height(Spacing.sm))
@@ -242,10 +242,10 @@ fun PaywallScreen(
                                 Text(
                                     text = selectedPriceText,
                                     style = StitchType.display(
-                                        size = 24.sp,
-                                        weight = FontWeight.ExtraBold,
-                                        lineHeight = 30.sp,
-                                        tracking = (-0.3).sp,
+                                        size = 23.sp,
+                                        weight = FontWeight.SemiBold,
+                                        lineHeight = 29.sp,
+                                        tracking = (-0.25).sp,
                                         tabular = true
                                     ),
                                     color = Stitch.white
@@ -254,7 +254,7 @@ fun PaywallScreen(
                                     Text(
                                         text = stringResource(R.string.home_spend_per_month),
                                         style = StitchType.sans(13.sp, FontWeight.Medium, lineHeight = 18.sp),
-                                        color = Stitch.card.copy(alpha = 0.70f),
+                                        color = Stitch.white.copy(alpha = 0.70f),
                                         modifier = Modifier.padding(bottom = 2.dp, start = 4.dp)
                                     )
                                 }

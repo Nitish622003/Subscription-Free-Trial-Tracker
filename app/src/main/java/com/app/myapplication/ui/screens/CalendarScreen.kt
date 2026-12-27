@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -283,14 +284,16 @@ private fun CalendarHeader(
         Text(
             text = stringResource(R.string.calendar_title),
             style = StitchType.display(
-                size = 24.sp,
-                weight = FontWeight.Bold,
-                lineHeight = 30.sp,
-                tracking = (-0.4).sp
+                size = 23.sp,
+                weight = FontWeight.SemiBold,
+                lineHeight = 29.sp,
+                tracking = (-0.3).sp
             ),
             color = Stitch.ink,
             maxLines = 1,
-            overflow = TextOverflow.Clip
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 23.sp, stepSize = 0.5.sp),
+            modifier = Modifier.weight(1f, fill = false)
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -309,7 +312,6 @@ private fun CalendarHeader(
                     color = Stitch.emeraldInk,
                     maxLines = 1,
                     modifier = Modifier
-                        .shadow(1.dp, RenewalTheme.shapes.pillShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
                         .clip(RenewalTheme.shapes.pillShape)
                         .background(Stitch.card)
                         .border(1.dp, Stitch.hairline, RenewalTheme.shapes.pillShape)
@@ -327,7 +329,6 @@ private fun CalendarHeader(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .shadow(1.dp, CircleShape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
                         .clip(CircleShape)
                         .background(Stitch.card)
                         .border(1.dp, Stitch.hairline, CircleShape),
@@ -353,7 +354,7 @@ private fun MonthNavButton(
 ) {
     Box(
         modifier = Modifier
-            .width(40.dp)
+            .width(36.dp)
             .heightIn(min = Layout.touchTarget)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
@@ -361,7 +362,7 @@ private fun MonthNavButton(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(Stitch.canvas),
             contentAlignment = Alignment.Center
@@ -438,14 +439,15 @@ private fun MonthCard(
                         Text(
                             text = month.atDay(1).format(monthFormatter),
                             style = StitchType.display(
-                                size = 16.sp,
-                                weight = FontWeight.Bold,
-                                lineHeight = 21.sp,
+                                size = 15.sp,
+                                weight = FontWeight.SemiBold,
+                                lineHeight = 20.sp,
                                 tracking = (-0.1).sp
                             ),
                             color = Stitch.ink,
                             maxLines = 1,
-                            overflow = TextOverflow.Clip,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 8.5.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -463,13 +465,15 @@ private fun MonthCard(
                             .semantics(mergeDescendants = true) {
                                 contentDescription = summaryDescription
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.calendar_monthly_pill, totalsText),
                             style = StitchType.sans(12.sp, FontWeight.SemiBold, lineHeight = 16.sp, tabular = true),
                             color = Stitch.emeraldInk,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.5.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
                         )
                     }
                 }
@@ -634,20 +638,20 @@ private fun CalendarDayCell(
             stringResource(R.string.meta_pair, parts[2], parts[3])
         )
     }
-    val tileShape = RoundedCornerShape(14.dp)
+    val tileShape = RoundedCornerShape(12.dp)
     val container = when {
-        selected -> Stitch.emeraldInk
+        selected -> Stitch.emeraldSolid
         isToday -> Stitch.emeraldPill
         else -> Color.Transparent
     }
     val content = when {
-        selected -> Stitch.white
+        selected -> Stitch.onEmeraldSolid
         isToday -> Stitch.emeraldInk
         else -> Stitch.ink
     }
     val dotColor = when {
         !hasAny -> Color.Transparent
-        selected -> Stitch.white
+        selected -> Stitch.onEmeraldSolid
         hasUrgent -> Stitch.crimson
         else -> Stitch.emerald
     }
@@ -671,6 +675,7 @@ private fun CalendarDayCell(
     ) {
         Box(
             modifier = Modifier
+                .widthIn(max = 38.dp)
                 .fillMaxWidth()
                 .heightIn(min = Layout.touchTarget - Spacing.xxs)
                 .clip(tileShape)
@@ -694,7 +699,7 @@ private fun CalendarDayCell(
                     style = StitchType.sans(
                         size = 13.sp,
                         weight = when {
-                            selected -> FontWeight.Bold
+                            selected -> FontWeight.SemiBold
                             isToday -> FontWeight.SemiBold
                             else -> FontWeight.Medium
                         },
@@ -842,16 +847,16 @@ private fun CalendarSectionHeader(
     ) {
         Text(
             text = title,
-            style = StitchType.display(13.sp, FontWeight.Bold, lineHeight = 17.sp, tracking = 0.sp),
+            style = StitchType.display(13.sp, FontWeight.SemiBold, lineHeight = 17.sp, tracking = 0.sp),
             color = Stitch.ink,
             modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Clip
+            maxLines = 2,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
         )
         if (!trailing.isNullOrEmpty()) {
             Text(
                 text = trailing,
-                style = StitchType.sans(13.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
+                style = StitchType.sans(12.5.sp, FontWeight.Normal, lineHeight = 17.sp, tabular = true),
                 color = Stitch.slate,
                 maxLines = 1
             )
@@ -929,7 +934,6 @@ private fun CalendarAgendaRow(
     val showQuickStrip = showQuickActions && item.isActive && (days < 0L || isTrial)
     Box(
         modifier = modifier
-            .shadow(1.dp, shape, ambientColor = Stitch.shadowTint, spotColor = Stitch.shadowTint)
             .clip(shape)
             .background(if (selected) Stitch.emeraldPill else Stitch.card)
             .border(1.dp, if (selected) Stitch.emerald else Stitch.hairline, shape)
@@ -944,16 +948,7 @@ private fun CalendarAgendaRow(
                             Checkbox(checked = selected, onCheckedChange = null)
                             Spacer(Modifier.width(Spacing.xxs))
                         }
-                        if (isTrial) {
-                            Monogram(
-                                text = serviceInitial(item.name),
-                                size = 40.dp,
-                                container = Stitch.obsidian,
-                                content = Stitch.white
-                            )
-                        } else {
-                            ServiceMonogram(name = item.name, size = 40.dp)
-                        }
+                        ServiceMonogram(name = item.name, size = 40.dp)
                     }
                 },
                 trailingContent = {
@@ -964,9 +959,9 @@ private fun CalendarAgendaRow(
                         Text(
                             text = amountText,
                             style = StitchType.display(
-                                size = 15.sp,
-                                weight = FontWeight.Bold,
-                                lineHeight = 20.sp,
+                                size = 14.5.sp,
+                                weight = FontWeight.SemiBold,
+                                lineHeight = 19.sp,
                                 tracking = (-0.1).sp,
                                 tabular = true
                             ),
@@ -977,8 +972,8 @@ private fun CalendarAgendaRow(
                             Spacer(Modifier.height(Spacing.xxs))
                             StitchPill(
                                 text = badgeText,
-                                container = Stitch.crimson,
-                                content = Stitch.white,
+                                container = Stitch.crimsonSolid,
+                                content = Stitch.onCrimsonSolid,
                                 horizontalPadding = 8.dp,
                                 verticalPadding = 2.dp,
                                 textSize = 11.sp,
@@ -990,15 +985,15 @@ private fun CalendarAgendaRow(
                 selected = selected,
                 minHeight = StitchSpacing.rowMinHeight,
                 titleStyle = StitchType.display(
-                    size = 15.sp,
-                    weight = FontWeight.Bold,
-                    lineHeight = 20.sp,
+                    size = 14.5.sp,
+                    weight = FontWeight.SemiBold,
+                    lineHeight = 19.sp,
                     tracking = (-0.1).sp
                 ),
                 subtitleStyle = StitchType.sans(
-                    size = 13.sp,
+                    size = 12.5.sp,
                     weight = FontWeight.Normal,
-                    lineHeight = 18.sp,
+                    lineHeight = 17.sp,
                     tabular = true
                 ),
                 titleMaxLines = Int.MAX_VALUE,
@@ -1095,7 +1090,7 @@ private fun EmptyDayCard(onAdd: () -> Unit) {
             ) {
                 Text(
                     text = CLEAR_DAY_TITLE,
-                    style = StitchType.display(14.sp, FontWeight.Bold, lineHeight = 19.sp),
+                    style = StitchType.display(14.sp, FontWeight.SemiBold, lineHeight = 19.sp),
                     color = Stitch.ink
                 )
                 Text(
@@ -1169,7 +1164,7 @@ private fun MonthYearPickerDialog(
         title = {
             Text(
                 text = stringResource(R.string.calendar_month_picker),
-                style = StitchType.display(17.sp, FontWeight.ExtraBold, lineHeight = 22.sp),
+                style = StitchType.display(17.sp, FontWeight.SemiBold, lineHeight = 22.sp),
                 color = Stitch.ink
             )
         },
@@ -1188,7 +1183,7 @@ private fun MonthYearPickerDialog(
                     )
                     Text(
                         text = year.toString(),
-                        style = StitchType.display(16.sp, FontWeight.Bold, lineHeight = 21.sp, tabular = true),
+                        style = StitchType.display(15.sp, FontWeight.SemiBold, lineHeight = 20.sp, tabular = true),
                         color = Stitch.ink,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
